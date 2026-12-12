@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { createAmbience } from './music';
 import { createEnvironment } from './environment';
+import { prepareCourtyardModels } from './blender-assets';
+import { requestModelFiles } from './model-downloads';
 import { createFurnishings } from './furnishings';
 import { createSurfaceLibrary } from './materials';
 import type { PreparedSurfaces } from './surface-pixels';
@@ -68,7 +70,8 @@ function describePlace(x: number, z: number) {
 }
 
 export async function initializeWorld(root: HTMLElement, ambience: ReturnType<typeof createAmbience>,
-  entryLock?: ReturnType<typeof createCourtyardMouseLock>, prepared?: Promise<PreparedSurfaces | undefined>, entryArt?: EntryArt) {
+  entryLock?: ReturnType<typeof createCourtyardMouseLock>, prepared?: Promise<PreparedSurfaces | undefined>, entryArt?: EntryArt,
+  modelFiles?: ReturnType<typeof requestModelFiles>) {
   const canvas = root.querySelector<HTMLCanvasElement>('#mountain-canvas');
   const configElement = document.getElementById('mountain-world-config');
   if (!canvas || !configElement) { entryLock?.dispose(); return; }
@@ -163,14 +166,19 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     const camera = new THREE.PerspectiveCamera(coarse ? 72 : 67, 1, 0.055, 230);
     camera.rotation.order = 'YXZ';
     const backdrop = createLandscapeBackdrop(scene, { artwork: entryArt }); resources.unshift(() => backdrop.dispose());
+    const models = prepareCourtyardModels(modelFiles ?? requestModelFiles(config.base));
+    resources.unshift(() => models.dispose());
     const pixels = prepared ? await prepared : undefined;
     if (!alive || resourcesDisposed) return;
     // The book labels use a local serif fallback if the font is still slow after engine and surface preparation.
     if (entryArt?.fonts) await waitForOptionalAsset(entryArt.fonts, 250);
     if (!alive || resourcesDisposed) return;
     const surfaces = createSurfaceLibrary(pixels); resources.unshift(() => surfaces.dispose());
-    const environment = createEnvironment(scene, surfaces, en); resources.unshift(() => environment.dispose());
-    const furniture = createFurnishings(scene, en, surfaces); resources.unshift(() => furniture.dispose());
+    await waitForOptionalAsset(models.ready, 2500);
+    if (!alive || resourcesDisposed) return;
+    models.finishLoading();
+    const environment = createEnvironment(scene, surfaces, en, models.parts); resources.unshift(() => environment.dispose());
+    const furniture = createFurnishings(scene, en, surfaces, models.parts); resources.unshift(() => furniture.dispose());
     const lighting = createStudyLighting(scene, coarse); resources.unshift(() => lighting.dispose());
     lighting.sun.shadow.autoUpdate = false; lighting.sun.shadow.needsUpdate = true;
     const pipeline = createStudyRenderer(renderer, scene, camera, coarse); resources.unshift(() => pipeline.dispose());

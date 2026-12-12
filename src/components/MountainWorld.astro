@@ -145,6 +145,7 @@ const marks = [
     import { createCourtyardMouseLock } from '../scripts/mountain-world/pointer-lock';
     import { hasSeenWelcome, loadWelcomeImages } from '../scripts/mountain-world/welcome-visit';
     import { prepareEntryArt } from '../scripts/mountain-world/entry-art';
+    import { requestModelFiles } from '../scripts/mountain-world/model-downloads';
     const courtyard = document.querySelector<HTMLElement>('[data-mountain-world]');
     courtyard?.querySelector<HTMLButtonElement>('[data-world-load]')?.addEventListener('click', async event => {
       courtyard.dataset.state = 'loading';
@@ -171,9 +172,10 @@ const marks = [
       const pending = new AbortController();
       const surfaces = new AbortController();
       const surfacePixels = prepareSurfacePixels(surfaces.signal);
+      const modelFiles = requestModelFiles(base);
       document.addEventListener('visibilitychange', () => ambience.setHidden(document.hidden), { signal: pending.signal });
       window.addEventListener('pagehide', event => {
-        if (!event.persisted) { pending.abort(); mouseLock.dispose(); ambience.dispose(); releaseLock(); }
+        if (!event.persisted) { pending.abort(); modelFiles.controller.abort(); mouseLock.dispose(); ambience.dispose(); releaseLock(); }
       }, { signal: pending.signal });
       try {
         const world = import('../scripts/mountain-world/main');
@@ -181,12 +183,13 @@ const marks = [
         const { initializeWorld } = await world;
         if (pending.signal.aborted) return;
         pending.abort();
-        await initializeWorld(courtyard, ambience, mouseLock, surfacePixels, entryArt);
+        await initializeWorld(courtyard, ambience, mouseLock, surfacePixels, entryArt, modelFiles);
       } catch {
         pending.abort(); mouseLock.dispose(); ambience.dispose(); releaseLock();
         courtyard.dataset.state = 'failed';
         courtyard.querySelector<HTMLElement>('[data-world-fallback]')!.hidden = false;
       } finally {
+        modelFiles.controller.abort();
         surfaces.abort();
       }
     }, { once: true });

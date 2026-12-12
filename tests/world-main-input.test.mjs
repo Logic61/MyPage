@@ -122,6 +122,8 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
         dispose() { disposed('backdrop'); root.removeFromParent(); } };
     } },
     './materials': { createSurfaceLibrary: () => ({ dispose() { disposed('surfaces'); } }) },
+    './blender-assets': { prepareCourtyardModels: () => ({ parts: {}, ready: Promise.resolve(), finishLoading() {}, dispose() {} }) },
+    './model-downloads': { requestModelFiles: () => ({}) },
     './environment': { createEnvironment(scene) { const root = new THREE.Group(); scene.add(root); return { root, walkAreas: [], colliders: [],
       disturbWater(x,z,strength) { lifecycle.waterContacts.push({x,z,strength}); },
       update(_time, _delta, indoor) { lifecycle.environmentUpdates.push(indoor); }, dispose() { disposed('environment'); } }; } },

@@ -20,7 +20,8 @@ type Obstacle = (x: number, z: number, halfX: number, halfZ: number) => void;
 const assetRoot = ((import.meta.env?.BASE_URL ?? '/MyPage/').replace(/\/$/, '')) + '/world/';
 
 /** Roofs, posts and architectural decoration above the study's continuous walking plane. */
-export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle: Obstacle, en: boolean) {
+export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle: Obstacle, en: boolean,
+  blenderHall = false, blenderGo?: THREE.Object3D) {
   const group = new THREE.Group();
   group.name = 'Cloud Court timber halls'; parent.add(group);
   let assembly = group;
@@ -262,22 +263,32 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
   assembly = northHall;
   const porchRail = stoneBalustrade(northHall, m.stone, m.sideStone, geometry => geometry);
   const hallZ = -7.96;
-  northHall.add(tiledRoof({ name:'North hall lower eaves', eave:rectangularRing(0,hallZ,8.02,4.02),
+  if (!blenderHall) northHall.add(tiledRoof({ name:'North hall lower eaves', eave:rectangularRing(0,hallZ,8.02,4.02),
     ridge:rectangularRing(0,hallZ,5.12,1.48), height:5.70, rise:1.55, lift:.76, tileWidth:.235, gildedVerge:true },roofMaterials));
   const outerPosts = [-6.03,-3.20,3.20,6.03];
   for (const sign of [-1,1]) {
     const front = hallZ + sign*2.16, upper = hallZ + sign*1.40;
-    box(cedar,'North hall soffit plate',0,5.19,front,12.30,.27,.41);
-    paintedBeam(0,5.42,front,12.54,.36,.38);
-    box(m.timber,'Framing behind the portico eaves',0,6.05,front,12.14,.98,.24);
+    // The carved gong spans across each column head. Its back edge needs
+    // daylight in front of the painted fascia even at a low approach angle.
+    const columnZ = sign > 0 ? -5.80 : -9.84;
+    const fascia = blenderHall ? columnZ - sign*.48 : front;
+    box(cedar,'North hall soffit plate',0,5.19,fascia,12.30,.27,blenderHall ? .22 : .41);
+    paintedBeam(0,5.42,fascia,12.54,.36,blenderHall ? .20 : .38);
+    box(m.timber,'Framing behind the portico eaves',0,6.05,fascia,12.14,.98,.24);
+    if (blenderHall) {
+      for (const x of outerPosts)
+        box(cedar,'Cross tie from column head to inner binding plate',x,5.10,
+          (columnZ+fascia)/2,.19,.19,Math.abs(columnZ-fascia)+.12);
+    }
     // A shadowed collar links the two roof surfaces. Tiny glimpses of warm panel
     // and bracket ends replace a tall, glowing storey between the tiled slopes.
     box(cedar,'Clerestory foot rail',0,7.23,upper,10.24,.13,.20);
-    box(m.timber,'Recessed clerestory panels',0,7.63,upper,10.06,.78,.14);
-    box(lacquer,'Clerestory upper plate',0,8.02,upper,10.24,.14,.26);
-    box(m.timber,'Attic behind the upper eaves',0,8.44,upper,10.11,.78,.19);
+    const wallZ = upper - (blenderHall ? sign*.14 : 0);
+    box(m.timber,'Recessed clerestory panels',0,7.63,wallZ,10.06,.78,.14);
+    box(lacquer,'Clerestory upper plate',0,8.02,wallZ,10.24,.14,.26);
+    box(m.timber,'Attic behind the upper eaves',0,8.44,wallZ,10.11,.78,.19);
     for (let bay=-2;bay<=2;bay++) {
-      const x = bay*2.01, face = upper+sign*.10;
+      const x = bay*2.01, face = wallZ+sign*.10;
       box(cedar,'Clerestory raised panel',x,7.58,face,1.77,.39,.055);
       for(const dx of [-.65,-.32,0,.32,.65])
         box(lacquer,'Clerestory lattice stile',x+dx,7.58,face+sign*.04,.036,.41,.043);
@@ -286,19 +297,23 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
     }
     for(let j=0;j<6;j++){
       const x = (j-2.5)*2.01;
-      box(lacquer,'Upper timber column',x,7.64,upper+sign*.12,.18,.89,.23);
-      brackets(x,7.71,upper+sign*.16,.94,sign<0 ? Math.PI : 0);
+      const top = blenderHall ? 7.69 : 8.085, bottom = 7.195;
+      box(lacquer,'Upper timber column',x,(bottom+top)/2,upper+sign*.12,.18,top-bottom,.23);
+      if (!blenderHall) brackets(x,7.71,upper+sign*.16,.94,sign<0 ? Math.PI : 0);
     }
-    box(cedar,'Gable infill below lower eaves',sign*6.055,5.00,hallZ,.18,2.61,4.34);
+    box(cedar,'Gable infill below lower eaves',sign*6.055,5.00,hallZ,.18,2.61,blenderHall ? 3.68 : 4.34);
     box(m.timber,'Clerestory timber end',sign*5.02,8.00,hallZ,.16,1.66,2.86);
   }
-  northHall.add(tiledRoof({ name:'North hall upper roof', eave:rectangularRing(0,hallZ,6.55,2.92),
+  if (!blenderHall) northHall.add(tiledRoof({ name:'North hall upper roof', eave:rectangularRing(0,hallZ,6.55,2.92),
     ridge:rectangularRing(0,hallZ,4.16,.025), height:8.15, rise:2.16, lift:.79, tileWidth:.235, gildedVerge:true },roofMaterials));
   ridgeCrest(0,hallZ,10.39,4.19,1.34);
   sunFinial(10.45,hallZ);
   for (const x of outerPosts) {
-    post(x,-5.8,4.94,.21); brackets(x,4.90,-5.8,1.40);
-    brackets(x,4.91,-9.84,1.26,Math.PI);
+    post(x,-5.8,4.94,.21);
+    if (!blenderHall) {
+      brackets(x,4.90,-5.8,1.40);
+      brackets(x,4.91,-9.84,1.26,Math.PI);
+    }
   }
   // A recessed cedar lining behind the artwork keeps the lit paper and round
   // screen legible as separate objects inside the deep, south-facing portico.
@@ -364,11 +379,17 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
     paintedBeam(x,3.86,-5.76,2.66,.20,.28);
   }
   const hallBoard = plaque('摘星留云','Gather Stars, Keep Clouds','star-hall-nameboard.webp',0,4.35,doorZ+.18,3.14,.75);
-  for (const x of [-3.16,3.16]) lantern(x,4.75,-5.06,.98);
+  const lightBay = blenderHall ? 2.37 : 3.16;
+  for (const x of [-lightBay,lightBay]) {
+    // Hang from the tablet lintel inside the bay, clear of the column-head joint.
+    if (blenderHall)
+      box(lacquer,'Lacquered lantern arm let into the lintel',x,4.795,-5.32,.092,.092,.65);
+    lantern(x,4.75,-5.06,.98);
+  }
   assembly = group;
   for (const sign of [-1,1]) {
     const windowX=sign*(WING.inner+WING.outer)/2, x=windowX+sign*.10;
-    group.add(tiledRoof({ name:sign<0?'Library roof':'Instrument hall roof', eave:rectangularRing(x,-2.46,2.12,3.87),
+    if (!blenderHall) group.add(tiledRoof({ name:sign<0?'Library roof':'Instrument hall roof', eave:rectangularRing(x,-2.46,2.12,3.87),
       ridge:rectangularRing(x,-2.46,.022,2.12),height:3.33,rise:.94,lift:.48 },roofMaterials));
     const front=WING.south+.163;
     const apronWidth=sign<0 ? LIBRARY_ENTRY.jamb-LIBRARY_ENTRY.west : 2.89;
@@ -387,7 +408,8 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
         box(m.timber,'Short rail in the wing lattice',windowX+side*.82,y,front-.03,.40,.037,.049);
     }
     paintedBeam(windowX,3.03,.71,2.91,.24,.25);
-    for (const z of [-5.73,-4.22,.52]) brackets(sign*WING.inner,2.93,z,.66,Math.PI/2);
+    if (!blenderHall)
+      for (const z of [-5.73,-4.22,.52]) brackets(sign*WING.inner,2.93,z,.66,Math.PI/2);
   }
   for (const sign of [-1,1]) {
     // Daylight falls between this short hip and the independent pavilion roof.
@@ -472,7 +494,7 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
   turned('Bronze gourd finial',gold,chess.x,4.46,chess.z,
     [[.084,0],[.105,.026],[.077,.054],[.061,.089],[.096,.123],[.108,.174],[.091,.224],[.050,.27],[.038,.291],
       [.064,.32],[.061,.36],[.029,.412],[0,.47]],32);
-  textures.push(buildGoSetting(assembly,m.stone,m.sideStone,cedar,jujube,gold,obstacle));
+  textures.push(buildGoSetting(assembly,m.stone,m.sideStone,cedar,jujube,gold,obstacle,blenderGo));
   assembly=group;
 
   const tea=TEA_PAVILION, corners=rectangularRing(tea.x,tea.z,tea.postHalfX,tea.postHalfZ);

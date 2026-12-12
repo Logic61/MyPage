@@ -10,7 +10,8 @@ import { createBenchCushionGeometry, createBentTableLeg, createBrocadeMount, cre
 import type { Collider, Furnishings, Interaction } from './types';
 
 /** Human-scale furnishings: all dimensions are metres; the common floor is y=.3. */
-export function createFurnishings(scene: THREE.Scene, isEn: boolean, surfaces?: SurfaceLibrary): Furnishings {
+export function createFurnishings(scene: THREE.Scene, isEn: boolean, surfaces?: SurfaceLibrary,
+  craft?: { settle?: THREE.Object3D; tea?: THREE.Object3D }): Furnishings {
   const library = surfaces ?? createSurfaceLibrary();
   const ownsLibrary = !surfaces;
   const root = new THREE.Group();
@@ -780,42 +781,45 @@ export function createFurnishings(scene: THREE.Scene, isEn: boolean, surfaces?: 
   const outlook=TEA_PAVILION;
   const bench = group('overlook-carved-bench',outlook.benchX,outlook.benchZ);
   bench.rotation.y=outlook.benchYaw;
-  for(const x of [-1.075,1.075]) {
-    for(const z of [-.238,.238]){
-      bevel(bench,rosewood,.084,.45,.082,x,.226,z);
-      bevel(bench,walnut,.102,.047,.11,x,.026,z);
+  if (craft?.settle) bench.add(craft.settle);
+  else {
+    for(const x of [-1.075,1.075]) {
+      for(const z of [-.238,.238]){
+        bevel(bench,rosewood,.084,.45,.082,x,.226,z);
+        bevel(bench,walnut,.102,.047,.11,x,.026,z);
+      }
+      bevel(bench,walnut,.043,.047,.48,x,.153,0);
+      bevel(bench,rosewood,.061,.43,.062,x,.701,-.238);
+      bevel(bench,rosewood,.065,.56,.072,x,.749,.242);
+      tube(bench,rosewood,'horseshoe-arm:'+x,[new THREE.Vector3(x,.90,-.247),
+        new THREE.Vector3(x,.941,-.178),new THREE.Vector3(x*1.025,.916,-.018),new THREE.Vector3(x,.946,.204),new THREE.Vector3(x,.988,.265)],.031,22);
     }
-    bevel(bench,walnut,.043,.047,.48,x,.153,0);
-    bevel(bench,rosewood,.061,.43,.062,x,.701,-.238);
-    bevel(bench,rosewood,.065,.56,.072,x,.749,.242);
-    tube(bench,rosewood,'horseshoe-arm:'+x,[new THREE.Vector3(x,.90,-.247),
-      new THREE.Vector3(x,.941,-.178),new THREE.Vector3(x*1.025,.916,-.018),new THREE.Vector3(x,.946,.204),new THREE.Vector3(x,.988,.265)],.031,22);
+    bevel(bench,walnut,2.41,.077,.594,0,.441,0);
+    bevel(bench,agedGold,2.374,.009,.570,0,.476,0,.002);
+    bevel(bench,rosewood,2.175,.089,.078,0,.507,.257);
+    for (const sign of [-1,1]) {
+      cloudApron(bench,2.095,.126,0,.410,sign*.244,sign>0?0:Math.PI);
+      bevel(bench,rosewood,2.135,.039,.038,0,.148,sign*.231);
+    }
+    tube(bench,rosewood,'continuous-bowed-back',[new THREE.Vector3(-1.083,.989,.264),new THREE.Vector3(-.72,.999,.274),
+      new THREE.Vector3(-.42,1.026,.296),new THREE.Vector3(-.20,1.105,.314),new THREE.Vector3(0,1.135,.324),
+      new THREE.Vector3(.20,1.105,.314),new THREE.Vector3(.42,1.026,.296),new THREE.Vector3(.72,.999,.274),new THREE.Vector3(1.083,.989,.264)],.034,36);
+    const welt=material({color:'#897b4d',roughness:.91});
+    const cushion=geometry('individual-woven-seat',()=>createBenchCushionGeometry(.701,.448,.039));
+    for(let i=-1;i<=1;i++) {
+      const x=i*.712, height=i===0?.589:.461;
+      const splat=mesh(bench,geometry('ruyi-seat-back:'+height,()=>createPiercedSplat(i===0?.259:.210,height,.04)),
+        rosewood,x,.521,i===0?.284:.253);
+      splat.rotation.x=.052;
+      const inset=mesh(bench,splat.geometry,agedGold,x,.527,i===0?.259:.228);
+      inset.rotation.x=.052; inset.scale.set(.85,.965,.10);
+      const face=mesh(bench,splat.geometry,rosewood,x,.532,i===0?.254:.223);
+      face.rotation.x=.052;face.scale.set(.77,.942,.10);
+      mesh(bench,cushion,straw,x,.500,-.012);
+      for(const z of [-.231,.207]) rod(bench,welt,new THREE.Vector3(x-.34,.497,z),new THREE.Vector3(x+.34,.497,z),.002,5);
+    }
+    batchStatic(bench);
   }
-  bevel(bench,walnut,2.41,.077,.594,0,.441,0);
-  bevel(bench,agedGold,2.374,.009,.570,0,.476,0,.002);
-  bevel(bench,rosewood,2.175,.089,.078,0,.507,.257);
-  for (const sign of [-1,1]) {
-    cloudApron(bench,2.095,.126,0,.410,sign*.244,sign>0?0:Math.PI);
-    bevel(bench,rosewood,2.135,.039,.038,0,.148,sign*.231);
-  }
-  tube(bench,rosewood,'continuous-bowed-back',[new THREE.Vector3(-1.083,.989,.264),new THREE.Vector3(-.72,.999,.274),
-    new THREE.Vector3(-.42,1.026,.296),new THREE.Vector3(-.20,1.105,.314),new THREE.Vector3(0,1.135,.324),
-    new THREE.Vector3(.20,1.105,.314),new THREE.Vector3(.42,1.026,.296),new THREE.Vector3(.72,.999,.274),new THREE.Vector3(1.083,.989,.264)],.034,36);
-  const welt=material({color:'#897b4d',roughness:.91});
-  const cushion=geometry('individual-woven-seat',()=>createBenchCushionGeometry(.701,.448,.039));
-  for(let i=-1;i<=1;i++) {
-    const x=i*.712, height=i===0?.589:.461;
-    const splat=mesh(bench,geometry('ruyi-seat-back:'+height,()=>createPiercedSplat(i===0?.259:.210,height,.04)),
-      rosewood,x,.521,i===0?.284:.253);
-    splat.rotation.x=.052;
-    const inset=mesh(bench,splat.geometry,agedGold,x,.527,i===0?.259:.228);
-    inset.rotation.x=.052; inset.scale.set(.85,.965,.10);
-    const face=mesh(bench,splat.geometry,rosewood,x,.532,i===0?.254:.223);
-    face.rotation.x=.052;face.scale.set(.77,.942,.10);
-    mesh(bench,cushion,straw,x,.500,-.012);
-    for(const z of [-.231,.207]) rod(bench,welt,new THREE.Vector3(x-.34,.497,z),new THREE.Vector3(x+.34,.497,z),.002,5);
-  }
-  batchStatic(bench);
   // Divide the slightly angled settle into three sections so its open front corners remain accessible.
   const benchCos=Math.abs(Math.cos(outlook.benchYaw)),benchSin=Math.abs(Math.sin(outlook.benchYaw));
   for(const offset of [-.80,0,.80]) {
@@ -825,24 +829,28 @@ export function createFurnishings(scene: THREE.Scene, isEn: boolean, surfaces?: 
 
   const teaPlace=bench.localToWorld(new THREE.Vector3(1.23,0,-.53));
   const teaStand=group('Side table with covered cup and Yixing pot',teaPlace.x,teaPlace.z);
-  bevel(teaStand,rosewood,.47,.044,.445,0,.514,0,.007);
-  for(const x of [-.19,.19])for(const z of [-.173,.173]) bevel(teaStand,walnut,.039,.49,.041,x,.245,z,.003);
-  cloudApron(teaStand,.363,.059,0,.487,-.174,Math.PI);
-  bevel(teaStand,walnut,.401,.023,.306,0,.549,0,.006);
-  for(const z of [-.141,.141]) bevel(teaStand,rosewood,.401,.026,.016,0,.573,z,.003);
-  const celadon=material({color:'#9ebba6',metalness:.025,roughness:.22});
-  lathe(teaStand,celadon,'covered-tea-bowl',[[.034,0],[.034,.006],[.054,.021],[.063,.046],[.064,.052],[.060,.054]],-.094,.559,-.024,32);
-  lathe(teaStand,celadon,'tea-bowl-cover',[[.058,0],[.054,.006],[.027,.019],[.011,.021],[.013,.030],[0,.034]],-.094,.611,-.024,32);
-  const clay=material({color:'#79482f',roughness:.61});
-  lathe(teaStand,clay,'unglazed-clay-pot',[[.033,0],[.041,.005],[.069,.028],[.071,.053],[.058,.077],[.045,.082],[.040,.079]],
-    .079,.559,.013,36);
-  lathe(teaStand,clay,'clay-pot-cover',[[.047,0],[.046,.006],[.029,.015],[.007,.018],[.013,.024],[.011,.032],[0,.036]],
-    .079,.64,.013,32);
-  tube(teaStand,clay,'arched-teapot-handle',[new THREE.Vector3(.122,.627,.013),new THREE.Vector3(.159,.640,.013),
-    new THREE.Vector3(.170,.608,.013),new THREE.Vector3(.143,.588,.013)],.007,14);
-  const spout=lathe(teaStand,clay,'teapot-bent-spout',[[.014,0],[.017,.009],[.013,.03],[.010,.048],[.011,.06],[.008,.061],[.006,.044]],.028,.600,.013,18);
-  spout.rotation.z=.84;
-  batchStatic(teaStand);colliders.push({x:teaStand.position.x,z:teaStand.position.z,halfX:.235,halfZ:.223});
+  if (craft?.tea) teaStand.add(craft.tea);
+  else {
+    bevel(teaStand,rosewood,.47,.044,.445,0,.514,0,.007);
+    for(const x of [-.19,.19])for(const z of [-.173,.173]) bevel(teaStand,walnut,.039,.49,.041,x,.245,z,.003);
+    cloudApron(teaStand,.363,.059,0,.487,-.174,Math.PI);
+    bevel(teaStand,walnut,.401,.023,.306,0,.549,0,.006);
+    for(const z of [-.141,.141]) bevel(teaStand,rosewood,.401,.026,.016,0,.573,z,.003);
+    const celadon=material({color:'#9ebba6',metalness:.025,roughness:.22});
+    lathe(teaStand,celadon,'covered-tea-bowl',[[.034,0],[.034,.006],[.054,.021],[.063,.046],[.064,.052],[.060,.054]],-.094,.559,-.024,32);
+    lathe(teaStand,celadon,'tea-bowl-cover',[[.058,0],[.054,.006],[.027,.019],[.011,.021],[.013,.030],[0,.034]],-.094,.611,-.024,32);
+    const clay=material({color:'#79482f',roughness:.61});
+    lathe(teaStand,clay,'unglazed-clay-pot',[[.033,0],[.041,.005],[.069,.028],[.071,.053],[.058,.077],[.045,.082],[.040,.079]],
+      .079,.559,.013,36);
+    lathe(teaStand,clay,'clay-pot-cover',[[.047,0],[.046,.006],[.029,.015],[.007,.018],[.013,.024],[.011,.032],[0,.036]],
+      .079,.64,.013,32);
+    tube(teaStand,clay,'arched-teapot-handle',[new THREE.Vector3(.122,.627,.013),new THREE.Vector3(.159,.640,.013),
+      new THREE.Vector3(.170,.608,.013),new THREE.Vector3(.143,.588,.013)],.007,14);
+    const spout=lathe(teaStand,clay,'teapot-bent-spout',[[.014,0],[.017,.009],[.013,.03],[.010,.048],[.011,.06],[.008,.061],[.006,.044]],.028,.600,.013,18);
+    spout.rotation.z=.84;
+    batchStatic(teaStand);
+  }
+  colliders.push({x:teaStand.position.x,z:teaStand.position.z,halfX:.235,halfZ:.223});
   // The guide faces the broad cushion. Its surface is also the seated camera's height reference.
   const seatContact = bench.localToWorld(new THREE.Vector3(0,.524,-.12));
   interactions.push({

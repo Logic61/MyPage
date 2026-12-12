@@ -11,9 +11,10 @@ import { createStudyArchitecture } from './environment-design';
 import { COURTYARD_POOL } from './water-court';
 import { CHESS_PAVILION, COURT_OUTLINE, EAST_BRIDGE, GALLERY, TEA_PAVILION, VERANDA_RIM } from './hall-terrace';
 import type { Collider, Environment } from './types';
+import type { CourtyardModels } from './blender-assets';
 
 /** A bright, inhabited mountain courtyard on a continuous level walking plane. */
-export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary, en = false): Environment {
+export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary, en = false, models: CourtyardModels = {}): Environment {
   const library = surfaces ?? createSurfaceLibrary();
   const ownsLibrary = !surfaces;
   const root = new THREE.Group(); root.name = 'Cloud courtyard — first-person environment'; scene.add(root);
@@ -108,7 +109,7 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
   const ground = mesh(keep(new THREE.ShapeGeometry(groundShape)), earth, 0, .284, 0); ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
 
   // Timber veranda. Its outer carved-stone parapets meet the bridge railing at the pavilion gate.
-  const architecture = createStudyArchitecture(root, library, en);
+  const architecture = createStudyArchitecture(root, library, en, models);
   graniteFaces.push(architecture.galleryStone,architecture.pineStone);
   const bridgeNorth=EAST_BRIDGE.z-EAST_BRIDGE.width/2, bridgeSouth=EAST_BRIDGE.z+EAST_BRIDGE.width/2;
   const apron=TEA_PAVILION.apron, rim=VERANDA_RIM;
@@ -215,6 +216,7 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
   architecture.materials.forEach(material => materials.add(material));
   colliders.push(...architecture.colliders);
   mergeStatic();
+  if (models.hall) root.add(models.hall);
   // A shallow swept wing, shaped in plan, hinges on the long axis of the body.
   const feathers = keep(new THREE.BufferGeometry());
   feathers.setAttribute('position', new THREE.Float32BufferAttribute([

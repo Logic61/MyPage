@@ -10,13 +10,14 @@ import { EAST_BRIDGE, GALLERY, HALL_STEPS, LIBRARY_ENTRY, NORTH_HALL_FRONT, NORT
 import { architecturalBlock, gridSurface } from './environment-geometry';
 import type { SurfaceLibrary } from './materials';
 import type { Collider, Overhead, WalkArea } from './types';
+import type { CourtyardModels } from './blender-assets';
 
 type Rect = { x0: number; x1: number; z0: number; z1: number };
 const mirrorRect = (rect: Rect): Rect => ({ ...rect, x0: -rect.x1, x1: -rect.x0 });
 type Opening = { from: number; to: number; bottom: number; top: number; lattice?: boolean; clearInset?: number; seat?: Collider };
 
 /** Three inhabited wings surround an open court, rather than furnishing one undivided room. */
-export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibrary, en: boolean) {
+export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibrary, en: boolean, models: CourtyardModels = {}) {
   const group = new THREE.Group(); group.name = 'Cloud court — north study and two open wings'; root.add(group);
   const hallInterior = new THREE.Group();
   hallInterior.name = 'North study on its stone terrace';
@@ -409,11 +410,14 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
     if (sign > 0) wall('x', WING.south, WING.inner, WING.outer, 3.16, [
       { from: WING.inner+.43, to: WING.outer-.43, bottom: 1.02, top: 2.82, lattice: true, clearInset: .40 },
     ]);
+    // Seat the carved capital on the post. The rear heel of its projecting
+    // arm shoulders the binding beam on the room side of the bracket face.
+    const bearingX=sign*(WING.inner+(models.hall ? .19 : 0));
     for (const z of [-5.73, -4.22, .52]) {
-      post(sign*WING.inner,z,3.08,.17);
-      beam(new THREE.Vector3(sign*WING.inner,3.07,z),new THREE.Vector3(sign*(WING.outer-.08),3.39,z),.13,.15,'Visible gallery cross beam');
+      post(sign*WING.inner,z,models.hall ? 2.915 : 3.08,.17);
+      beam(new THREE.Vector3(bearingX,models.hall ? 3.16 : 3.07,z),new THREE.Vector3(sign*(WING.outer-.08),3.39,z),.13,.15,'Visible gallery cross beam');
     }
-    box(.20,.17,WING.south-WING.north+.10,sign*WING.inner,3.07,(WING.north+WING.south)/2,joinery,'Continuous open-gallery bearing beam');
+    box(models.hall ? .14 : .20,.17,WING.south-WING.north+.10,bearingX,models.hall ? 3.15 : 3.07,(WING.north+WING.south)/2,joinery,'Continuous open-gallery bearing beam');
   }
   assembly = hallInterior;
   for (const z of [-9.75, -7.9]) {
@@ -434,7 +438,7 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
     box(.17,.16,span,sign*GALLERY.innerPost,3.19,midZ,joinery,'Inner gallery plate');
     box(.19,.19,span,sign*GALLERY.outerPost,3.06,midZ,joinery,'Outer gallery plate');
   }
-  const halls = buildTimberHalls(group, { timber: joinery, stone: limestone, sideStone: sidePaving, plaster, archivePlaster, soffit }, obstacle, en);
+  const halls = buildTimberHalls(group, { timber: joinery, stone: limestone, sideStone: sidePaving, plaster, archivePlaster, soffit }, obstacle, en, Boolean(models.hall), models.go);
   const gallery = buildCloudGallery(group,library,geometries,materials,colliders);
   const understory = buildPineUnderstory(group,library,geometries,materials,gallery,soil);
   buildReedShades(group,library,geometries,materials);
@@ -455,7 +459,7 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
       halfZ:(max.z-min.z)/2, bottom:min.y});
   });
   halls.group.traverse(object => {
-    if (object instanceof THREE.Mesh) {
+    if (object instanceof THREE.Mesh && !object.userData.blenderMesh) {
       geometries.add(object.geometry); materials.add(object.material);
     }
   });
