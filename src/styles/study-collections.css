@@ -18,7 +18,7 @@
     width: var(--measure);
     max-width: none;
     padding: clamp(1.6rem, 5vw, 4.25rem);
-    margin: 0 auto;
+    margin: clamp(1rem, 3.5vw, 2.75rem) auto 0;
   }
 
   .study-page .cv-shell .cv-header {
@@ -40,7 +40,7 @@
     letter-spacing: .16em;
   }
 
-  .study-page .cv-shell .cv-header h2 {
+  .study-page .cv-shell .cv-header h1 {
     margin: 0;
     color: var(--ink);
     font-family: var(--font-serif);
@@ -57,6 +57,8 @@
     line-height: 1.8;
     color: var(--body);
   }
+
+  .study-page .cv-interest { margin-top: .4rem; color: var(--accent); font-size: 1.0625rem; }
 
   .study-page .cv-shell .cv-contact {
     display: flex;
@@ -176,18 +178,6 @@
     padding: clamp(1.6rem, 4vw, 3.5rem);
     scroll-margin-top: 2rem;
   }
-  .study-page .project-glyph {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.8rem;
-    height: 2.8rem;
-    margin-bottom: 1.35rem;
-    border: 1px solid color-mix(in srgb, var(--study-gold) 60%, transparent);
-    border-radius: 50%;
-    color: var(--study-gold);
-  }
-  .study-page .project-glyph svg { width: 1.4rem; height: 1.4rem; }
   .study-page .projects-shell .project-stack {
     margin: 0 0 .6rem;
     font-family: var(--font-sans);
@@ -241,7 +231,7 @@
   .study-page .cv-shell .cv-document::before,
   .study-page .projects-shell .project-folio::before { inset: 5px; }
   .study-page .cv-shell .cv-header { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding-bottom: 1.75rem; }
-  .study-page .cv-shell .cv-header h2 { font-size: clamp(2.4rem, 9.5vw, 3.5rem); }
+  .study-page .cv-shell .cv-header h1 { font-size: clamp(2.4rem, 9.5vw, 3.5rem); }
   .study-page .cv-shell .cv-download { justify-self: start; margin: 0; }
   .study-page .cv-shell .cv-contact { flex-direction: column; gap: .15rem; }
   .study-page .cv-shell .cv-sections > section { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1.65rem 0; }
@@ -255,17 +245,15 @@
   .study-page .projects-shell .project-index { gap: .2rem 1rem; }
   .study-page .projects-shell .project-list { gap: 1.25rem; }
   .study-page .projects-shell .project-folio { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
-  .study-page .project-glyph { margin-bottom: 1rem; }
   .study-page .projects-shell .project-notes { padding-left: 0; padding-top: 1.25rem; border-left: 0; border-top: 1px solid var(--line); }
 }
 
 @media print {
   .study-page .study-prelude,
   .study-page .cv-document-label,
-  .study-page .workbench-directory,
-  .study-page .project-glyph { display: none; }
+  .study-page .workbench-directory { display: none; }
   .study-page .cv-shell .cv-document { display: block; width: 100%; max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
-  .study-page .cv-header h2 { margin: 0; font-size: 28pt; line-height: 1.25; }
+  .study-page .cv-header h1 { margin: 0; font-size: 28pt; line-height: 1.25; }
   .study-page .cv-sections > section > :last-child { padding: 0; border: 0; }
   .study-page .cv-header, .study-page .cv-entry { break-inside: avoid; }
   .study-page .project-folio { display: block; border: 0; border-bottom: 1px solid #aaa; padding: 16pt 0; background: none; box-shadow: none; }

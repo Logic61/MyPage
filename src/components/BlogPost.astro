@@ -3,19 +3,21 @@ import Layout from '../layouts/Layout.astro';
 import Navigation from './Navigation.astro';
 import Footer from './Footer.astro';
 import TableOfContents from './TableOfContents.astro';
-import StudyPrelude from './StudyPrelude.astro';
 import { getBlogPosts, postDate, postDescription, postSlug, type BlogPostEntry } from '../utils/posts';
 import { Icon } from 'astro-icon/components';
 interface Props {
   post: BlogPostEntry;
   headings: { depth: number; slug: string; text: string }[];
-  languagePath: string;
+  languagePath: string | null;
   isEn?: boolean;
 }
 const { post, headings, languagePath, isEn = false } = Astro.props;
+const poetry = post.data.category === (isEn ? 'Poetry' : '诗词');
 const directory = headings.filter(heading => heading.depth <= 3);
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const archiveHref = base + (isEn ? '/en' : '') + '/blog';
+const categoryHref = post.data.category ? `${archiveHref}/?category=${encodeURIComponent(post.data.category)}` : archiveHref + '/';
+const backLabel = post.data.category || (isEn ? 'All posts' : '全部文章');
 // Match the newest-first ordering in the blog archive.
 const posts = (await getBlogPosts(isEn))
   .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
@@ -24,22 +26,22 @@ const olderPost = postIndex >= 0 ? posts[postIndex + 1] : undefined;
 const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
 ---
 <Layout title={`${post.data.title} - Shane Lorien`} description={postDescription(post) || undefined} section="article">
-  <div class="site-shell section-shell article-shell">
+  <div class:list={['site-shell section-shell article-shell', { poetry }]}>
     <Navigation {languagePath} />
     <main id="main-content" class="site-content">
       <div id="top-sentinel" aria-hidden="true"></div>
-      <StudyPrelude {isEn} compact eyebrow={isEn ? 'Blog' : '博客'} />
+      <nav class="article-return-links" aria-label={isEn ? 'Return links' : '返回导航'}
+        data-archive={archiveHref} data-slug={postSlug(post)}>
+        <a class="back-link" href={categoryHref}><Icon name="mdi:arrow-left" /><span>{backLabel}</span></a>
+      </nav>
       <div class:list={['reading-grid', { 'reading-grid--single': directory.length === 0 }]}>
         <article class="article">
-          <nav class="article-return-links" aria-label={isEn ? 'Return links' : '返回导航'}>
-            <a class="back-link" href={archiveHref}><Icon name="mdi:arrow-left" />{isEn ? 'Back to blog list' : '返回博客列表'}</a>
-          </nav>
           <header class="article-header">
             <div class="article-tags">
-              {post.data.category && <span class="article-category">{post.data.category}</span>}
+              {!poetry && post.data.category && <span class="article-category">{post.data.category}</span>}
               {post.data.tags?.filter(tag => tag !== post.data.category).map(tag => <span>#{tag}</span>)}
             </div>
-            <h1>{post.data.title}</h1>
+            <h1>{post.data.title.split(/(?<=[：，])/u).map(part => <span>{part}</span>)}</h1>
             <div class="article-meta">
               <time datetime={post.data.pubDate.toISOString()}>{postDate(post.data.pubDate, isEn)}</time>
               <span>{post.data.author}</span>
@@ -59,14 +61,14 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
                 <nav class="article-neighbors" aria-label={isEn ? 'Previous and next articles' : '上一篇与下一篇文章'}>
                   {olderPost && (
                     <a class="article-neighbor article-neighbor--older" href={archiveHref + '/' + postSlug(olderPost)}>
-                      <span class="article-neighbor-direction"><Icon name="mdi:arrow-left" />{isEn ? 'Previous article' : '上一篇文章'}</span>
+                      <span class="article-neighbor-direction"><Icon name="mdi:arrow-left" />{isEn ? 'Previous' : '上一篇'}</span>
                       <strong>{olderPost.data.title}</strong>
                       <time datetime={olderPost.data.pubDate.toISOString()}>{postDate(olderPost.data.pubDate, isEn)}</time>
                     </a>
                   )}
                   {newerPost && (
                     <a class="article-neighbor article-neighbor--newer" href={archiveHref + '/' + postSlug(newerPost)}>
-                      <span class="article-neighbor-direction">{isEn ? 'Next article' : '下一篇文章'}<Icon name="mdi:arrow-right" /></span>
+                      <span class="article-neighbor-direction">{isEn ? 'Next' : '下一篇'}<Icon name="mdi:arrow-right" /></span>
                       <strong>{newerPost.data.title}</strong>
                       <time datetime={newerPost.data.pubDate.toISOString()}>{postDate(newerPost.data.pubDate, isEn)}</time>
                     </a>
@@ -74,7 +76,7 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
                 </nav>
               </>
             )}
-            <a class="article-back-list" href={archiveHref}><Icon name="mdi:arrow-left" />{isEn ? 'Back to all posts' : '返回博客列表'}</a>
+            <a class="article-back-list" href={categoryHref}><Icon name="mdi:arrow-left" /><span>{backLabel}</span></a>
           </footer>
         </article>
         {directory.length > 0 && (
@@ -90,7 +92,8 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
   </div>
 </Layout>
 <style>
-  .article-return-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-bottom: 24px; }
+  .article-header h1 span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+  .article-return-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
   .article-return-links .back-link { display: inline-flex; align-items: center; gap: 9px; margin: 0; min-height: 44px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
   .article-return-links .back-link svg { width: 18px; height: 18px; flex: none; }
   .article-end { margin-top: clamp(3rem, 6vw, 5rem); padding-top: 1.7rem; border-top: 1px solid var(--line); }
@@ -111,9 +114,58 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
     .article-neighbor { min-height: 125px; }
     .article-neighbor--newer { grid-column: auto; align-items: flex-start; text-align: left; }
   }
+  @media screen {
+    .poetry .article-end { margin-top: 2.75rem; padding-top: .75rem; }
+    .poetry .article-end-title, .poetry .article-neighbor time { display: none; }
+    .poetry .article-neighbors { display: flex; flex-direction: column; gap: 0; }
+    .poetry .article-neighbor { flex-direction: row; align-items: baseline; gap: 1rem; text-align: left; border: 0; background: none; min-height: 44px; padding: .65rem 0; }
+    .poetry .article-neighbor strong { font: 500 1.06rem/1.6 var(--font-serif); }
+    .poetry .article-neighbor-direction { min-width: 5em; flex-shrink: 0; font-size: .9rem; color: var(--muted); }
+    .poetry .article-back-list { margin-top: .5rem; }
+    .poetry .article-neighbor:hover strong { text-decoration: underline; text-underline-offset: .25em; }
+  }
   @media print { .article-return-links, .article-end { display: none; } }
 </style>
 <script>
+  // Restore only known, same-language pages. Shared article links still work on their own.
+  const trail = document.querySelector<HTMLElement>('.article-return-links')!;
+  const { archive, slug } = trail.dataset;
+  const isEn = document.documentElement.lang === 'en';
+  if (document.referrer && archive) {
+    const from = new URL(document.referrer);
+    const path = from.pathname.replace(/\/$/, '');
+    const home = archive.replace(/\/blog$/, '/static');
+    const shelf = path === home && from.searchParams.has('book');
+    if (from.origin === location.origin && (shelf || path === archive)) {
+      const target = new URL((shelf ? home : archive) + '/', location.origin);
+      for (const key of shelf ? ['book', 'spread'] : ['category', 'page']) {
+        const value = from.searchParams.get(key);
+        if (value) target.searchParams.set(key, value);
+      }
+      if (!shelf) target.hash = 'card-' + slug;
+      const label = shelf ? (isEn ? 'Back to the book' : '返回书册') : (isEn ? 'Back to blog list' : '返回博客列表');
+      document.querySelectorAll<HTMLAnchorElement>('.article-return-links a, .article-back-list').forEach(link => {
+        link.href = target.href;
+        link.querySelector('span')!.textContent = label;
+      });
+    }
+  }
+
+  // Fit modest overflows. Keep wide matrices at reading size, horizontally scrollable.
+  const body = document.querySelector<HTMLElement>('.article-body')!;
+  const formulas = Array.from(body.querySelectorAll<SVGSVGElement>('mjx-container[display="true"] > svg'));
+  if (formulas.length) {
+    const fit = () => {
+      const sizes = formulas.map(svg => [svg.width.baseVal.value, svg.parentElement!.clientWidth]);
+      formulas.forEach((svg, i) => {
+        const [width, available] = sizes[i];
+        svg.classList.toggle('fit-equation', width > available && width <= available * 1.18);
+      });
+    };
+    new ResizeObserver(fit).observe(body);
+    document.fonts.ready.then(fit);
+  }
+
   const back = document.getElementById('back-to-top')!;
   const sentinel = document.getElementById('top-sentinel')!;
   const observer = new IntersectionObserver(([entry]) => { back.hidden = entry.isIntersecting; }, { rootMargin: '300px 0px 0px 0px' });

@@ -3,6 +3,7 @@ import { Icon } from 'astro-icon/components';
 import Layout from '../layouts/Layout.astro';
 import Navigation from './Navigation.astro';
 import Footer from './Footer.astro';
+import ProjectExample from './ProjectExample.astro';
 import StudyPrelude from './StudyPrelude.astro';
 
 interface Props {
@@ -17,7 +18,7 @@ const title = isEn ? 'Projects' : '项目';
   <div class="site-shell section-shell projects-shell">
     <Navigation />
     <main id="main-content" class="site-content">
-      <StudyPrelude {isEn} title={title}
+      <StudyPrelude title={title}
         description={isEn ? 'Experiments in code, with notes on their design and implementation.' : '代码中的尝试，以及设计与实现的记录。'} />
       <div class="section-wrap workbench-collection">
         <div class="workbench-directory">
@@ -30,10 +31,10 @@ const title = isEn ? 'Projects' : '项目';
           {entries.map(project => (
             <section id={project.id} class="project project-folio" aria-labelledby={`${project.id}-title`}>
               <div class="project-summary">
-                <span class="project-glyph" aria-hidden="true"><Icon name="mdi:code-braces" /></span>
                 <div class="project-stack">{project.stack}</div>
                 <h2 id={`${project.id}-title`}>{project.name}</h2>
                 <p>{project.desc}</p>
+                <ProjectExample id={project.id} {isEn} />
                 <a class="project-repo text-link" href={project.github} target="_blank" rel="noopener noreferrer"
                   aria-label={`GitHub · ${project.name}`}><Icon name="mdi:github" />{isEn ? 'View repository' : '查看仓库'}</a>
               </div>

@@ -7,6 +7,8 @@ const { post, isEn } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const description = postDescription(post);
 const slug = postSlug(post);
+// Avoid splitting short subtitles in the middle of a word on narrow screens.
+const [first, subtitle] = post.data.title.split(/(?<=：)(?=[^：]{1,11}$)/u);
 const headingId = `card-${slug}`;
 ---
 <li class="post-item blog-card" data-category={post.data.category || ''}>
@@ -16,7 +18,7 @@ const headingId = `card-${slug}`;
         {post.data.category && <span>{post.data.category}</span>}
         <time datetime={post.data.pubDate.toISOString()}>{postDate(post.data.pubDate, isEn)}</time>
       </div>
-      <h2 id={headingId}>{post.data.title}</h2>
+      <h2 id={headingId}>{subtitle ? <><span>{first}</span><span>{subtitle}</span></> : first}</h2>
       {description && <p>{description}</p>}
     </div>
     <PostIllustration {post} />
@@ -41,6 +43,7 @@ const headingId = `card-${slug}`;
   .card-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; color: var(--muted); font-family: var(--font-sans); font-size: .875rem; }
   .card-meta span { color: var(--accent); font-weight: 650; }
   h2 { margin: .35rem 0 0; font-family: var(--font-serif); font-weight: 750; font-size: clamp(1.28rem, 2.35vw, 1.9rem); line-height: 1.35; overflow-wrap: anywhere; }
+  h2 span { display: inline-block; max-width: 100%; }
   p {
     margin: .42rem 0 0;
     color: var(--body);

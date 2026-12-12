@@ -92,7 +92,7 @@ export function mountSiteMotion() {
     ], { duration: 720, delay: 260, easing: 'cubic-bezier(.34,1.56,.64,1)' });
   });
 
-  document.querySelectorAll('.home-motto, .home-actions, .frontispiece-author figcaption').forEach((element, index) => {
+  document.querySelectorAll('.home-motto, .home-actions, .frontispiece-author a span').forEach((element, index) => {
     animate(element, [
       { opacity: 0, transform: 'translateY(8px)' },
       { opacity: 1, transform: 'translateY(0)' },
@@ -176,8 +176,9 @@ export function mountSiteMotion() {
 
   const quote = document.querySelector('.frontispiece-quote');
   if (quote) {
-    const accessibleText = quote.textContent.trim().replace(/\s+/g, ' ');
+    const english = root.lang === 'en';
     const phrases = [...quote.querySelectorAll(':scope > span')];
+    const accessibleText = phrases.map(phrase => phrase.textContent).join(english ? ' ' : '');
     const characters = [];
 
     for (const phrase of phrases) {
@@ -185,7 +186,8 @@ export function mountSiteMotion() {
       phrase.textContent = '';
       phrase.setAttribute('aria-hidden', 'true');
       phrase.classList.add('motion-phrase');
-      for (const character of text) {
+      // Keep English words intact when the animated quotation wraps.
+      for (const character of (english ? text.split(/(\s+)/) : text)) {
         const span = document.createElement('span');
         span.className = 'motion-char';
         span.textContent = character;
@@ -209,7 +211,6 @@ export function mountSiteMotion() {
       hiddenText.textContent = accessibleText;
       quote.append(hiddenText);
       quote.dataset.motionSplit = 'true';
-      root.classList.add('motion-ready');
 
       const pointer = { x: 0, y: 0, active: false };
       const measure = () => {

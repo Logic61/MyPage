@@ -10,7 +10,7 @@ export async function getStaticPaths() {
   const slugs = new Map(translations.map(post => [post.id, postSlug(post)]));
   return posts.map(post => {
     const slug = slugs.get(post.id);
-    return { params: { id: post.id }, props: { post, languagePath: slug ? `/blog/${slug}` : '/blog' } };
+    return { params: { id: post.id }, props: { post, languagePath: slug ? `/blog/${slug}/` : null } };
   });
 }
 const { post, languagePath } = Astro.props;

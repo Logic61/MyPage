@@ -7,8 +7,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 <header class="cv-header">
   <div class="cv-profile">
     <p class="cv-document-label">{isEn ? 'Curriculum vitae' : '个人履历'}</p>
-    <h2 id="cv-name">{isEn ? 'Guanyu Chen' : '陈冠宇'}</h2>
+    <h1 id="cv-name">{isEn ? 'Guanyu Chen' : '陈冠宇'}</h1>
     <p class="cv-identity">{isEn ? 'Peking University · B.E. Computer Science, since 2025' : '北京大学 · 计算机科学与技术，2025级'}</p>
+    <p class="cv-interest">{isEn ? 'Currently exploring streaming video understanding.' : '目前正在探索流式视频理解。'}</p>
     <div class="cv-contact">
       <a href="mailto:logic.dreemurr@gmail.com"><Icon name="mdi:email-outline" />logic.dreemurr@gmail.com</a>
       <a href="https://github.com/logic61" target="_blank" rel="noopener noreferrer"><Icon name="mdi:github" />github.com/logic61</a>

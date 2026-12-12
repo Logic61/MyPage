@@ -25,8 +25,7 @@ const topicCount = isEn ? `${categories.length} ${categories.length === 1 ? 'top
   <div class="site-shell section-shell archive-shell">
     <Navigation />
     <main id="main-content" class="site-content">
-      <StudyPrelude {isEn} title={isEn ? 'Blog' : '博客'}
-        description={isEn ? 'Notes on mathematics, computer science, and reading.' : '数学、计算机与阅读笔记。'}>
+      <StudyPrelude title={isEn ? 'Blog' : '博客'}>
         {posts.length > 0 && <p class="archive-counts">{entryCount} <span>·</span> {topicCount}</p>}
       </StudyPrelude>
       <div class="blog-layout section-wrap">
@@ -38,13 +37,13 @@ const topicCount = isEn ? `${categories.length} ${categories.length === 1 ? 'top
           ))}
         </nav>
         <label class="catalogue-only catalogue-picker" for="catalogue-select">
-          <strong>{isEn ? 'Topic' : '分类'}</strong>
+          <span class="sr-only">{isEn ? 'Topic' : '分类'}</span>
           <select id="catalogue-select">
-            <option value="all">{allLabel} · {posts.length}</option>
+            <option value="all">{allLabel}</option>
             {categories.map(category => <option value={category}>{category} · {categoryCounts.get(category)}</option>)}
           </select>
         </label>
-        <p class="catalogue-only catalogue-status" aria-live="polite" data-all-label={allLabel} data-prefix={isEn ? 'Showing' : '本页'}>
+        <p class="catalogue-only catalogue-status" aria-live="polite" data-all-label={allLabel}>
           <strong id="catalogue-category">{allLabel}</strong>
           <span id="catalogue-range"></span>
         </p>
@@ -120,7 +119,7 @@ const topicCount = isEn ? `${categories.length} ${categories.length === 1 ? 'top
       contextCategory.textContent = category === 'all' ? context.dataset.allLabel! : category;
       const from = items.length ? asIndex((page - 1) * pageSize + 1) : '00';
       const to = asIndex(Math.min(page * pageSize, items.length));
-      range.textContent = `${context.dataset.prefix} ${from}–${to} / ${items.length}`;
+      range.textContent = `${from}–${to} / ${items.length}`;
     }
   };
   const readCategory = () => {
@@ -134,6 +133,7 @@ const topicCount = isEn ? `${categories.length} ${categories.length === 1 ? 'top
     category = nextCategory;
     page = 1;
     const url = new URL(location.href);
+    url.hash = '';
     if (category === 'all') url.searchParams.delete('category');
     else url.searchParams.set('category', category);
     if (catalogue) url.searchParams.delete('page');
@@ -147,11 +147,12 @@ const topicCount = isEn ? `${categories.length} ${categories.length === 1 ? 'top
     render();
     if (catalogue) {
       const url = new URL(location.href);
+      url.hash = '';
       if (page === 1) url.searchParams.delete('page');
       else url.searchParams.set('page', String(page));
       if (url.href !== location.href) history.pushState(null, '', url);
     }
-    (catalogue ? context : document.getElementById('category-filter'))?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    (picker.offsetWidth ? picker : context).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
   first.addEventListener('click', () => changePage(1));
   last.addEventListener('click', () => changePage(pagesFor(filtered().length)));
