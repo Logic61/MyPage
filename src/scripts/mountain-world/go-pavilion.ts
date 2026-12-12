@@ -46,7 +46,7 @@ function makeBoardFace() {
 
 export function buildGoSetting(parent: THREE.Group, stone: THREE.Material, shadowStone: THREE.Material,
   timber: THREE.Material, bowlWood: THREE.Material, gold: THREE.Material, obstacle: (x: number, z: number, hx: number, hz: number) => void,
-  craft?: THREE.Object3D) {
+  craft?: THREE.Object3D, blenderChairs = false) {
   const x = CHESS_PAVILION.boardX, z = CHESS_PAVILION.boardZ;
   const setting = new THREE.Group();
   setting.name = 'West pavilion stone Go table and two armchairs';
@@ -126,6 +126,13 @@ export function buildGoSetting(parent: THREE.Group, stone: THREE.Material, shado
     }
   }
   obstacle(x,z,.705,.64);
+  const seats = [-1, 1].map(sign => {
+    const dx = sign * 1.11, dz = sign * .47, yaw = Math.atan2(dx, dz);
+    const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw));
+    obstacle(x + dx, z + dz, .287*c + .276*s, .287*s + .276*c);
+    return {dx, dz, yaw};
+  });
+  if (blenderChairs) return boardFace;
   // Two turned hardwood chairs belong to the game. The gallery side stays free for spectators.
   const chair=new THREE.Group();
   function placeChair(g:THREE.BufferGeometry,m:THREE.Material,name:string,px:number,py:number,pz:number) {
@@ -166,11 +173,8 @@ export function buildGoSetting(parent: THREE.Group, stone: THREE.Material, shado
     [-.134,.856,.261],[0,.871,.268],[.134,.856,.261],[.238,.809,.213],[.244,.725,.073],[.252,.658,-.134],[.265,.621,-.214]];
   placeChair(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bow.map(([x,y,z])=>point(x,y,z))),45,.025,10,false),
     bowlWood,'Continuous horseshoe crest rail and arms',0,0,0);
-  for(const sign of [-1,1]) {
-    const dx=sign*1.11,dz=sign*.47,yaw=Math.atan2(dx,dz);
+  for(const {dx, dz, yaw} of seats) {
     const seat=chair.clone(true);seat.name='Rush-seated chess armchair';seat.position.set(dx,0,dz);seat.rotation.y=yaw;setting.add(seat);
-    const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw));
-    obstacle(x+dx,z+dz,.287*c+.276*s,.287*s+.276*c);
   }
   return boardFace ?? weave;
 }

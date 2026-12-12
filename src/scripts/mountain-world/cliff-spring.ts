@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { gridSurface, seeded } from './environment-geometry';
+import { gridSurface, seeded, waterStudyGeometry } from './environment-geometry';
 
 // Local X follows the southwest rim. The stream flows out across it toward the bridge.
 const rim = new THREE.Vector2(4, 2.8).normalize();
@@ -185,14 +185,16 @@ const waterFragment = /* glsl */ `
     float highlight=pow(abs(dot(N,normalize(eye+vec3(-.49,.64,.59)))),22.);
     float lip=1.-smoothstep(.0,.25,abs(t));
     float edge=min(s,1.-s);
-    float silver=smoothstep(.075,.41,grain);
-    float froth=smoothstep(.22,.57,grain + .040*lip);
+    // The shallow rill is clear above the lip; trapped air appears as the sheet falls.
+    float aerated=smoothstep(-.10,.23,t);
+    float silver=smoothstep(.075,.41,grain)*mix(.20,1.,aerated);
+    float froth=smoothstep(.22,.57,grain + .040*lip)*mix(.055,1.,aerated);
     float thin=flight*(1.-smoothstep(.07,.21,grain))*smoothstep(.38,.76,folds);
     float split=smoothstep(.03,.31,t);
     float bank=mix(edge,min(lane,1.-lane),split);
     float fringe=(.009+.14*flight)*noise(vec2(s*8.2,age*8.7+1.8*drift));
     float feather=smoothstep(fringe-.009,fringe+max(.021,fwidth(bank)),bank);
-    float fade=1.-smoothstep(.95,1.80,t);
+    float fade=(1.-smoothstep(.95,1.80,t))*smoothstep(-1.13,-.84,t);
     float opacity=(.29+.26*silver+.14*fresnel+.37*froth+.055*lip)*(1.-.43*thin)*feather*fade;
     if(opacity<.012) discard;
     vec3 water=mix(vec3(.18,.28,.26),vec3(.42,.55,.54),.27+.29*folds+.22*flight);
@@ -230,9 +232,11 @@ function sprayGeometry() {
 }
 
 export function buildCliffSpring(root: THREE.Group, stone: THREE.Material,
-  keep: <T extends THREE.BufferGeometry>(g:T)=>T, own: <T extends THREE.Material>(m:T)=>T, aerationMap: THREE.IUniform<THREE.Texture>) {
-  const rock=new THREE.Mesh(keep(springStone()),stone);
-  rock.name='Wet shelves and hollow at the spring head'; rock.castShadow=rock.receiveShadow=true; root.add(rock);
+  keep: <T extends THREE.BufferGeometry>(g:T)=>T, own: <T extends THREE.Material>(m:T)=>T, aerationMap: THREE.IUniform<THREE.Texture>, modelledBed=false, models?: THREE.Group) {
+  if (!modelledBed) {
+    const rock=new THREE.Mesh(keep(springStone()),stone);
+    rock.name='Wet shelves and hollow at the spring head'; rock.castShadow=rock.receiveShadow=true; root.add(rock);
+  }
   const time={value:0};
   const flow=own(new THREE.ShaderMaterial({uniforms:{time,aerationMap},vertexShader:waterVertex,fragmentShader:waterFragment,
     transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
@@ -254,7 +258,9 @@ export function buildCliffSpring(root: THREE.Group, stone: THREE.Material,
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`}));
-  const water=new THREE.Mesh(keep(waterMesh()),flow), beads=new THREE.Mesh(keep(sprayGeometry()),spray);
+  const veil = waterStudyGeometry(models, 'SpringVeils');
+  const water=new THREE.Mesh(keep(veil ?? waterMesh()),flow), beads=new THREE.Mesh(keep(sprayGeometry()),spray);
+  if (veil) { water.userData.blenderMesh=true; water.userData.authoredDomain='fabric'; }
   water.name='Spring rill and divided waterfall'; beads.name='Droplets shed by the waterfall';
   for (const effect of [water,beads]) {
     effect.userData.dynamic=effect.userData.ignoreInteractionRay=effect.userData.ignoreAmbientOcclusion=true;

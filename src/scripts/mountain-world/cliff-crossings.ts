@@ -7,7 +7,7 @@ import type { SurfaceLibrary } from './materials';
 import type { createFloorFinishes } from './courtyard-paving';
 import type { Collider } from './types';
 
-type StonePalette = { stone: THREE.Material; darkStone: THREE.Material };
+type StonePalette = { stone: THREE.Material; darkStone: THREE.Material; hasBlenderCrags?: boolean };
 type GeometryOwner = <T extends THREE.BufferGeometry>(geometry: T) => T;
 type MaterialOwner = <T extends THREE.Material>(material: T) => T;
 
@@ -15,6 +15,7 @@ type MaterialOwner = <T extends THREE.Material>(material: T) => T;
 export function buildCliffCrossings(
   root: THREE.Group, library: SurfaceLibrary, palette: StonePalette, colliders: Collider[],
   keep: GeometryOwner, own: MaterialOwner, floors: ReturnType<typeof createFloorFinishes>,
+  blenderArchitecture = false,
 ) {
   const lime = own(library.material('limestone', { color: '#e1e3e2', worldScale: .66, normalScale: .39 }));
   const slate = own(library.material('limestone', { color: '#bcbfc0', worldScale: .87, normalScale: .46 }));
@@ -57,11 +58,11 @@ export function buildCliffCrossings(
     if (!geometry) { geometry = keep(architecturalBlock(width,height,depth,.014)); dressedStones.set(key,geometry); }
     return place(parent,geometry,mat,x,y,z);
   }
-  const parapet = stoneBalustrade(root,lime,slate,keep,true);
+  const parapet = blenderArchitecture ? undefined : stoneBalustrade(root,lime,slate,keep,true);
 
   // Use short solid pieces on a diagonal so the middle of an arc is never an invisible obstacle.
   function edge(points: [number,number][], height: number, omitFirst=false, diagonalStep?:number) {
-    parapet(points,height,.301,omitFirst);
+    parapet?.(points,height,.301,omitFirst);
     for (let i=1; i<points.length; i++) {
       const [x0,z0]=points[i-1], [x1,z1]=points[i], dx=x1-x0, dz=z1-z0;
       const diagonal=Math.abs(dx)>.001 && Math.abs(dz)>.001, length=Math.hypot(dx,dz);
@@ -89,6 +90,10 @@ export function buildCliffCrossings(
   }
 
   function cliff(x: number, z: number, radius: number, phase: number) {
+    tier(root,palette.stone,x,z,.14,radius,.40);
+    tier(root,lime,x,z,.293,radius-.10,.18);
+    floors.round(root,x,z,radius-.11,.299, x===0 ? 0 : 3.04);
+    if (palette.hasBlenderCrags) return;
     const xy: number[] = [], indices: number[] = [];
     const sides = 64;
     const strata = [[0,.99],[-.45,1.01],[-1.2,.99],[-2.4,1.04],[-2.65,.96],[-6.2,.89],[-10.5,.69],[-16,.56],[-26,.41]];
@@ -107,12 +112,17 @@ export function buildCliffCrossings(
     geo.setAttribute('position',new THREE.Float32BufferAttribute(xy,3)); geo.setIndex(indices);
     const face = keep(geo.toNonIndexed()); geo.dispose(); face.computeVertexNormals();
     place(root,face,palette.darkStone,0,0,0);
-    tier(root,palette.stone,x,z,.14,radius,.40);
-    tier(root,lime,x,z,.293,radius-.10,.18);
-    floors.round(root,x,z,radius-.11,.299, x===0 ? 0 : 3.04);
   }
 
   function span(x: number, z: number, length: number, width: number, east: boolean, bays: number) {
+    if (blenderArchitecture) {
+      const half=length/2-.15, postOffset=width/2-.11;
+      for (const sign of [-1,1]) {
+        if (east) line(x-half,z+sign*postOffset,x+half,z+sign*postOffset,5,.79);
+        else line(x+sign*postOffset,z-half,x+sign*postOffset,z+half,8,.95);
+      }
+      return;
+    }
     const group = new THREE.Group(); group.position.set(x,0,z); group.rotation.y=east?Math.PI/2:0; root.add(group);
     const bay=length/bays, walkingWidth=width-.18, postX=width/2-.11;
     place(group,block,palette.stone,0,-.035,0,width,.42,length);
@@ -270,6 +280,11 @@ export function buildCliffCrossings(
   });
   floorRing(altar,slate,3.48,.095,.310);
 
+  if (blenderArchitecture) {
+    colliders.push({x:SUN_DAIS.x+1.31,z:SUN_DAIS.z,halfX:.13,halfZ:1.04});
+    for(const sign of [-1,1]) colliders.push({x:SUN_DAIS.x+1.31,z:SUN_DAIS.z+sign*1.72,halfX:.55,halfZ:.75});
+    return;
+  }
   const frame=new THREE.Group();frame.position.set(1.31,0,0);frame.rotation.y=-Math.PI/2;altar.add(frame);
   const ringRadius=2.54,centerY=3.03;
   function castBand(profile:number[][],material:THREE.Material) {

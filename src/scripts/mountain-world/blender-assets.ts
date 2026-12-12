@@ -39,10 +39,12 @@ export function prepareCourtyardModels({ folder, requests, controller }: ReturnT
       const { scene } = await loader.parseAsync(data, folder);
       if (controller.signal.aborted) { release(scene); return; }
       scene.userData.dynamic = true; // The imported mesh is already batched by material.
+      scene.userData.authoredDomain = name;
       scene.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
         object.castShadow = object.receiveShadow = true;
         object.userData.blenderMesh = true;
+        object.userData.authoredDomain = name;
       });
       parts[name] = scene;
     } catch (error) {

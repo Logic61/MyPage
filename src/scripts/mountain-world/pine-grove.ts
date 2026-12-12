@@ -5,6 +5,23 @@ import type { Collider } from './types';
 
 type Clock = { value: number };
 
+const pineX=(FORECOURT_PLANTER.x0+FORECOURT_PLANTER.x1)/2;
+const pineZ=(FORECOURT_PLANTER.z0+FORECOURT_PLANTER.z1)/2;
+const pineStands: [number,number,number,number,number,number][] = [
+  [pineX,pineZ,4.35,1.18,119,.91],[-pineX,pineZ,4.25,-1.06,91,.88],
+  [-13.96,4.22,6.05,1.38,13,1],[-11.75,9,5.1,-1.03,42,1],
+  [-10.8,-10.4,6,-.92,77,1],[10.7,-10.4,5.4,1.16,31,1],
+  [15.86,.82,5.10,.85,108,.90],[8.1,10.6,4.75,.91,86,.84],
+  [-8.35,10.7,5.05,-.94,52,.94],[-2.85,35.5,4.8,-.94,67,.94],
+];
+
+export function registerPineColliders(colliders: Collider[]) {
+  for (const [x,z,height] of pineStands) {
+    const baseRadius=height*1.32*.053;
+    colliders.push({x,z,halfX:baseRadius*.92,halfZ:baseRadius*.88});
+  }
+}
+
 /** All sway starts at the twig attachment. The gust phase uses world metres, so
  * neighbouring trees share the passing wind without rocking about the world's origin. */
 export function branchWind(material: THREE.Material, clock: Clock, along: 'x' | 'y', amplitude: number) {
@@ -110,7 +127,6 @@ export function buildPines(root: THREE.Group, bark: THREE.MeshStandardMaterial, 
     const baseRadius = height * .053;
     const trunkRadius = (t: number) => .008 * t + baseRadius * Math.pow(1 - t, .77) * (.78 + .22 * Math.exp(-12 * t));
     limb(trunkPoints,baseRadius,.008,18,trunkRadius);
-    colliders.push({x,z,halfX:baseRadius*.92,halfZ:baseRadius*.88});
     for (let j=0;j<5;j++) {
       const a=j*2.39+twist, tip=base.clone().add(new THREE.Vector3(.73*Math.cos(a),-.04,.58*Math.sin(a)));
       limb([base.clone().add(new THREE.Vector3(0,h*.058,0)),base.clone().lerp(tip,.54),tip],baseRadius*.41,.011);
@@ -174,15 +190,7 @@ export function buildPines(root: THREE.Group, bark: THREE.MeshStandardMaterial, 
     crown.userData.ignoreInteractionRay = crown.userData.ignoreAmbientOcclusion = true;
     root.add(crown);
   }
-  const pineX = (FORECOURT_PLANTER.x0 + FORECOURT_PLANTER.x1) / 2;
-  const pineZ = (FORECOURT_PLANTER.z0 + FORECOURT_PLANTER.z1) / 2;
-  pine(pineX,pineZ,4.35,1.18,119,.91);
-  pine(-pineX,pineZ,4.25,-1.06,91,.88);
-  pine(-13.96,4.22,6.05,1.38,13); pine(-11.75,9,5.1,-1.03,42);
-  pine(-10.8,-10.4,6.0,-.92,77); pine(10.7,-10.4,5.4,1.16,31);
-  // A pine frames the north bank; the whole sun disc stays visible between the tea columns.
-  pine(15.86,.82,5.10,.85,108,.90);
-  pine(8.1,10.6,4.75,.91,86,.84); pine(-8.35,10.7,5.05,-.94,52,.94);
-  pine(-2.85,35.5,4.8,-.94,67,.94);
+  pineStands.forEach(stand=>pine(...stand));
+  registerPineColliders(colliders);
   return { material, ready, dispose() { disposed=true; } };
 }

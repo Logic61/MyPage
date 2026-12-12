@@ -50,7 +50,7 @@ function scholarStone(material: THREE.Material, pineBed=false) {
 }
 
 export function buildCloudGallery(parent: THREE.Group, library: SurfaceLibrary, geometries:Set<THREE.BufferGeometry>,
-  materials:Set<THREE.Material>, colliders:Collider[]) {
+  materials:Set<THREE.Material>, colliders:Collider[], modelledGarden=false) {
   const group=new THREE.Group();group.name='Cloudside gallery joinery and scholar stone';parent.add(group);
   const own=<T extends THREE.Material>(m:T)=>{materials.add(m);return m;};
   const keep=<T extends THREE.BufferGeometry>(g:T)=>{geometries.add(g);return g;};
@@ -96,14 +96,14 @@ export function buildCloudGallery(parent: THREE.Group, library: SurfaceLibrary, 
     ashlar(w-rim*2,h,rim,x,.30+h/2,z+sign*(d-rim)/2);
   }
   place(keep(new THREE.BoxGeometry(w-rim*2,.026,d-rim*2)),loam,'Recessed soil in the west fern trough',x,.50,z);
-  const ornamentalStone=keep(scholarStone(crag));
-  const rock=place(ornamentalStone,crag,'Double-perforated Taihu scholar stone',x,1.18,z-.008);
+  colliders.push({x,z,halfX:w/2,halfZ:d/2});
+  if (modelledGarden) return {crag, foliage};
+  const rock=place(keep(scholarStone(crag)),crag,'Double-perforated Taihu scholar stone',x,1.18,z-.008);
   rock.rotation.y=.94;
   const fern=keep(fernCrown());
   for(const [i,[dx,dz,scale]] of [[-.09,-.63,1.03],[.08,.66,.91],[-.15,.40,1.08],[.11,-.44,.72]].entries()){
     const crown=place(fern,foliage,'Pinnate fern at the foot of the scholar stone',x+dx,.517,z+dz);
     crown.rotation.y=i*1.22;crown.scale.setScalar(scale);
   }
-  colliders.push({x,z,halfX:w/2,halfZ:d/2});
   return { crag, ornamentalStone: keep(scholarStone(crag,true)), fern, foliage };
 }

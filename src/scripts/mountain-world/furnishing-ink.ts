@@ -6,7 +6,10 @@ export function createFurnishingInk(isEn: boolean) {
   const cache = new Map<string, THREE.CanvasTexture>();
   let disposed = false;
   const font = '"Courtyard Lettering", "Noto Serif SC", "Songti SC", serif';
-  const titles = ['读诗小记', '数学随笔', '桃源', '读书札记', '自由的代价', '初中生活', '残灵', '光明',
+  const titles = isEn ? ['A Note on Reading Poetry','Mathematical Essays','Peach Blossom Spring','Reading Notes on Border Town',
+    'The Price of Freedom','Confessions from My Middle School Years','A Fragment of a Soul','Light','Introduction to Algorithms',
+    'Computer Systems','Discrete Mathematics','Compilers','Mountain Notes','Machine Learning','New Year','Notes on Inquiry'] :
+    ['读诗小记', '数学随笔', '桃源', '读书札记', '自由的代价', '初中生活', '残灵', '光明',
     '算法导论', '计算机系统', '离散数学', '编译原理', '山中手记', '机器学习', '新年', '格物札记'];
 
   function canvas(width: number, height: number) {
@@ -40,7 +43,7 @@ export function createFurnishingInk(isEn: boolean) {
     ctx.fillRect(0, 0, width, height);
   }
 
-  function stamp(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, mark = '羽') {
+  function stamp(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, mark = isEn ? 'C' : '羽') {
     ctx.fillStyle = '#9b4838';
     ctx.fillRect(x, y, size, size);
     ctx.strokeStyle = '#ead8b6';
@@ -102,12 +105,21 @@ export function createFurnishingInk(isEn: boolean) {
     atlas.ctx.fillStyle = '#343831';
     atlas.ctx.textAlign = 'center';
     atlas.ctx.textBaseline = 'middle';
-    atlas.ctx.font = `500 57px ${font}`;
-    const step = Math.min(75, 352 / title.length);
-    [...title].forEach((letter, n) => atlas.ctx.fillText(letter, 64, 61 + n * step));
+    if (isEn) {
+      atlas.ctx.save();
+      atlas.ctx.translate(64, 226); atlas.ctx.rotate(-Math.PI/2);
+      atlas.ctx.font = 'italic 34px Georgia, serif';
+      atlas.ctx.fillText(title,0,0,377);
+      atlas.ctx.restore();
+    } else {
+      atlas.ctx.font = `500 57px ${font}`;
+      const step = Math.min(75, 352 / title.length);
+      [...title].forEach((letter, n) => atlas.ctx.fillText(letter, 64, 61 + n * step));
+    }
     atlas.ctx.font = `24px ${font}`;
     atlas.ctx.fillStyle = '#786c51';
-    atlas.ctx.fillText(['一', '二', '三', '四'][Math.floor(index / 4)], 64, 454);
+    const volumes = isEn ? ['I','II','III','IV'] : ['一', '二', '三', '四'];
+    atlas.ctx.fillText(volumes[Math.floor(index / 4)], 64, 454);
     atlas.ctx.restore();
   });
   const bookAtlas = texture(atlas.canvas);

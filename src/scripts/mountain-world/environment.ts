@@ -6,15 +6,18 @@ import { BAMBOO_GROVE, bambooWind, buildBamboo } from './bamboo';
 import { cliffGarden, cliffSpurs, cragFace, plantingSoil } from './cliff-garden';
 import { buildCliffSpring, stainSpringCliff } from './cliff-spring';
 import { buildCliffCrossings } from './cliff-crossings';
-import { buildPines } from './pine-grove';
+import { buildPines, registerPineColliders } from './pine-grove';
+import { fadeStoneIntoClouds, prepareGarden } from './garden-materials';
 import { createStudyArchitecture } from './environment-design';
 import { COURTYARD_POOL } from './water-court';
 import { CHESS_PAVILION, COURT_OUTLINE, EAST_BRIDGE, GALLERY, TEA_PAVILION, VERANDA_RIM } from './hall-terrace';
 import type { Collider, Environment } from './types';
 import type { CourtyardModels } from './blender-assets';
+import { fitSiteFabric, surveySiteFabric, type FabricCourse } from './site-fabric';
 
 /** A bright, inhabited mountain courtyard on a continuous level walking plane. */
-export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary, en = false, models: CourtyardModels = {}): Environment {
+export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary, en = false, models: CourtyardModels = {},
+  survey?: (courses: FabricCourse[]) => void): Environment {
   const library = surfaces ?? createSurfaceLibrary();
   const ownsLibrary = !surfaces;
   const root = new THREE.Group(); root.name = 'Cloud courtyard — first-person environment'; scene.add(root);
@@ -82,12 +85,14 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
     localTextures.add(texture);
     for (const face of graniteFaces) { face.map = texture; face.needsUpdate = true; }
   }).catch(() => { /* The procedural stone is already visible. */ });
-  mesh(keep(cragFace(outline)), granite).castShadow = false;
-  const ledges = cliffSpurs(outline);
-  mesh(keep(ledges.rock), granite).castShadow = false;
-  mesh(keep(plantingSoil()), earth).castShadow = false;
-  const reeds = own(new THREE.MeshStandardMaterial({vertexColors: true, side: THREE.DoubleSide, roughness: .9}));
-  mesh(keep(cliffGarden()), reeds).castShadow = false;
+  if (!models.garden) {
+    mesh(keep(cragFace(outline)), granite).castShadow = false;
+    const ledges = cliffSpurs(outline);
+    mesh(keep(ledges.rock), granite).castShadow = false;
+    mesh(keep(plantingSoil()), earth).castShadow = false;
+    const reeds = own(new THREE.MeshStandardMaterial({vertexColors: true, side: THREE.DoubleSide, roughness: .9}));
+    mesh(keep(cliffGarden()), reeds).castShadow = false;
+  }
   const wetRock = own(library.material('stone', {worldScale:.71, normalScale:.49, roughness:.59}));
   wetRock.name = 'Water-worn granite at the spring';
   wetRock.vertexColors = true;
@@ -95,7 +100,7 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
   const neutralWater = new THREE.DataTexture(new Uint8Array([42,42,42,255]),1,1);
   neutralWater.needsUpdate = true; localTextures.add(neutralWater);
   const aerationMap: THREE.IUniform<THREE.Texture> = {value:neutralWater};
-  const springTime = buildCliffSpring(root,wetRock,keep,own,aerationMap);
+  const springTime = buildCliffSpring(root,wetRock,keep,own,aerationMap,Boolean(models.garden),models.fabric);
   const springImageReady = new THREE.TextureLoader().loadAsync(assetRoot+'/world/spring-aeration.webp').then(texture => {
     if (disposed) { texture.dispose(); return; }
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.anisotropy = 4;
@@ -157,21 +162,28 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
     timber(new THREE.Vector3(10.77,-1.97,z),new THREE.Vector3(12.52,-.31,z),.162);
   }
 
-  buildCliffCrossings(root, library, { stone, darkStone }, colliders, keep, own, architecture.floors);
+  buildCliffCrossings(root, library, { stone, darkStone, hasBlenderCrags:Boolean(models.garden) }, colliders, keep, own, architecture.floors, Boolean(models.architecture));
 
   const windTime = { value: 0 };
-  const pines = buildPines(root, bark, colliders, windTime, keep, texture => localTextures.add(texture));
-  own(pines.material);
+  const pines = models.garden ? undefined : buildPines(root, bark, colliders, windTime, keep, texture => localTextures.add(texture));
+  if (pines) own(pines.material);
 
   // Seed at the bamboo grove so planting edits do not relocate its culms or the valley wisps.
   const rng = seeded(3529634898);
-  const bamboo = buildBamboo(rng);
-  const culms = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .57 }));
-  const blades = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .79, side: THREE.DoubleSide }));
-  for (const [geometry, material, name] of [[bamboo.stems, culms, 'Jointed bamboo culms and twigs'], [bamboo.leaves, blades, 'Folded bamboo foliage']] as const) {
-    bambooWind(material, windTime);
-    const plant = mesh(keep(geometry), material);
-    plant.name = name; plant.userData.dynamic = true;
+  if (models.garden) {
+    registerPineColliders(colliders);
+    prepareGarden(models.garden,windTime);
+    // Keep the mist sequence aligned with the 15 positions and 12 internodes in the fallback grove.
+    for (let i=0;i<15*16;i++) rng();
+  } else {
+    const bamboo = buildBamboo(rng);
+    const culms = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .57 }));
+    const blades = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .79, side: THREE.DoubleSide }));
+    for (const [geometry, material, name] of [[bamboo.stems, culms, 'Jointed bamboo culms and twigs'], [bamboo.leaves, blades, 'Folded bamboo foliage']] as const) {
+      bambooWind(material, windTime);
+      const plant = mesh(keep(geometry), material);
+      plant.name = name; plant.userData.dynamic = true;
+    }
   }
   obstacle(BAMBOO_GROVE.x,BAMBOO_GROVE.z,.72,1.38);
 
@@ -215,8 +227,23 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
   architecture.geometries.forEach(geometry => geometries.add(geometry));
   architecture.materials.forEach(material => materials.add(material));
   colliders.push(...architecture.colliders);
+  if (survey || models.fabric) {
+    const courses = surveySiteFabric(root);
+    survey?.(courses);
+    if (models.fabric) fitSiteFabric(root, models.fabric, courses);
+  }
   mergeStatic();
   if (models.hall) root.add(models.hall);
+  if (models.architecture) {
+    models.architecture.traverse(part => {
+      if (part instanceof THREE.Mesh && part.material.name === 'Bridge masonry in cloud') {
+        fadeStoneIntoClouds(part.material);
+        part.castShadow = false;
+      }
+    });
+    root.add(models.architecture);
+  }
+  if (models.garden) root.add(models.garden);
   // A shallow swept wing, shaped in plan, hinges on the long axis of the body.
   const feathers = keep(new THREE.BufferGeometry());
   feathers.setAttribute('position', new THREE.Float32BufferAttribute([
@@ -233,16 +260,25 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
     { count: 3, phase: 4.1, radius: 44, height: 14 },
   ];
   const birds = flights.flatMap(({count, phase, radius, height}, flightIndex) => Array.from({length:count}, (_,i) => {
-    const bird=new THREE.Group(), body=new THREE.Mesh(breast,plumage);
-    body.scale.set(.095,.085,.43); bird.add(body);
-    const wings=[-1,1].map(side=>{
-      const wing=new THREE.Mesh(feathers,plumage); wing.scale.x=side; bird.add(wing); return wing;
-    });
+    const bird = new THREE.Group();
+    const swift = models.birds?.clone(true);
+    let wings: THREE.Object3D[];
+    const left = swift?.getObjectByName('SwiftLeft'), right = swift?.getObjectByName('SwiftRight');
+    if (swift && left && right) {
+      bird.add(swift);
+      wings = [right,left];
+    } else {
+      const body = new THREE.Mesh(breast,plumage);
+      body.scale.set(.095,.085,.43); bird.add(body);
+      wings = [-1,1].map(side=>{
+        const wing=new THREE.Mesh(feathers,plumage); wing.scale.x=side; bird.add(wing); return wing;
+      });
+    }
     bird.scale.setScalar(.49+.045*((i+flightIndex)%3)); root.add(bird);
     return {bird, wings, phase: phase+i*.044, radius: radius+i*.85, height: height+i*.22, beat: i+flightIndex*2};
   }));
   return {
-    root, colliders, overheads: architecture.overheads, walkAreas, outline, roofOccluders: [], assetsReady: Promise.all([architecture.ready,pines.ready,graniteReady,springImageReady]).then(() => {}),
+    root, colliders, overheads: architecture.overheads, walkAreas, outline, roofOccluders: [], assetsReady: Promise.all([architecture.ready,pines?.ready,graniteReady,springImageReady]).then(() => {}),
     disturbWater: architecture.disturbWater,
     update(time, delta, _indoor, reducedMotion, eye) {
       birds.forEach(({bird,wings,phase,radius,height,beat})=>{
@@ -253,7 +289,7 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
         wings[0].rotation.z=-flap; wings[1].rotation.z=flap;
       });
       architecture.update(time, delta, reducedMotion, eye);
-      windTime.value = time;
+      windTime.value = reducedMotion ? 0 : time;
       springTime.value = time;
       for (const cloud of clouds) {
         const drift = Math.sin(time * .148 + cloud.phase), curl = Math.sin(time * .20 + cloud.phase * 2);
@@ -266,7 +302,7 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
     },
     dispose() {
       disposed = true;
-      architecture.dispose(); pines.dispose();
+      architecture.dispose(); pines?.dispose();
       root.removeFromParent(); root.traverse(o => { if (o instanceof THREE.InstancedMesh) o.dispose(); });
       for (const g of geometries) g.dispose(); for (const m of materials) m.dispose(); for (const t of localTextures) t.dispose();
       if (ownsLibrary) library.dispose(); root.clear();

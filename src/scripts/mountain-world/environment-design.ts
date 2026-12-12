@@ -7,7 +7,7 @@ import { buildCloudGallery } from './cloud-gallery';
 import { buildPineUnderstory } from './pine-understory';
 import { buildReedShades } from './reed-shades';
 import { EAST_BRIDGE, GALLERY, HALL_STEPS, LIBRARY_ENTRY, NORTH_HALL_FRONT, NORTH_HALL_RISE, NORTH_HALL_SETBACK, TEA_PAVILION, VERANDA_RIM, WING } from './hall-terrace';
-import { architecturalBlock, gridSurface } from './environment-geometry';
+import { architecturalBlock, gridSurface, waterStudyGeometry } from './environment-geometry';
 import type { SurfaceLibrary } from './materials';
 import type { Collider, Overhead, WalkArea } from './types';
 import type { CourtyardModels } from './blender-assets';
@@ -151,9 +151,9 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
       if (parent!==group) parent.add(bed);
     }
   }
-  function paving(rect: Rect, course: number, length: number, holes: Rect[] = [], finish: 'field' | 'threshold' | 'border' = 'field') {
+  function paving(rect: Rect, course: number, length: number, holes: Rect[] = [], finish: 'field' | 'threshold' | 'border' = 'field', modelled = false) {
     floorBase(rect,holes);
-    floors.flags(group,rect,course,length,holes,finish);
+    if (!modelled || !models.architecture) floors.flags(group,rect,course,length,holes,finish);
   }
   function timberFloor(rect: Rect, parent: THREE.Object3D = group) {
     floorBase(rect,[],parent);
@@ -179,14 +179,14 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
     {rect:{x0:outer,x1:6.35,z0:EAST_BRIDGE.z-.77,z1:EAST_BRIDGE.z+.77},alongZ:false},
   ];
   const reservations=walks.map(({rect})=>rect);
-  paving({x0:-WING.outer,x1:WING.outer,z0:WING.south,z1:GALLERY.south},.52,1.49,reservations);
-  paving({x0:-6.35,x1:6.35,z0:GALLERY.south,z1:8.4},.54,1.40,[rim,...reservations]);
-  paving({x0:-5.99,x1:5.99,z0:8.4,z1:12.87},.64,1.76,[FORECOURT_PLANTER,mirrorRect(FORECOURT_PLANTER),...reservations]);
+  paving({x0:-WING.outer,x1:WING.outer,z0:WING.south,z1:GALLERY.south},.52,1.49,reservations,'field',true);
+  paving({x0:-6.35,x1:6.35,z0:GALLERY.south,z1:8.4},.54,1.40,[rim,...reservations],'field',true);
+  paving({x0:-5.99,x1:5.99,z0:8.4,z1:12.87},.64,1.76,[FORECOURT_PLANTER,mirrorRect(FORECOURT_PLANTER),...reservations],'field',true);
   for(const {rect,alongZ} of walks) {
     floorBase(rect);
-    floors.flags(group,rect,.49,1.58,[],'walk',.304,alongZ);
+    if (!models.architecture) floors.flags(group,rect,.49,1.58,[],'walk',.304,alongZ);
   }
-  paving({x0:-5.99,x1:5.99,z0:12.87,z1:13.17},.30,1.6,[],'threshold');
+  paving({x0:-5.99,x1:5.99,z0:12.87,z1:13.17},.30,1.6,[],'threshold',true);
   for (const sign of [-1,1]) {
     const side = (r: Rect) => sign < 0 ? r : mirrorRect(r);
     paving(side({x0:-1.98,x1:-1.82,z0:13.17,z1:15.75}),1.18,.16,[],'border');
@@ -211,19 +211,20 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
   paving({x0:-VERANDA_RIM.inner,x1:VERANDA_RIM.inner,z0:NORTH_HALL_FRONT,z1:GALLERY.north},.50,1.40);
   paving({x0:-WING.outer,x1:WING.outer,z0:GALLERY.north,z1:WING.north},.50,1.40);
   const flower = {x0:-1.08,x1:1.08,z0:-3.55,z1:-1.39};
-  paving({x0:-WING.inner,x1:WING.inner,z0:WING.north,z1:WING.south},.55,1.66,[flower]);
-  floors.flowerPanel(group,0,(flower.z0+flower.z1)/2,flower.x1-flower.x0);
-  paving({x0:-1.82,x1:1.82,z0:13.17,z1:15.75},.50,1.38);
+  paving({x0:-WING.inner,x1:WING.inner,z0:WING.north,z1:WING.south},.55,1.66,models.architecture ? [] : [flower],'field',true);
+  if (!models.architecture) floors.flowerPanel(group,0,(flower.z0+flower.z1)/2,flower.x1-flower.x0);
+  paving({x0:-1.82,x1:1.82,z0:13.17,z1:15.75},.50,1.38,[],'field',true);
   for (const x of [-WING.inner,WING.inner]) box(.095,.018,WING.south-WING.north,x,.294,(WING.north+WING.south)/2,
     joinery,'Flush inner-gallery edge board',.002).castShadow=false;
 
   const waterW = COURTYARD_POOL.x1 - COURTYARD_POOL.x0, waterD = COURTYARD_POOL.z1 - COURTYARD_POOL.z0;
   const shallow=new THREE.Color('#c2c9a9'), deep=new THREE.Color('#547d77');
-  const waterGeometry = keep(gridSurface(88,82,(u,v) => new THREE.Vector3((u-.5)*waterW,POOL_WATER_Y,(v-.5)*waterD),true,
+  const modelledWater = waterStudyGeometry(models.fabric, 'PondMirror');
+  const waterGeometry = keep(modelledWater ?? gridSurface(88,82,(u,v) => new THREE.Vector3((u-.5)*waterW,POOL_WATER_Y,(v-.5)*waterD),true,
     (u,v)=>shallow.clone().lerp(deep,THREE.MathUtils.smoothstep(Math.min(u,v,1-u,1-v),0,.38))));
   const bedStone = own(library.material('darkStone',{color:'#b2bda8',worldScale:.45,roughness:.88,normalScale:.44}));
   const pebble = keep(new THREE.IcosahedronGeometry(1,1));
-  const lotus = createLotusPlanting(group,geometries,materials);
+  const lotus = createLotusPlanting(group,geometries,materials,models.lotus);
   box(waterW,.06,waterD,0,POOL_BED_Y-.03,waterCentre,bedStone,'Recessed pool bed',.005).castShadow=false;
   // Fine curved caustics stay continuous at eye level without tessellating the bed.
   const pixels=256, cells=15;
@@ -280,7 +281,8 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
       box(.030,.025,.014,x,.395,z+face*.118,poolGold,'Square brass rivet',.003);
     }
   }
-  const water=add(waterGeometry,waterMaterial,'Open reflecting pool',0,0,waterCentre);
+  const water=add(waterGeometry,waterMaterial,'Open reflecting pool',0,0,modelledWater ? 0 : waterCentre);
+  if (modelledWater) { water.userData.blenderMesh=true; water.userData.authoredDomain='fabric'; }
   water.castShadow=false; water.userData.dynamic=true; water.userData.ignoreInteractionRay=true;
   // Two stronger colonies leave open water on the diagonal between the gate and the hall.
   lotus.plant(-1.40,COURTYARD_POOL.z0+1.04,-1,-.37,.97);
@@ -438,9 +440,12 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
     box(.17,.16,span,sign*GALLERY.innerPost,3.19,midZ,joinery,'Inner gallery plate');
     box(.19,.19,span,sign*GALLERY.outerPost,3.06,midZ,joinery,'Outer gallery plate');
   }
-  const halls = buildTimberHalls(group, { timber: joinery, stone: limestone, sideStone: sidePaving, plaster, archivePlaster, soffit }, obstacle, en, Boolean(models.hall), models.go);
-  const gallery = buildCloudGallery(group,library,geometries,materials,colliders);
-  const understory = buildPineUnderstory(group,library,geometries,materials,gallery,soil);
+  const halls = buildTimberHalls(group, { timber: joinery, stone: limestone, sideStone: sidePaving, plaster, archivePlaster, soffit },
+    obstacle, en, Boolean(models.hall), models.go, Boolean(models.architecture), Boolean(models.interiors));
+  const gallery = buildCloudGallery(group,library,geometries,materials,colliders,Boolean(models.garden));
+  const understory = gallery.fern && gallery.ornamentalStone
+    ? buildPineUnderstory(group,library,geometries,materials,{...gallery, fern:gallery.fern, ornamentalStone:gallery.ornamentalStone},soil)
+    : {stone:gallery.crag,ready:Promise.resolve()};
   buildReedShades(group,library,geometries,materials);
   // Capture the undersides before scenery is batched. Jumping never raycasts the roof tiles.
   const headPieces = new Set(['Recessed opening head', 'Painted lintel frame', 'Carved plaque backing', '留云阁', 'Recessed central lintel',

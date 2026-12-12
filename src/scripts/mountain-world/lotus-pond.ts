@@ -36,7 +36,7 @@ function leafBlade(phase: number) {
   result.setIndex(indices); result.computeVertexNormals(); return result;
 }
 
-export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.BufferGeometry>, materials: Set<THREE.Material>) {
+function fallbackSpecimens(geometries: Set<THREE.BufferGeometry>, materials: Set<THREE.Material>) {
   function keep(g: THREE.BufferGeometry) { geometries.add(g); return g; }
   function surface(p: THREE.MeshStandardMaterialParameters) { const m = new THREE.MeshStandardMaterial(p); materials.add(m); return m; }
   const blade = surface({name:'Waxy lotus blade',color:'#71946a',vertexColors:true,roughness:.58,side:THREE.DoubleSide});
@@ -70,14 +70,41 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
   const stalk = keep(new THREE.CylinderGeometry(.006,.008,1,8));
   const receptacle = keep(new THREE.LatheGeometry([[.009,0],[.018,.012],[.034,.041],[.044,.048],[.045,.054],[.038,.057],[0,.056]]
     .map(([r,y])=>new THREE.Vector2(r,y)),24));
-  const dot = keep(new THREE.SphereGeometry(1,8,6)), up = new THREE.Vector3(0,1,0);
+  const dot = keep(new THREE.SphereGeometry(1,8,6));
+  let disposed = false;
+  let texture: THREE.Texture = neutralSurfaceMap('map');
+  blade.map = texture;
+  const url = (import.meta.env?.BASE_URL ?? '/MyPage/').replace(/\/$/,'')+'/world/lotus-leaf.webp';
+  const ready = new THREE.TextureLoader().loadAsync(url).then(map=>{
+    if (disposed) { map.dispose(); return; }
+    texture.dispose(); texture=map; map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=4;
+    blade.color.set('#f1f5e7'); blade.map=map;
+  }).catch(()=>{ /* The folded green blade is visible as soon as the pond is built. */ });
+  return {blade,green,rose,saffron,seeds,leaves,petal,rolled,budForm,stalk,receptacle,dot,
+    ready,dispose(){disposed=true;texture.dispose();}};
+}
+
+export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.BufferGeometry>, materials: Set<THREE.Material>, specimens?: THREE.Group) {
+  const names=['Lotus_Stem','Lotus_Bud','Lotus_Blossom','Lotus_Receptacle','Lotus_Scroll','Lotus_Dish_1','Lotus_Dish_2','Lotus_Dish_3'];
+  const samples=new Map(names.map(name=>[name,specimens?.getObjectByName(name)]));
+  const fallback=names.every(name=>samples.get(name)) ? undefined : fallbackSpecimens(geometries,materials);
+  const up = new THREE.Vector3(0,1,0);
   const planting = new THREE.Group();
   planting.name = 'Lotus shoots rooted in the pool bed';
+  if (!fallback) planting.userData.authoredDomain='lotus';
   planting.userData.dynamic = planting.userData.pondPlant = true;
   parent.add(planting);
   const shoots: Shoot[] = [];
   const models: { shoot: Shoot; group: THREE.Group }[] = [];
   let colony: THREE.Group, twig: THREE.Group;
+  function organ(name: string, x: number, y: number, z: number) {
+    const specimen=samples.get(name);
+    if (!specimen) return;
+    // A packed primitive can carry its own quantization transform below the named pivot.
+    const pivot=new THREE.Group();
+    pivot.position.set(x,y,z); pivot.add(specimen.clone(true)); twig.add(pivot);
+    return pivot;
+  }
   function place(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) {
     const mesh = new THREE.Mesh(geometry,material); mesh.position.set(x,y,z);
     twig.add(mesh); return mesh;
@@ -91,11 +118,17 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
     twig = new THREE.Group(); colony.add(twig);
     models.push({ shoot, group: twig }); shoots.push(shoot);
     const delta = new THREE.Vector3(lean,y-rootY,.018);
-    const mesh = place(stalk,green,x-lean/2,(rootY+y)/2,z-.009);
+    const mesh = organ('Lotus_Stem',x-lean/2,(rootY+y)/2,z-.009) ?? place(fallback!.stalk,fallback!.green,x-lean/2,(rootY+y)/2,z-.009);
     mesh.quaternion.setFromUnitVectors(up,delta.clone().normalize()); mesh.scale.y = delta.length();
   }
   function blossom(x: number, y: number, z: number, phase: number, bud: boolean) {
     stem(x,y+.006,z,.036);
+    const specimen=organ(bud?'Lotus_Bud':'Lotus_Blossom',x,y,z);
+    if (specimen) {
+      specimen.rotation.set(0,phase,bud?.09*phase:0,'YXZ');
+      return;
+    }
+    const {budForm,rose,petal,receptacle,saffron,dot,seeds}=fallback!;
     if (bud) { place(budForm,rose,x,y,z).rotation.z=.09*phase; return; }
     for (const [count,size,tilt] of [[10,1.10,.38],[8,.91,.024],[6,.72,-.32]]) {
       for (let j=0;j<count;j++) {
@@ -118,8 +151,14 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
   }
   function seedHead(x:number,y:number,z:number,heading:number) {
     stem(x,y+.008,z,.047);
+    const specimen=organ('Lotus_Receptacle',x,y,z);
+    if (specimen) {
+      specimen.rotation.set(.41,heading,.12,'YXZ'); specimen.scale.setScalar(1.57);
+      return;
+    }
     const group=new THREE.Group();group.position.set(x,y,z);group.rotation.set(.41,heading,.12,'YXZ');
     group.scale.setScalar(1.57);twig.add(group);
+    const {receptacle,saffron,dot,seeds}=fallback!;
     const pod=new THREE.Mesh(receptacle,saffron);group.add(pod);
     for(let i=0;i<12;i++){
       const angle=i*2.39996,rad=.030*Math.sqrt(i/11);
@@ -145,6 +184,10 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
       const { geometry, material } = items[0].part;
       const mesh = new THREE.InstancedMesh(geometry,material,items.length);
       mesh.name = material.name || 'Lotus stems and details';
+      if (items[0].part.userData.blenderMesh) {
+        mesh.userData.blenderMesh=true;
+        mesh.userData.authoredDomain='lotus';
+      }
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       items.forEach(({part,shoot},index) => {
@@ -209,19 +252,10 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
     for (const mesh of dirty) mesh.instanceMatrix.needsUpdate = true;
     dirty.clear();
   }
-  let disposed = false;
-  let texture: THREE.Texture = neutralSurfaceMap('map');
-  blade.map = texture;
-  const url = (import.meta.env?.BASE_URL ?? '/MyPage/').replace(/\/$/,'')+'/world/lotus-leaf.webp';
-  const ready = new THREE.TextureLoader().loadAsync(url).then(map=>{
-    if (disposed) { map.dispose(); return; }
-    texture.dispose(); texture=map; map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=4;
-    blade.color.set('#f1f5e7'); blade.map=map;
-  }).catch(()=>{ /* The folded green blade is visible as soon as the pond is built. */ });
   return {
-    ready, finish, disturb, update,
+    ready:fallback?.ready??Promise.resolve(), finish, disturb, update,
     dispose() {
-      disposed=true; texture.dispose();
+      fallback?.dispose();
       for (const batch of planting.children) if (batch instanceof THREE.InstancedMesh) batch.dispose();
       planting.removeFromParent();
     },
@@ -234,7 +268,7 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
       patches.forEach(([dx,dz,r,h],j)=>{
         const px=side*dx,pz=dz;
         stem(px,h,pz,side*.027);
-        const m=place(leaves[j%leaves.length],blade,px,h,pz);
+        const m=organ('Lotus_Dish_'+(1+j%3),px,h,pz) ?? place(fallback!.leaves[j%3],fallback!.blade,px,h,pz);
         const standing=h>.4;
         m.scale.set(r,r*(standing?1.7:.55),r); m.rotation.set(standing?.17:.026,j*2.39*side,(standing?.24:.045)*Math.cos(j),'YXZ');
       });
@@ -244,7 +278,8 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
       } else blossom(side*.25,.54,-.48,side*.6,false);
       blossom(-side*.34,.68,.47,side*.8,true);
       stem(side*.38,.39,-.08,.017);
-      place(rolled,green,side*.38,.39,-.08).rotation.z=side*.22;
+      const scroll=organ('Lotus_Scroll',side*.38,.39,-.08) ?? place(fallback!.rolled,fallback!.green,side*.38,.39,-.08);
+      scroll.rotation.z=side*.22;
     },
   };
 }

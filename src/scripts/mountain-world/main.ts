@@ -174,7 +174,9 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     if (entryArt?.fonts) await waitForOptionalAsset(entryArt.fonts, 250);
     if (!alive || resourcesDisposed) return;
     const surfaces = createSurfaceLibrary(pixels); resources.unshift(() => surfaces.dispose());
-    await waitForOptionalAsset(models.ready, 2500);
+    // A transfer making progress can finish on a slower connection. Individual
+    // stalled transfers fall back independently; this also bounds decoder waits.
+    await waitForOptionalAsset(models.ready, 24000);
     if (!alive || resourcesDisposed) return;
     models.finishLoading();
     const environment = createEnvironment(scene, surfaces, en, models.parts); resources.unshift(() => environment.dispose());

@@ -1,5 +1,32 @@
 import * as THREE from 'three';
 
+/** Water shaders displace in metres. Bake the GLB's quantization transform once. */
+export function waterStudyGeometry(library: THREE.Group | undefined, name: 'SpringVeils' | 'PondMirror') {
+  const surface = library?.getObjectByName(name);
+  const part = surface?.getObjectByProperty('isMesh', true);
+  if (!(part instanceof THREE.Mesh)) return;
+  part.updateWorldMatrix(true, false);
+  const geometry = part.geometry.clone();
+  const positions = geometry.getAttribute('position');
+  const local = new Float32Array(positions.count * 3);
+  const point = new THREE.Vector3();
+  for (let i = 0; i < positions.count; i++) {
+    point.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld).toArray(local, 3*i);
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(local, 3));
+  geometry.deleteAttribute('normal');
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  if (name === 'SpringVeils') {
+    const uv = geometry.getAttribute('uv1');
+    if (!uv) { geometry.dispose(); return; }
+    const lanes = Float32Array.from({length:uv.count}, (_, i) => uv.getX(i));
+    geometry.setAttribute('channelU', new THREE.BufferAttribute(lanes, 1));
+  }
+  return geometry;
+}
+
 /** Keep a photographic material's shader variant ready while its image is loading. */
 export function neutralSurfaceMap(channel: 'map' | 'normalMap' | 'roughnessMap') {
   const rgba = channel === 'normalMap' ? [128, 128, 255, 255] : [255, 255, 255, 255];

@@ -1,5 +1,5 @@
-"""Assemble the editable roof and furniture studies in the measured courtyard."""
-from math import atan, cos, radians, sin, tan
+"""Assemble the full linked courtyard and survey cameras in site coordinates."""
+from math import atan, cos, pi, radians, sin, tan
 from pathlib import Path
 
 import bpy
@@ -128,6 +128,13 @@ link_assemblies('craft.blend', {
     'craft-tea': (world(tea_x, .30, tea_z), 0),
     'craft-go': (world(-10.90, .434, 6.13), 0),
 })
+link_assemblies('architecture.blend', {'Court architecture':origin})
+link_assemblies('scholars-rooms.blend', {'Scholar rooms':origin})
+link_assemblies('garden.blend', {'Garden landscape':origin, 'Garden pond planting':origin})
+link_assemblies('fabric.blend', {'Court fabric':origin, 'Court water':origin})
+link_assemblies('swift.blend', {'Mountain swift':(world(-18,13.8,-32),-.56)})
+reference.hide_render = True
+reference.hide_viewport = True
 
 
 def camera(name, eye, target, vertical_fov=67, above=False):
@@ -152,17 +159,78 @@ camera('Pool east bank | walking', (3.45, 1.98, 6.87), (1, 3.25, -8.34))
 camera('Under the lower eave | standing', (-5.00, 2.62, -6.83), (-6.03, 5.82, -8.34))
 camera('East tea table | approaching', (11.69, 1.98, 9.72), (tea_x, .91, tea_z))
 camera('West chess table | approaching', (-9.30, 2.11, 5.25), (-10.90, 1.04, 6.13))
+camera('South bridge | arriving', (0,1.98,23), (0,3,11), 63)
+camera('West archive | borrowing', (-8.0,1.98,-.45), (-8.76,1.42,-3.77), 73)
+camera('East workbench | at the instruments', (6.7,1.98,-1.65), (8.35,1.61,-1.72), 64)
+camera('Moon screen | at the desk', (0,2.62,-8.6), (0,2.4,-11.95), 68)
+camera('East footbridge | approaching the ring', (17.9,1.98,5), (26,1.61,5), 64)
 camera('Court plan', (0, 45, .001), (0, .30, 0), above=True)
-scene.render.engine = 'BLENDER_WORKBENCH'
+
+# A direction-only cyclorama keeps the distant mountain painting at infinity in the native scene.
+world_light = bpy.data.worlds.new('Mountain daylight')
+scene.world = world_light
+world_light.use_nodes = True
+nodes = world_light.node_tree.nodes
+wire = world_light.node_tree.links.new
+direction = nodes.new('ShaderNodeTexCoord')
+axes = nodes.new('ShaderNodeSeparateXYZ')
+wire(direction.outputs['Generated'], axes.inputs[0])
+
+
+def operation(op, left, right=None):
+    node = nodes.new('ShaderNodeMath')
+    node.operation = op
+    for index, value in enumerate([left, right]):
+        if value is None:
+            continue
+        if isinstance(value, (float, int)):
+            node.inputs[index].default_value = value
+        else:
+            wire(value, node.inputs[index])
+    return node.outputs[0]
+
+
+azimuth = operation('ARCTAN2', axes.outputs['X'], axes.outputs['Y'])
+offset = operation('ADD', operation('DIVIDE', azimuth, 2*pi), .695)
+longitude = operation('PINGPONG', operation('MULTIPLY', offset, 2), 1)
+height = axes.outputs['Z']
+horizontal = operation('SQRT', operation('MAXIMUM', .0001, operation('SUBTRACT', 1, operation('MULTIPLY', height, height))))
+elevation = operation('DIVIDE', height, horizontal)
+latitude = operation('ADD', .37, operation('MULTIPLY', elevation, 3/pi))
+uv = nodes.new('ShaderNodeCombineXYZ')
+wire(longitude, uv.inputs['X']); wire(latitude, uv.inputs['Y'])
+matte = nodes.new('ShaderNodeTexImage')
+matte.image = bpy.data.images.load(str(HERE.parents[1]/'public/world/immortal-mountains-panorama.webp'))
+matte.image.pack()
+matte.extension = 'EXTEND'
+wire(uv.outputs[0], matte.inputs['Vector'])
+background = nodes.get('Background')
+wire(matte.outputs['Color'], background.inputs['Color'])
+background.inputs['Strength'].default_value = .85
+
+sun = bpy.data.lights.new('Afternoon sun over the southwest bridge', 'SUN')
+sun.energy = 3.0
+sun.angle = radians(5)
+sun.color = (1.0,.91,.77)
+fixture = bpy.data.objects.new(sun.name, sun)
+scene.collection.objects.link(fixture)
+fixture.rotation_euler = Vector((.52,.64,-.81)).to_track_quat('-Z','Y').to_euler()
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 32
+scene.cycles.use_denoising = True
+scene.view_settings.view_transform = 'AgX'
 scene.display.shading.color_type = 'MATERIAL'
 scene.display.shading.light = 'STUDIO'
 scene.display.shading.show_shadows = True
 for area in bpy.context.screen.areas:
     if area.type == 'VIEW_3D':
         area.spaces.active.region_3d.view_perspective = 'CAMERA'
+        area.spaces.active.shading.type = 'MATERIAL'
+        area.spaces.active.shading.use_scene_world = True
+        area.spaces.active.shading.use_scene_lights = True
         area.spaces.active.shading.color_type = 'MATERIAL'
         area.spaces.active.overlay.show_overlays = False
-scene['Site survey'] = 'Measured context and seven visitor cameras. Edit authored roofs and furniture in the linked libraries.'
+scene['Site survey'] = 'Linked architectural, landscape and furnishing studies. Enable Site survey to inspect measured walkway envelopes.'
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT), compress=True, relative_remap=True)
 bpy.ops.file.make_paths_relative()

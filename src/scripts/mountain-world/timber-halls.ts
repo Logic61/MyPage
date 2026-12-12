@@ -21,7 +21,7 @@ const assetRoot = ((import.meta.env?.BASE_URL ?? '/MyPage/').replace(/\/$/, ''))
 
 /** Roofs, posts and architectural decoration above the study's continuous walking plane. */
 export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle: Obstacle, en: boolean,
-  blenderHall = false, blenderGo?: THREE.Object3D) {
+  blenderHall = false, blenderGo?: THREE.Object3D, blenderArchitecture = false, blenderChairs = false) {
   const group = new THREE.Group();
   group.name = 'Cloud Court timber halls'; parent.add(group);
   let assembly = group;
@@ -411,8 +411,8 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
     if (!blenderHall)
       for (const z of [-5.73,-4.22,.52]) brackets(sign*WING.inner,2.93,z,.66,Math.PI/2);
   }
-  for (const sign of [-1,1]) {
-    // Daylight falls between this short hip and the independent pavilion roof.
+  // Daylight falls between this short hip and the independent pavilion roof.
+  if (!blenderArchitecture) for (const sign of [-1,1]) {
     const x = sign*(GALLERY.innerPost+GALLERY.outerPost)/2, z = (GALLERY.north+GALLERY.south)/2;
     const halfWidth = (GALLERY.outerPost-GALLERY.innerPost)/2+.31, halfDepth = (GALLERY.south-GALLERY.north)/2;
     group.add(tiledRoof({name:'Covered hillside gallery',eave:rectangularRing(x,z,halfWidth,halfDepth),
@@ -444,14 +444,16 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
       turned('Gate bronze foot ferrule',gold,x,.712,z,[[.31,0],[.31,.016],[.294,.022],[.294,.051],[.30,.055],[.30,.065],[.287,.068]],48);
       timberShaft(x,z,.73,2.76+gateLift,gateRadius,side > 0 ? line : undefined);
       turned('Gate column capital',lacquer,x,2.60+gateLift,z,[[.27,0],[.288,.015],[.288,.046],[.305,.068],[.305,.116],[.27,.13]],48);
-      brackets(x,2.73+gateLift,z,1.08,side<0 ? Math.PI : 0);
+      if (!blenderArchitecture) brackets(x,2.73+gateLift,z,1.08,side<0 ? Math.PI : 0);
       obstacle(x,z,plinthRadius,plinthRadius);
     }
   }
   for(const side of [-1,1]) paintedBeam(0,3.00+gateLift,gateZ+side*.45,4.85,.28,.27);
-  group.add(tiledRoof({ name:'Southern mountain gate', eave:rectangularRing(0,gateZ,2.99,1.21),
-    ridge:rectangularRing(0,gateZ,1.92,.018),height:3.20+gateLift,rise:.89,lift:.50,tileWidth:.18,gildedVerge:true },roofMaterials));
-  ridgeCrest(0,gateZ,4.15+gateLift,1.94,.72);
+  if (!blenderArchitecture) {
+    group.add(tiledRoof({ name:'Southern mountain gate', eave:rectangularRing(0,gateZ,2.99,1.21),
+      ridge:rectangularRing(0,gateZ,1.92,.018),height:3.20+gateLift,rise:.89,lift:.50,tileWidth:.18,gildedVerge:true },roofMaterials));
+    ridgeCrest(0,gateZ,4.15+gateLift,1.94,.72);
+  }
   const gateBoard = plaqueFace('留云阁','Cloudrest Pavilion','cloudrest-cedar-tablet.webp',
     entranceTablet(),0,2.85+gateLift,gateZ+.588);
   for (const side of [-1,1]) {
@@ -481,20 +483,24 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
   posts.forEach((p,i)=>{
     post(p.x,p.y,beamHeight-.13,.132);
     pavilionBay(p,posts[(i+1)%posts.length],beamHeight);
+    if (blenderArchitecture) return;
     brackets(p.x,beamHeight-.195,p.y,.70,chess.orientation+i*Math.PI/3+Math.PI/2);
     timberBetween(new THREE.Vector3(p.x,beamHeight+.18,p.y),new THREE.Vector3(chess.x,4.19,chess.z),.096,.11,
       'Hip rafter rising to the carved chess pavilion boss');
   });
-  assembly.add(tiledRoof({name:'Six-sided chess pavilion',eave:circle(chess.eaves),ridge:circle(.065),
-    height:3.25,rise:1.16,lift:.41,tileWidth:.188},roofMaterials));
-  turned('Carved ceiling boss below the six hips',cedar,chess.x,4.116,chess.z,
+  if (!blenderArchitecture) {
+    assembly.add(tiledRoof({name:'Six-sided chess pavilion',eave:circle(chess.eaves),ridge:circle(.065),
+      height:3.25,rise:1.16,lift:.41,tileWidth:.188},roofMaterials));
+    turned('Carved ceiling boss below the six hips',cedar,chess.x,4.116,chess.z,
     [[0,0],[.072,.013],[.13,.053],[.162,.075],[.142,.097],[.139,.13],[.114,.162],[.10,.24],[0,.26]],30);
-  turned('Lobed collar on the chess pavilion finial',ridge,chess.x,4.36,chess.z,
-    [[0,0],[.184,0],[.194,.032],[.148,.060],[.114,.095],[.098,.116]],30);
-  turned('Bronze gourd finial',gold,chess.x,4.46,chess.z,
-    [[.084,0],[.105,.026],[.077,.054],[.061,.089],[.096,.123],[.108,.174],[.091,.224],[.050,.27],[.038,.291],
-      [.064,.32],[.061,.36],[.029,.412],[0,.47]],32);
-  textures.push(buildGoSetting(assembly,m.stone,m.sideStone,cedar,jujube,gold,obstacle,blenderGo));
+    turned('Lobed collar on the chess pavilion finial',ridge,chess.x,4.36,chess.z,
+      [[0,0],[.184,0],[.194,.032],[.148,.060],[.114,.095],[.098,.116]],30);
+    turned('Bronze gourd finial',gold,chess.x,4.46,chess.z,
+      [[.084,0],[.105,.026],[.077,.054],[.061,.089],[.096,.123],[.108,.174],[.091,.224],[.050,.27],[.038,.291],
+        [.064,.32],[.061,.36],[.029,.412],[0,.47]],32);
+  }
+  const boardTexture=buildGoSetting(assembly,m.stone,m.sideStone,cedar,jujube,gold,obstacle,blenderGo,blenderChairs);
+  if (boardTexture) textures.push(boardTexture);
   assembly=group;
 
   const tea=TEA_PAVILION, corners=rectangularRing(tea.x,tea.z,tea.postHalfX,tea.postHalfZ);
@@ -502,7 +508,7 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
     post(p.x,p.y,tea.beamY-.135,.139);
     pavilionBay(p,corners[(i+1)%corners.length],tea.beamY);
     const dx=Math.sign(p.x-tea.x),dz=Math.sign(p.y-tea.z);
-    brackets(p.x,tea.beamY-.183,p.y,.68,dx*Math.PI/2);
+    if (!blenderArchitecture) brackets(p.x,tea.beamY-.183,p.y,.68,dx*Math.PI/2);
     timberBetween(new THREE.Vector3(p.x,tea.beamY+.12,p.y),new THREE.Vector3(tea.x,3.82,p.y),.104,.115,
       'Open gable truss above the tea seats');
     timberBetween(new THREE.Vector3(p.x-dx*.024,tea.beamY-.45,p.y),new THREE.Vector3(p.x-dx*.38,tea.beamY-.07,p.y),
@@ -511,10 +517,12 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
       .075,.086,'Timber knee below the tea cornice');
   });
   box(cedar,'Tea pavilion ridge tie',tea.x,3.815,tea.z,.13,.13,2*tea.postHalfZ+.12);
-  group.add(tiledRoof({name:'Low-ridged tea pavilion',eave:rectangularRing(tea.x,tea.z,tea.eaveHalfX,tea.eaveHalfZ),
-    ridge:rectangularRing(tea.x,tea.z,.032,1.24),height:3.237,rise:.82,lift:.31,tileWidth:.19},roofMaterials));
-  const gable=new THREE.Group();gable.position.set(tea.x,0,tea.z);gable.rotation.y=Math.PI/2;group.add(gable);assembly=gable;
-  ridgeCrest(0,0,4.085,1.27,.52);assembly=group;
+  if (!blenderArchitecture) {
+    group.add(tiledRoof({name:'Low-ridged tea pavilion',eave:rectangularRing(tea.x,tea.z,tea.eaveHalfX,tea.eaveHalfZ),
+      ridge:rectangularRing(tea.x,tea.z,.032,1.24),height:3.237,rise:.82,lift:.31,tileWidth:.19},roofMaterials));
+    const gable=new THREE.Group();gable.position.set(tea.x,0,tea.z);gable.rotation.y=Math.PI/2;group.add(gable);assembly=gable;
+    ridgeCrest(0,0,4.085,1.27,.52);assembly=group;
+  }
   for(const end of [-1,1]) lantern(tea.x+tea.postHalfX,tea.beamY-.09,tea.z+end*.98,.61);
   // At the outer ends of the pine beds, the two lamps frame the view into the garden.
   box(m.stone,'Gate approach paving',0,.17,13.625,3.3,.24,4.25);

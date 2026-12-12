@@ -11,6 +11,7 @@ import { createNavigation } from '../src/scripts/mountain-world/navigation.ts';
 import { AerialMotion, STANDING_HEAD } from '../src/scripts/mountain-world/aerial-motion.ts';
 import { createInteractionPicker } from '../src/scripts/mountain-world/first-person.ts';
 import * as terrace from '../src/scripts/mountain-world/hall-terrace.ts';
+import { prepareCourtyardModels } from '../src/scripts/mountain-world/blender-assets.ts';
 
 // Exercise the production geometry without a GPU. Only lettering and optional images need a DOM.
 function loadModule(file, imports, canvasMethods = {}) {
@@ -26,6 +27,57 @@ function loadModule(file, imports, canvasMethods = {}) {
   return exports;
 }
 const three = {...THREE,TextureLoader:class { async loadAsync(){return new THREE.Texture();} }};
+
+test('the authored room targets, moving pivots and localized paper survive glTF packing', async () => {
+  const file = fs.readFileSync(new URL('../public/world/blender/scholars-rooms.glb',import.meta.url));
+  const data = file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength);
+  const water = loadModule('water-court',{});
+  const {bindScholarRooms} = loadModule('scholar-rooms',{three,'./water-court':water});
+  const {createScreenArtwork} = loadModule('furnishing-design',{three});
+  const bitmaps = [];
+  globalThis.self = globalThis;
+  globalThis.ImageBitmap = class { close() { this.closed = true; } };
+  globalThis.createImageBitmap = async () => { const image = new ImageBitmap(); bitmaps.push(image); return image; };
+  try {
+    for (const en of [false,true]) {
+      const model = prepareCourtyardModels({folder:'/',requests:[Promise.resolve({name:'interiors',data})],controller:new AbortController()});
+      const drawn = [];
+      const ink = loadModule('furnishing-ink',{three},{fillText:(str)=>drawn.push(str)}).createFurnishingInk(en);
+      const art = createScreenArtwork(), items = [], obstacles = [];
+      let rooms;
+      try {
+        await model.ready;
+        const interior = model.parts.interiors;
+        assert.ok(interior);
+        rooms = bindScholarRooms(interior,ink,art,obstacles,items);
+        await rooms.ready;
+        const camera = new THREE.PerspectiveCamera(67,1.5,.055,230);
+        const picker = createInteractionPicker([interior],items);
+        assert.equal(items.length,5); assert.equal(obstacles.length,9);
+        for (const item of items) {
+          camera.position.copy(item.approach); camera.position.y += 1.68;
+          camera.lookAt(item.position); camera.updateMatrixWorld();
+          assert.equal(picker.pick(camera)?.id,item.id,item.id+' is accessible from its reading position');
+        }
+        const book = interior.getObjectByName('ArchiveVolume'), meridian = interior.getObjectByName('ArmillaryMiddle');
+        const idleBook = book.position.z, angle = meridian.rotation.y;
+        items.find(i=>i.id==='books').activate();
+        rooms.update(1,.08,'books');
+        assert.ok(book.position.z>idleBook && meridian.rotation.y!==angle);
+        const lamp = interior.getObjectByName('PoolLampWest').children.find(o=>o.isPointLight);
+        items.find(i=>i.id==='lantern').activate();
+        for (let step=0; step<18; step++) rooms.update(step*.08,.08,null);
+        assert.ok(lamp.intensity<.01 && book.position.z-idleBook<.001);
+        assert.ok(drawn.includes(en?'A Fragment of a Soul':'残') && drawn.includes(en?'Recent writing':'近作'));
+      } finally {
+        rooms?.dispose(); ink.dispose(); art.dispose(); model.dispose();
+      }
+    }
+    assert.ok(bitmaps.length>0 && bitmaps.every(bitmap=>bitmap.closed));
+  } finally {
+    delete globalThis.self; delete globalThis.ImageBitmap; delete globalThis.createImageBitmap;
+  }
+});
 
 test('walking across the island barely changes the painted peaks; the cloud sea remains below the cliffs', async () => {
   const { createLandscapeBackdrop } = loadModule('landscape-backdrop',{
@@ -167,7 +219,7 @@ test('the cliff spring touches its bed upstream and divides into free-falling ve
 test('the furnished wings and terraces preserve clear sightlines, solid walls and walkable approaches', async () => {
   const ink = loadModule('furnishing-ink',{three});
   const design = loadModule('furnishing-design',{three});
-  const { createFurnishings } = loadModule('furnishings',{three,'./furnishing-ink':ink,'./furnishing-design':design,'./court-beacon':loadModule('court-beacon',{three}),
+  const { createFurnishings } = loadModule('furnishings',{three,'./scholar-rooms':loadModule('scholar-rooms',{three,'./water-court':waterCourt}),'./furnishing-ink':ink,'./furnishing-design':design,'./court-beacon':loadModule('court-beacon',{three}),
     './water-court':waterCourt,'./hall-terrace':terrace,'./materials':{},'three/addons/utils/BufferGeometryUtils.js':{mergeGeometries}});
   const scene = new THREE.Scene(), library = { material:()=>new THREE.MeshStandardMaterial() };
   const site = createStudyArchitecture(scene,library,false), furnishings = createFurnishings(scene,false,library);
