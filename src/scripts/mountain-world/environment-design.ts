@@ -47,8 +47,8 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
   const binding = own(new THREE.MeshStandardMaterial({ color: '#a4aa98', roughness: 1 }));
   const soil = own(library.material('ground', { worldScale: 2, roughness: .98, normalScale: .34 }));
   const waterMaterial = own(new THREE.MeshPhysicalMaterial({
-    color: '#83ada6', vertexColors:true, roughness: .16, metalness: .09, transparent: true, opacity: .60,
-    clearcoat: .63, clearcoatRoughness: .18, depthWrite: false, side: THREE.DoubleSide,
+    color: '#275252', vertexColors:true, roughness: .21, metalness: .02, transparent: true, opacity: .74,
+    clearcoat: .19, clearcoatRoughness: .22, depthWrite: false, side: THREE.DoubleSide,
   }));
   const poolWaves = setPoolReflections(waterMaterial, NORTH_HALL_FRONT);
   const blocks = new Map<string, THREE.BufferGeometry>(), unitCube = keep(new THREE.BoxGeometry(1, 1, 1));

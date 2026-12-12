@@ -69,13 +69,15 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
   document.getElementById = () => ({ textContent: JSON.stringify({ isEn: true, prefix: '', base: '/', posts: [] }) });
   document.exitPointerLock = () => { exitRequests++; };
   const controls = {};
-  for (const name of ['arrival', 'track', 'hint', 'settings', 'settings-open', 'settings-close', 'entry', 'enter', 'entry-title', 'entry-copy', 'immersive', 'lock', 'stand', 'jump', 'stick', 'stick-thumb', 'quality', 'sensitivity', 'bob', 'guide-labels']) {
+  for (const name of ['arrival', 'track', 'hint', 'settings', 'settings-open', 'settings-close', 'entry', 'enter', 'entry-title', 'entry-copy', 'immersive', 'lock', 'fall', 'respawn', 'stand', 'jump', 'stick', 'stick-thumb', 'quality', 'sensitivity', 'bob', 'guide-labels']) {
     controls[name] = name === 'quality' ? new Select() : ['sensitivity', 'bob', 'guide-labels', 'immersive'].includes(name) ? new Input() : new Element();
     root.children.set(`[data-world-${name}]`, controls[name]);
   }
   controls.enter.children.set('[data-world-enter-label]', new Element());
   root.children.set('.mw-stage', new Element());
   controls.hint.hidden = true;
+  controls.fall.showModal = () => { controls.fall.open = true; };
+  controls.fall.close = () => { controls.fall.open = false; };
   root.children.set('#mountain-canvas', canvas);
   if (!unavailable) canvas.requestPointerLock = options => {
     const request = { raw: options?.unadjustedMovement === true, ...deferred() };
@@ -98,7 +100,7 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
     setWaymarksVisible(visible) { this.guideLabels = visible; },
     interaction: null, screen: undefined,
     setInteraction(item, screen) { this.interaction = item; this.screen = screen; },
-    setLocation(name, nameEn) { this.location = { name, nameEn }; }, showToast(message) { toasts.push(message); },
+    setLocation(name, nameEn) { this.location = { name, nameEn }; }, showToast(message, kind = 'message') { this.toastKind = kind; toasts.push(message); },
     isOpen: () => readerOpen,
     openContent() { readerOpen = true; actions.onReadingChange(true); },
     setReady() { lifecycle.ready++; root.dataset.state = 'ready'; },
@@ -124,6 +126,10 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
     './materials': { createSurfaceLibrary: () => ({ dispose() { disposed('surfaces'); } }) },
     './blender-assets': { prepareCourtyardModels: () => ({ parts: {}, ready: Promise.resolve(), finishLoading() {}, dispose() {} }) },
     './model-downloads': { requestModelFiles: () => ({}) },
+    './timber-joints': { fitTimberJoints: () => () => disposed('timber joints') },
+    './court-metalwork': { fitMetalwork: () => () => disposed('metalwork') },
+    './terrace-garden': { plantTerraces: () => () => disposed('terraces') },
+    './court-light': { dressCourt: () => ({ ready: Promise.resolve(), dispose() { disposed('finishes'); } }) },
     './environment': { createEnvironment(scene) { const root = new THREE.Group(); scene.add(root); return { root, walkAreas: [], colliders: [],
       disturbWater(x,z,strength) { lifecycle.waterContacts.push({x,z,strength}); },
       update(_time, _delta, indoor) { lifecycle.environmentUpdates.push(indoor); }, dispose() { disposed('environment'); } }; } },
@@ -373,6 +379,22 @@ test('navigation can request a lock in its click, and a queued reader close does
   assert.equal(h.ui.interaction, null, 'Navigation does not invent a free-pointer hover.');
 });
 
+test('guided walks tolerate mouse jitter but yield to a slow turn or a movement key',async()=>{
+  const h=await world();
+  h.actions.onNavigate('side');
+  await h.lock();
+  const nudge=(x,y)=>h.emit(h.document,'mousemove',{movementX:x,movementY:y});
+  nudge(1,-1);nudge(-1,1);nudge(2,0);nudge(1,0);
+  assert.equal(h.root.dataset.guided,'true');
+  nudge(1,0);
+  assert.equal(h.root.dataset.guided,undefined);
+  h.actions.onNavigate('side');
+  nudge(1,1);
+  assert.equal(h.root.dataset.guided,'true');
+  h.key('KeyW');
+  assert.equal(h.root.dataset.guided,undefined);
+});
+
 test('event-only failures and an unavailable API both expose an explicit pointer fallback', async () => {
   for (const options of [{ legacy: true }, { unavailable: true }]) {
     const h = await world(options); h.enter();
@@ -524,7 +546,7 @@ test('losing the graphics context disables interactions and refuses a late lock'
   h.key('KeyE'); assert.deepEqual(h.activated, []);
 });
 
-const graphicsResources = ['renderer', 'backdrop', 'surfaces', 'environment', 'furnishings', 'lighting', 'pipeline', 'resize'];
+const graphicsResources = ['renderer', 'backdrop', 'surfaces', 'environment', 'furnishings', 'terraces', 'metalwork', 'timber joints', 'finishes', 'lighting', 'pipeline', 'resize'];
 function assertReleasedOnce(h) {
   for (const resource of graphicsResources) assert.equal(h.lifecycle.disposed[resource], 1, resource);
 }
@@ -715,6 +737,8 @@ test('AO reuses each colour buffer depth and recovers the scene on a failed full
     'three/addons/postprocessing/GTAOPass.js': { GTAOPass: AO },
     'three/addons/postprocessing/UnrealBloomPass.js': { UnrealBloomPass: Pass },
     'three/addons/postprocessing/OutputPass.js': { OutputPass: Pass },
+    './pond-mirror': { createPondMirror: () => undefined },
+    './sun-haze': { addSunHaze: () => () => {} },
     './lighting': { createSkyTexture: () => new THREE.Texture() },
   };
   const context = vm.createContext({ exports: {}, require(name) { assert.ok(name in modules); return modules[name]; },
@@ -883,6 +907,40 @@ test('an airborne cliff crossing integrates the transition frame only once even 
   assert.ok(h.camera.position.z < atEdge.z && h.camera.position.y < atEdge.y);
   for(let i=0;i<12;i++) h.step(120);
   assert.equal(h.root.dataset.mode,'fallen');
+});
+
+test('the cloud scroll idles the renderer and offers one return and one first-fall award', async () => {
+  const h = await world({ coarse: true, reduced: true, hasFloor: (_x,z) => z >= 33.96 });
+  const award = 'mountain-study:achievement:first-fall';
+  for (const first of [true, false]) {
+    h.emit(h.window, 'keydown', { code: 'KeyW' });
+    for (let i=0;i<20 && h.root.dataset.mode==='exploring';i++) h.step(40);
+    assert.equal(h.root.dataset.mode, 'falling');
+    assert.equal(h.controls.fall.open, true);
+    h.emit(h.controls.fall, 'cancel');
+    assert.equal(h.root.dataset.mode,'falling', 'dismissing during descent must not strand the player');
+    h.step(120);
+    assert.equal(h.root.dataset.mode,'fallen');
+    assert.equal(h.document.activeElement,h.controls.respawn);
+    assert.equal(h.localStore.getItem(award), first ? null : '1');
+    const frames = h.lifecycle.renders;
+    h.step(800);
+    assert.equal(h.pendingFrames(),0);
+    assert.equal(h.lifecycle.renders,frames);
+    if (first) h.emit(h.controls.respawn,'click');
+    else h.emit(h.controls.fall,'cancel');
+    h.emit(h.controls.respawn,'click'); // Ignore a second activation.
+    h.step(20);
+    assert.equal(h.root.dataset.mode,'exploring');
+    assert.equal(h.controls.fall.open,false);
+    assert.equal(h.document.activeElement,h.canvas);
+    assert.equal(h.camera.position.z,34);
+    assert.equal(h.localStore.getItem(award),'1');
+    assert.ok(h.lifecycle.renders>frames);
+    assert.equal(h.toasts.length,first ? 1 : 2);
+    assert.equal(h.ui.toastKind,first ? 'achievement' : 'message');
+  }
+  assert.deepEqual(h.toasts, ['A Flying Leap of Three Thousand Feet', 'Back at Cloudwatch Landing.']);
 });
 
 test('a higher stair can catch the feet during ascent and a paused crossing resumes from its exact pose', async () => {

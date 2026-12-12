@@ -40,15 +40,16 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
   const glazed = new THREE.MeshStandardMaterial({ name: 'Ash-blue fired pantiles', color: '#b2b7c6', vertexColors: true, roughness: .75, metalness: .045 });
   const ridge = new THREE.MeshStandardMaterial({ name: 'Blue-black glazed ridge clay', color: '#303e4c', roughness: .56 });
   const windowPaper = new THREE.MeshStandardMaterial({ name: 'Tea-coloured mulberry paper', color: '#d5ab79', emissive: '#75431c', emissiveIntensity: .18, roughness: .98 });
-  const silk = new THREE.MeshStandardMaterial({ name: 'Amber lantern silk', color: '#edbb76', emissive: '#bb5b25', emissiveIntensity: .37, roughness: .86 });
+  const silk = new THREE.MeshStandardMaterial({ name: 'Amber lantern silk', color: '#edbb76', emissive: '#ff9e40', emissiveIntensity: 1.38, roughness: .86 });
   const lanternStone = m.stone.clone();
   lanternStone.name = 'Weathered celadon-grey lantern stone';
   lanternStone.color.set('#ddc9cf'); lanternStone.roughness = .91; lanternStone.normalScale.setScalar(.49);
+  const stoneShader=m.stone.onBeforeCompile, stoneKey=m.stone.customProgramCacheKey();
   lanternStone.onBeforeCompile = (shader, renderer) => {
-    m.stone.onBeforeCompile.call(lanternStone, shader, renderer);
+    stoneShader.call(lanternStone, shader, renderer);
     if (shader.uniforms.uSurfaceWorldScale) shader.uniforms.uSurfaceWorldScale.value = 2.1;
   };
-  lanternStone.customProgramCacheKey = () => m.stone.customProgramCacheKey();
+  lanternStone.customProgramCacheKey = () => stoneKey;
   const roofMaterials = { tile: glazed, ridge, soffit: cedar, timber: lacquer, bronze: gold };
   const cube = new THREE.BoxGeometry(1, 1, 1), disk = new THREE.CylinderGeometry(1, 1, 1, 24);
   const cylinder = new THREE.CylinderGeometry(.93, 1, 1, 20);
@@ -112,21 +113,7 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4; textures.push(texture);
     return { ctx: canvas.getContext('2d')!, texture };
   };
-  const band = drawCanvas(1024, 224);
-  band.ctx.fillStyle = '#345952'; band.ctx.fillRect(0, 0, 1024, 224);
-  band.ctx.fillStyle = '#c49f61';
-  for (const y of [7, 18, 202, 213]) band.ctx.fillRect(0, y, 1024, 3);
-  band.texture.wrapS = THREE.RepeatWrapping;
-  const image = new Image();
-  const ready = new Promise<void>(resolve => {
-    image.onload = () => {
-      if (!disposed) {
-        band.ctx.drawImage(image, 0, 0, 1024, 224); band.texture.needsUpdate = true;
-      }
-      resolve();
-    };
-    image.onerror = () => resolve(); image.src = assetRoot+'cloud-crane-frieze.webp';
-  });
+
   async function surfaceMap(name: string, targets: THREE.MeshStandardMaterial[], channel: 'map' | 'normalMap' | 'roughnessMap' | 'emissiveMap' = 'map') {
     const empty = targets.filter(material => !material[channel]);
     if (empty.length) {
@@ -164,11 +151,13 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
     surfaceMap('fired-tile-grain.webp', [glazed]),
     surfaceMap('fired-tile-rough.webp', [glazed], 'roughnessMap'),
   ]);
-  const mural = new THREE.MeshStandardMaterial({ name: 'Mineral-pigment crane painting', map: band.texture, roughness: .9 });
+  // The old course keys are embedded in court-fabric.glb. Keep their names and
+  // UVs, but bind the supplied yunlei atlas to this ground in court-light.ts.
+  const mural = new THREE.MeshStandardMaterial({ name: 'Mineral-pigment crane painting', color: '#234a44', roughness: .74 });
   function paintedBeam(x: number, y: number, z: number, width: number, height: number, depth: number) {
     box(lacquer, 'Painted lintel frame', x, y, z, width, height, depth);
     const field = new THREE.PlaneGeometry(width - .10, height - .075);
-    // Each painted panel occupies a bay. Preserve the proportions of its two cranes.
+    // One repeat contains the opposing pair from the outer register of 雷纹/7.png.
     const repeats = Math.max(1,Math.round((width-.10)/((height-.075)*4.1)));
     const uv = field.attributes.uv;
     for (let i=0;i<uv.count;i++) uv.setX(i,uv.getX(i)*repeats);
@@ -528,7 +517,7 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
   box(m.stone,'Gate approach paving',0,.17,13.625,3.3,.24,4.25);
   textures.push(buildForecourtLanterns(group,lanternStone,gold,obstacle));
   return {
-    group, ready: Promise.all([ready, surfaceImages, gateBoard, hallBoard]).then(() => {}),
+    group, ready: Promise.all([surfaceImages, gateBoard, hallBoard]).then(() => {}),
     updateGateLight(time: number, eye: THREE.Vector3, reducedMotion: boolean) {
       const distance = Math.hypot(eye.x, eye.z - gateZ);
       const near = 1 - THREE.MathUtils.smoothstep(distance, 2, 11);

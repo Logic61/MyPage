@@ -1,0 +1,32 @@
+---
+import { Icon } from 'astro-icon/components';
+import '../styles/cloudfall.css';
+
+interface Props { isEn: boolean; }
+const { isEn } = Astro.props;
+---
+
+<dialog class="mw-fall" data-world-fall aria-labelledby="fall-message" aria-describedby="fall-story">
+  <div class="mw-fall-painting" aria-hidden="true"></div>
+  <div class="mw-fall-panel">
+    <h2 id="fall-message">
+      {isEn ? 'Into the Clouds' : <>误入云海<span class="mw-fall-seal" aria-hidden="true">留云</span></>}
+    </h2>
+    <p id="fall-story">{isEn ? 'Only the cranes know the way from here.' : '前面的区域，以后再来探索吧。'}</p>
+    <button type="button" data-world-respawn aria-keyshortcuts="Enter Escape">
+      {isEn ? 'Back to Cloudwatch Landing' : '回到候云台'}
+    </button>
+  </div>
+</dialog>
+
+<div role="status" aria-atomic="true">
+  <div class="mw-toast" data-world-toast hidden>
+    <span class="mw-toast-emblem" aria-hidden="true">
+      <span>{isEn ? <Icon name="mdi:feather" /> : '飞'}</span>
+    </span>
+    <div class="mw-toast-copy">
+      <span class="mw-toast-award">{isEn ? 'Achievement unlocked' : '成就解锁'}</span>
+      <span data-world-toast-message></span>
+    </div>
+  </div>
+</div>

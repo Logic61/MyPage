@@ -9,6 +9,10 @@ import type { PreparedSurfaces } from './surface-pixels';
 import { createNavigation, type Point } from './navigation';
 import { AerialMotion, STANDING_HEAD } from './aerial-motion';
 import { createWorldUI } from './ui';
+import { fitMetalwork } from './court-metalwork';
+import { fitTimberJoints } from './timber-joints';
+import { plantTerraces } from './terrace-garden';
+import { dressCourt } from './court-light';
 import { createStudyLighting } from './lighting';
 import { createLandscapeBackdrop } from './landscape-backdrop';
 import type { EntryArt } from './entry-art';
@@ -162,7 +166,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     root.dataset.touch = String(coarse);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xc7dfe6);
-    scene.fog = new THREE.FogExp2(0xc7dfe6, 0.0035);
+    scene.fog = new THREE.FogExp2(0xbccdde, 0.0051);
     const camera = new THREE.PerspectiveCamera(coarse ? 72 : 67, 1, 0.055, 230);
     camera.rotation.order = 'YXZ';
     const backdrop = createLandscapeBackdrop(scene, { artwork: entryArt }); resources.unshift(() => backdrop.dispose());
@@ -181,9 +185,15 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     models.finishLoading();
     const environment = createEnvironment(scene, surfaces, en, models.parts); resources.unshift(() => environment.dispose());
     const furniture = createFurnishings(scene, en, surfaces, models.parts); resources.unshift(() => furniture.dispose());
+    const wind = { value: 0 };
+    resources.unshift(plantTerraces(environment.root, environment.colliders, wind, coarse));
+    resources.unshift(fitMetalwork(environment.root, wind, Boolean(models.parts.architecture), Boolean(models.parts.hall)));
+    resources.unshift(fitTimberJoints(environment.root));
+    const finishes = dressCourt(scene, config.base, Boolean(models.parts.fabric && models.parts.hall && models.parts.architecture));
+    resources.unshift(() => finishes.dispose());
     const lighting = createStudyLighting(scene, coarse); resources.unshift(() => lighting.dispose());
     lighting.sun.shadow.autoUpdate = false; lighting.sun.shadow.needsUpdate = true;
-    const pipeline = createStudyRenderer(renderer, scene, camera, coarse); resources.unshift(() => pipeline.dispose());
+    const pipeline = createStudyRenderer(renderer, scene, camera, coarse, lighting.sun); resources.unshift(() => pipeline.dispose());
     const navigation = createNavigation(environment.walkAreas, [...environment.colliders, ...furniture.colliders], .32, environment.outline, environment.overheads);
     const picker = createInteractionPicker([environment.root, furniture.root], furniture.interactions);
     const pondRay = new THREE.Raycaster(), surfacePoint = new THREE.Vector3();
@@ -213,6 +223,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     let mode: Mode = 'welcome';
     let achievementUntil = 0;
     let route: Point[] = [], destination: Interaction | null = null;
+    let guideDriftX = 0, guideDriftY = 0;
     let navigateOnLanding: string | null = null;
     let aimed: Interaction | null = null, seatedAt: Interaction | null = null;
     let pondAim: ReturnType<typeof findPondContact> = null, lastPondPick = -Infinity, wadingStride = 0;
@@ -356,7 +367,11 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       if (thumbId !== null && stick.hasPointerCapture(thumbId)) stick.releasePointerCapture(thumbId);
       stickThumb.style.transform = 'translate(-50%, -50%)';
     }
-    function cancelRoute() { route = []; destination = null; navigateOnLanding = null; delete root.dataset.guided; }
+    function cancelRoute() {
+      route = []; destination = null; navigateOnLanding = null;
+      guideDriftX = guideDriftY = 0;
+      delete root.dataset.guided;
+    }
     const fallDialog = root.querySelector<HTMLDialogElement>('[data-world-fall]');
     const respawnButton = root.querySelector<HTMLButtonElement>('[data-world-respawn]');
     let fallTime = 0, fallDX = 0, fallDZ = 0, fallFeet = 0, fallVerticalSpeed = 0, awardedThisVisit = false;
@@ -368,7 +383,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     }
     function setMode(value: Mode) {
       if (mode !== value) resetFrameWindow();
-      if ((mode === 'reading' || mode === 'guide') && value !== mode) {
+      if ((mode === 'reading' || mode === 'guide' || mode === 'fallen') && value !== mode) {
         previousFrame = performance.now();
         requestFrame();
       }
@@ -586,28 +601,49 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       const label = en ? (item?.labelEn.toLowerCase() ?? 'Sunwheel Terrace') : (item?.label ?? '日轮台');
       enter(); ui.showToast(en ? `Walking to ${label}. Look around or move to take control.` : `向${label}走去。转动视线或自行走动即可接管。`);
     };
-    resetAction = () => {
-      if (inFall()) return;
+    const resetToLanding = () => {
       window.clearTimeout(interactionTimer);
       if (mode === 'transition') setMode('paused');
       standUp(); cancelRoute(); clearMovement(); air.reset(); delete root.dataset.canVault;
       position.set(spawn.x, FLOOR_HEIGHT, spawn.z); look.snap(0, arrivalPitch); stance.reset();
-      updateCamera(1); save(); ui.showToast(en ? 'Back at Cloudwatch Landing.' : '已回到候云台。');
+      updateCamera(1); save();
     };
-    fallDialog?.addEventListener('cancel', event => event.preventDefault(), {signal});
-    respawnButton?.addEventListener('click', () => {
+    const returned = en ? 'Back at Cloudwatch Landing.' : '已回到候云台。';
+    resetAction = () => {
+      if (inFall()) return;
+      resetToLanding();
+      ui.showToast(returned);
+    };
+    function returnFromClouds() {
       if (mode !== 'fallen') return;
-      fallDialog?.close();
-      setMode('paused'); resetAction(); enter();
       const key = 'mountain-study:achievement:first-fall';
       let first = !awardedThisVisit;
-      try { first = first && !localStorage.getItem(key); localStorage.setItem(key,'1'); } catch {}
+      try {
+        first = first && !localStorage.getItem(key);
+        if (first) localStorage.setItem(key, '1');
+      } catch { /* The visit flag also works without persistent storage. */ }
       awardedThisVisit = true;
-      if (first) {
-        achievementUntil = performance.now()+3400;
-        ui.showToast(en ? 'Achievement unlocked: A Flying Leap of Three Thousand Feet' : '获得成就：飞人直下三千尺');
+      if (first) achievementUntil = performance.now() + 3400;
+      fallDialog?.close();
+      setMode('paused');
+      resetToLanding();
+      enter();
+      // Conceal the last frame below the rim while the landing is redrawn.
+      // Keep mouse capture in the button's original activation event.
+      if (!motionPreference.matches) {
+        root.querySelector('.mw-vignette')?.animate(
+          [{ backgroundColor: '#fae8ce' }, { backgroundColor: 'transparent' }],
+          { duration: 520, easing: 'ease-out' },
+        );
       }
-    }, {signal});
+      if (first) ui.showToast(en ? 'A Flying Leap of Three Thousand Feet' : '飞人直下三千尺', 'achievement');
+      else ui.showToast(returned);
+    }
+    fallDialog?.addEventListener('cancel', event => {
+      event.preventDefault();
+      returnFromClouds();
+    }, { signal });
+    respawnButton?.addEventListener('click', returnFromClouds, { signal });
     function savePreferences() {
       try { localStorage.setItem('mountain-first-person:preferences', JSON.stringify({ quality: qualitySelect.value, sensitivity, headBob, guideLabels: guideLabelsInput.checked, immersive: immersive.checked })); } catch {}
     }
@@ -669,7 +705,15 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     }
     document.addEventListener('mousemove', event => {
       if (mode !== 'exploring' || document.pointerLockElement !== canvas || ui.isOpen()) return;
-      if (look.sample('locked', event.movementX, event.movementY, eventTime(event), performance.now(), sensitivity)) cancelRoute();
+      if (!look.sample('locked', event.movementX, event.movementY, eventTime(event), performance.now(), sensitivity)) return;
+      if (route.length) {
+        // Tiny mouse tremors used to strand the visitor mid-route. Count net
+        // travel so a slow turn still takes over, even in one-pixel packets.
+        guideDriftX += event.movementX;
+        guideDriftY += event.movementY;
+        if (Math.hypot(guideDriftX, guideDriftY) < 4) return;
+      }
+      cancelRoute();
     }, { signal });
     canvas.addEventListener('pointerdown', event => {
       edgeLookArmed = false;
@@ -819,7 +863,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     };
     // Start shader preparation immediately. The first frame needs the painted ridgeline;
     // cabinet artwork, finer surface textures and the full sky can finish independently.
-    void Promise.allSettled([environment.assetsReady, furniture.assetsReady, backdrop.ready]);
+    void Promise.allSettled([finishes.ready, environment.assetsReady, furniture.assetsReady, backdrop.ready]);
     await Promise.all([pipeline.compile(), waitForOptionalAsset(backdrop.firstPaint, 1500)]);
     if (!alive || resourcesDisposed) return;
     pipeline.render(0);
@@ -839,6 +883,8 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     function tick(now: number) {
       frame = 0;
       if (!alive) return;
+      // The scroll completely covers the canvas. Resume on return via setMode.
+      if (mode === 'fallen') return;
       if (mode === 'reading' || mode === 'guide') {
         // Keep the last courtyard image behind the reader. A resize may repaint
         // it once, but a long article should not keep the GPU or scene clock busy.
@@ -939,7 +985,8 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
         const dt = Math.min(.12, Math.max(0,rawDelta));
         fallTime += dt; position.x += fallDX*dt; position.z += fallDZ*dt;
         if (fallTime >= (motionPreference.matches ? .12 : 1.15)) {
-          setMode('fallen'); respawnButton?.focus();
+          setMode('fallen');
+          respawnButton?.focus({ preventScroll: true });
         }
       }
       updateCamera(Math.min(0.05, Math.max(0, rawDelta)), speed);
@@ -948,6 +995,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       const landscapeDelta = motionPreference.matches ? 0 : Math.min(.25, Math.max(0, rawDelta));
       landscapeTime += landscapeDelta;
       environment.update(landscapeTime, landscapeDelta, indoor, motionPreference.matches, camera.position);
+      wind.value = landscapeTime;
       backdrop.update(landscapeTime);
       const highlighted = elapsed < selectedUntil ? selectedId : mode === 'exploring' ? aimed?.id ?? null : null;
       furniture.update(elapsed, delta, highlighted);

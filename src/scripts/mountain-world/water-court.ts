@@ -39,7 +39,11 @@ export function setPoolReflections(water:MeshPhysicalMaterial, hallFrontZ: numbe
   const capacity = 6, lifetime = 1.85;
   const pulses = new Float32Array(capacity * 4); // World x, world z, age in seconds, strength.
   const contacts = { value: 0 }, time = { value: 0 };
+  const reflection = { enabled: {value:0}, map: {value:null} };
+  water.userData.reflection=reflection;
   water.onBeforeCompile=shader=>{
+    shader.uniforms.mirrorWeight=reflection.enabled;
+    shader.uniforms.mirrorImage=reflection.map;
     shader.uniforms.poolTime = time;
     shader.uniforms.poolContactCount = contacts;
     shader.uniforms.poolContacts = { value: pulses };
@@ -76,15 +80,16 @@ export function setPoolReflections(water:MeshPhysicalMaterial, hallFrontZ: numbe
       vec3 contact = contactWaves((modelMatrix * vec4(position, 1.)).xz);
       float a = dot(position.xz, vec2(6.4, 4.8)) + poolTime * .85;
       float b = position.z * 8.1 - poolTime * .55;
-      vec2 slope = vec2(.0288 * cos(a), .0216 * cos(a) - .0162 * sin(b)) + contact.yz;
+      vec2 slope = vec2(.008 * cos(a), .006 * cos(a) - .0045 * sin(b)) + contact.yz;
+      slope+=vec2(.0018,.004)*sin(dot(position.xz,vec2(13.,23.))+poolTime*1.8);
       objectNormal = normalize(vec3(-slope.x, 1., -slope.y));
       vCrest = contact.x * 36.;
     `).replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      transformed.y += .0045 * sin(a) + .002 * cos(b) + contact.x;
+      transformed.y += .00125 * sin(a) + .00056 * cos(b) + contact.x;
     `).replace('#include <worldpos_vertex>',
       '#include <worldpos_vertex>\nvPoolPoint=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    shader.fragmentShader='varying vec3 vPoolPoint;\nvarying float vCrest;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader='uniform sampler2D mirrorImage; uniform float mirrorWeight; varying vec3 vPoolPoint;\nvarying float vCrest;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 waterNormal=inverseTransformDirection(normal,viewMatrix);
       vec3 ray=reflect(normalize(vPoolPoint-cameraPosition),waterNormal);
       vec3 echo=vec3(.35,.45,.46);
@@ -104,7 +109,14 @@ export function setPoolReflections(water:MeshPhysicalMaterial, hallFrontZ: numbe
         }
       }
       float grazing=pow(1.-clamp(dot(normalize(cameraPosition-vPoolPoint),waterNormal),0.,1.),1.7);
-      outgoingLight=mix(outgoingLight,echo,.18+.44*grazing);
+      if (mirrorWeight>.001) {
+        vec2 st=(vPoolPoint.xz-vec2(${COURTYARD_POOL.x0},${COURTYARD_POOL.z0}))/vec2(${COURTYARD_POOL.x1-COURTYARD_POOL.x0},${COURTYARD_POOL.z1-COURTYARD_POOL.z0});
+        vec2 shimmer=waterNormal.xz*(.31+1.56*grazing);
+        vec3 image=texture2D(mirrorImage,clamp(st-shimmer,.002,.998)).rgb;
+        echo=mix(echo,image*vec3(.69,.80,.85)+vec3(.012,.034,.041),mirrorWeight);
+      }
+      outgoingLight=mix(outgoingLight,echo,.23+.65*grazing);
+      diffuseColor.a=mix(diffuseColor.a,.95,grazing);
       float litArc = smoothstep(-.18, .28, dot(waterNormal.xz, vec2(-.64,.77)));
       float glint = smoothstep(.04, .67, vCrest) * (.38 + .62 * litArc);
       outgoingLight *= 1. - .20 * smoothstep(.04, .55, -vCrest);

@@ -50,7 +50,14 @@ test('the authored room targets, moving pivots and localized paper survive glTF 
         const interior = model.parts.interiors;
         assert.ok(interior);
         rooms = bindScholarRooms(interior,ink,art,obstacles,items);
+        let silk, released;
+        interior.traverse(o => { if (o.material?.name === 'InkLandscape') silk = o.material.map; });
+        assert.equal(silk.source, art.texture.source);
+        silk.addEventListener('dispose', () => { released = silk.source; });
         await rooms.ready;
+        assert.equal(released, art.texture.source, 'drop immutable GPU storage before replacing the placeholder');
+        assert.equal(silk.source, (await art.ready).source);
+        assert.equal(silk.flipY, false);
         const camera = new THREE.PerspectiveCamera(67,1.5,.055,230);
         const picker = createInteractionPicker([interior],items);
         assert.equal(items.length,5); assert.equal(obstacles.length,9);
@@ -128,6 +135,7 @@ const tabletProfile = JSON.parse(fs.readFileSync(new URL('../src/assets/cloudres
 const lanterns = loadModule('forecourt-lantern',{three,'./environment-geometry':shapes});
 const halls = loadModule('timber-halls',{three,'./environment-geometry':shapes,'./tiled-roof':roof,'./stone-balustrade':stoneRail,'./hall-terrace':terrace,'./go-pavilion':goSetting,'./inscribed-post':gatePost,'./forecourt-lantern':lanterns,'../../assets/cloudrest-nameboard-profile.json':{default:tabletProfile}});
 const waterCourt = loadModule('water-court',{});
+const borders = loadModule('garden-border',{three,'./environment-geometry':shapes,'./water-court':waterCourt,'./hall-terrace':terrace});
 const lotus = loadModule('lotus-pond',{three,'./environment-geometry':shapes,'./water-court':waterCourt});
 const paving = loadModule('courtyard-paving',{three,'./environment-geometry':shapes});
 const foliage = loadModule('woodland-foliage',{three,'./environment-geometry':shapes});
@@ -620,6 +628,8 @@ test('hall stair eye height follows each tread from the court and the side aisle
 
 test('entrance, hall and mirror-paired roofs share the built courtyard axis',async () => {
   const root=new THREE.Group(), site=createStudyArchitecture(root,{material:()=>new THREE.MeshStandardMaterial()},false);
+  const {plantTerraces}=loadModule('terrace-garden',{three,'./garden-border':borders,'./environment-geometry':shapes,'./hall-terrace':terrace});
+  const release=plantTerraces(root,site.colliders,{value:0},false);
   await site.ready;
   try {
     root.updateMatrixWorld(true);
@@ -770,8 +780,190 @@ test('entrance, hall and mirror-paired roofs share the built courtyard axis',asy
       assert.ok(nav.clearLine(route[i-1],route[i]),'Continuous turns from the pool into the chess bay or the tea terrace');
   } finally {
     site.dispose(); site.geometries.forEach(g=>g.dispose()); site.materials.forEach(m=>m.dispose());
+    release();
     root.traverse(node=>{if(node.isInstancedMesh)node.dispose()});
   }
+});
+
+test('chrysanthemums stay put across quality settings and keep their outer petals from the bridge', () => {
+  for (const side of [-1,1]) {
+    const heads = (coarse) => {
+      const {geometry:g,distanceCount}=borders.gardenBorder(side,coarse);
+      try {
+        const {position:p,leafUV:uv}=g.attributes;
+        const farVertices=new Uint8Array(p.count);
+        const indices=g.index.array;
+        for(let i=0;i<distanceCount;i++)farVertices[indices[i]]=1;
+        assert.equal(distanceCount%3,0);
+        assert.equal(indices.length===distanceCount,coarse);
+        assert.ok(indices.subarray(distanceCount).every(i=>uv.getY(i)>=2),'only inner petals drop away');
+        // A continuous run of petal UVs belongs to one head. Bracts, stems
+        // and the tightly furled central florets have separate coordinates.
+        const centres=[], point=new THREE.Vector3();
+        let box, kept=0, clipped=0;
+        for(let i=0;i<=p.count;i++){
+          if(i<p.count && uv.getY(i)>=2){
+            if(!box)box=new THREE.Box3();
+            point.fromBufferAttribute(p,i);
+            box.expandByPoint(point);
+            if(borders.touchesScholarStone(point.x,point.z,0))clipped++;
+            kept+=farVertices[i];
+          }else if(box){
+            assert.ok(kept>0,'flower disappears at distance');
+            const diameter=Math.max(...box.getSize(new THREE.Vector3()).toArray());
+            assert.ok(diameter>.025 && diameter<.15,'oversized or collapsed bloom');
+            centres.push(box.getCenter(new THREE.Vector3()));
+            box=undefined;
+            kept=0;
+          }
+        }
+        assert.equal(clipped,0,'petals clear the two asymmetrical limestone sculptures');
+        assert.ok(centres.some(c=>Math.abs(c.x)<6) && centres.some(c=>Math.abs(c.x)>6));
+        return centres;
+      } finally {
+        g.dispose();
+      }
+    };
+    const full=heads(false), touch=heads(true);
+    assert.equal(touch.length,full.length);
+    // The tips vary slightly with tessellation, the plant layout must not.
+    full.forEach((centre,i)=>assert.ok(centre.distanceTo(touch[i])<.018));
+  }
+});
+
+test('maple blades, woody branches and flowers clear roofs, window returns and the tea paving in full gusts', () => {
+  const {plantTerraces}=loadModule('terrace-garden',{three,'./garden-border':borders,'./environment-geometry':shapes,'./hall-terrace':terrace});
+  for (const coarse of [false,true]) {
+    const root=new THREE.Group();
+    const release=plantTerraces(root,[],{value:0},coarse);
+    try {
+      const {apron}=terrace.TEA_PAVILION, planter=waterCourt.FORECOURT_PLANTER;
+      const plantMeshes=root.children.filter(m=>/Botanical autumn|Bank grasses|Mossy granite/.test(m.material.name));
+      assert.equal(plantMeshes.filter(m=>m.name.startsWith('Autumn border')).length,2);
+      for(const mesh of plantMeshes){
+        const g=mesh.geometry, p=g.attributes.position;
+        const flower=mesh.name.startsWith('Autumn border');
+        const moving=!mesh.material.name.startsWith('Mossy');
+        // Maximum displacement at full wind, including the second harmonic.
+        const dx=moving?.036*.32*1.29:0, dz=dx*.25;
+        let escaped=0, onPaving=0;
+        if(flower){
+          assert.equal(g.attributes.leafUV.count,p.count);
+          assert.ok(g.index.array.every(i=>i<p.count));
+          assert.ok(g.attributes.normal.array.every(Number.isFinite));
+        }
+        for(let i=0;i<p.count;i++){
+          const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+          if(y>.306 && x+dx>apron.x0 && x-dx<apron.x1 && z+dz>apron.z0 && z-dz<apron.z1)onPaving++;
+          if(flower&&Math.abs(x)<6.1&&
+            (Math.abs(x)-dx< -planter.x1+.14 || Math.abs(x)+dx> -planter.x0-.14 ||
+             z-dz<planter.z0+.14 || z+dz>planter.z1-.14))escaped++;
+        }
+        assert.equal(onPaving,0,mesh.name+' clears the tea paving');
+        assert.equal(escaped,0,mesh.name+' grows within the dressed stone curb');
+      }
+      for(const seed of [14,16,31,54,88,36,12,17]) {
+        const leaf=root.getObjectByName('Maple canopy '+seed), branch=root.getObjectByName('Maple branches '+seed);
+        assert.equal(branch.geometry.attributes.position.count,branch.geometry.attributes.uv.count);
+        assert.ok(branch.geometry.attributes.uv.array.every(Number.isFinite));
+        const bounds=new THREE.Box3().setFromObject(leaf,true);
+        // Bound maximum wind displacement separately from woody geometry.
+        bounds.expandByVector(new THREE.Vector3(.036,.011,.009).multiplyScalar(1.29));
+        bounds.expandByObject(branch,true);
+        const inside=Math.min(Math.abs(bounds.min.x),Math.abs(bounds.max.x));
+        assert.ok(bounds.max.x*bounds.min.x>0);
+        const label='Maple '+seed+' (touch='+coarse+')';
+        if (seed===88 || seed===36) {
+          assert.ok(inside>6.48 && bounds.max.y<6.04 && bounds.max.z< -8.01, label+' clears the hall, window and return roof');
+        } else if(seed===14 || seed===16) {
+          assert.ok(inside>3.53 && Math.max(-bounds.min.x,bounds.max.x)<5.69 && bounds.min.z> -7.81, label+' stays between the porch posts');
+        } else if(seed===31 || seed===54) {
+          assert.ok(inside>3.26 && bounds.min.z>9.32, label+' clears the gate and side pavilions');
+        } else {
+          assert.ok(inside>14, label+' clears the gallery drip tiles');
+        }
+        if(!coarse){
+          const camera=new THREE.PerspectiveCamera();
+          camera.position.set(0,1.98,34);
+          branch.onBeforeRender(null,null,camera,branch.geometry);
+          const far=branch.geometry.drawRange.count;
+          camera.position.copy(bounds.getCenter(new THREE.Vector3()));
+          branch.onBeforeRender(null,null,camera,branch.geometry);
+          assert.ok(far>0 && far<branch.geometry.drawRange.count && branch.geometry.drawRange.count===branch.geometry.index.count);
+        }
+      }
+    } finally { release(); }
+  }
+});
+
+test('the virtual eye clips at the pond and projects all four banks to their texture edges', () => {
+  const {placeMirror}=loadModule('pond-mirror',{three,'./water-court':waterCourt});
+  const virtual=new THREE.PerspectiveCamera();
+  const {x0,x1,z0,z1}=waterCourt.COURTYARD_POOL, y=waterCourt.POOL_WATER_Y;
+  for(const eye of [new THREE.Vector3(0,1.98,9),new THREE.Vector3(4,1.98,4),new THREE.Vector3(-1,1.84,4)]) {
+    assert.ok(placeMirror(virtual,eye));
+    for(const x of [x0,x1]) for(const z of [z0,z1]) {
+      const corner=new THREE.Vector3(x,y,z).project(virtual);
+      assert.ok(corner.distanceTo(new THREE.Vector3(x===x0?-1:1,z===z0?-1:1,-1))<1e-6);
+    }
+  }
+  assert.equal(placeMirror(virtual,new THREE.Vector3(0,y,4)),false);
+});
+
+test('floor wear follows each individual board once its parent has been transformed', () => {
+  const {markCourseEdges}=loadModule('course-edges',{three});
+  const a=new THREE.PlaneGeometry(1,.25).rotateX(-Math.PI/2);
+  const b=a.clone().translate(.25,0,.27);
+  const mesh=new THREE.Mesh(mergeGeometries([a,b]));
+  const parent=new THREE.Group();
+  parent.add(mesh);parent.rotation.y=Math.PI/2;parent.scale.set(2,1,1);
+  markCourseEdges(mesh);
+  const edge=mesh.geometry.attributes.courseEdge;
+  assert.equal(edge.count,8);
+  for(let i=0;i<edge.count;i++){
+    assert.ok(Math.abs(edge.getX(i)+edge.getY(i)-.25)<1e-6);
+    assert.ok(Math.abs(edge.getZ(i)+edge.getW(i)-2)<1e-6);
+  }
+  markCourseEdges(mesh);
+  assert.equal(mesh.geometry.attributes.courseEdge,edge);
+  mesh.geometry.dispose();mesh.material.dispose();a.dispose();b.dispose();
+});
+
+test('post shoulders share one draw and stay outside the central opening and wing walk', () => {
+  const {fitTimberJoints}=loadModule('timber-joints',{three,'./hall-terrace':terrace,
+    'three/addons/utils/BufferGeometryUtils.js':{mergeGeometries}});
+  const root=new THREE.Group(),release=fitTimberJoints(root);
+  assert.equal(root.children.length,1);
+  const p=root.children[0].geometry.attributes.position;
+  assert.ok(p.count>0 && p.array.every(Number.isFinite));
+  for(let i=0;i<p.count;i++){
+    const x=Math.abs(p.getX(i)), y=p.getY(i);
+    assert.ok(x>1.70);
+    if(x>6.5&&y<2.5)assert.ok(Math.abs(x-terrace.WING.inner)<.131);
+  }
+  release();assert.equal(root.children.length,0);
+});
+
+test('cast bronze and moving tassels batch into two complete, finite meshes', () => {
+  const {fitMetalwork}=loadModule('court-metalwork',{three,'three/addons/utils/BufferGeometryUtils.js':{mergeGeometries}});
+  const root=new THREE.Group(), release=fitMetalwork(root,{value:0},true,true);
+  assert.equal(root.children.length,2);
+  const uv=root.children.find(m=>m.material.metalness>.5).geometry.attributes.uv;
+  const zones=new Set();
+  for(let i=0;i<uv.count;i++){
+    const v=uv.getY(i);
+    assert.ok(Number.isFinite(uv.getX(i)) && v>=0 && v<=1);
+    if(v>.05 && v<.6) zones.add('disc');
+    if(v>.67 && v<.83) zones.add('band');
+    if(v>.85) zones.add('cloud');
+  }
+  assert.equal(zones.size,3,'the supplied roundel, register and cloud are all mapped');
+  for(const mesh of root.children) {
+    assert.ok(mesh.geometry.index.count>0);
+    assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+    assert.equal(mesh.geometry.attributes.color.count,mesh.geometry.attributes.position.count);
+  }
+  release();
 });
 
 test('a local ripple bends connected lotus shoots, leaves distant flowers still and settles exactly', async () => {

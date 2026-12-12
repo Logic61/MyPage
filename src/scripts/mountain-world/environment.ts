@@ -236,6 +236,19 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
   if (models.hall) root.add(models.hall);
   if (models.architecture) {
     models.architecture.traverse(part => {
+      // The old relief and its albedo are one 42k-triangle GLB grid. Use the
+      // same footprint and wearing height for the scanned thunder medallion.
+      if (part instanceof THREE.Mesh && part.material.name === 'Polished low relief in the gate carpet') {
+        part.visible = false;
+        const surface = own(new THREE.MeshStandardMaterial({
+          name: 'Yunlei limestone threshold', color: '#d7c8a9', roughness: .64,
+        }));
+        const inset = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.54, 3.50).rotateX(-Math.PI / 2)), surface);
+        inset.name = 'Yunlei roundel at the gate';
+        inset.position.set(0, .308, 13.95);
+        inset.receiveShadow = true;
+        root.add(inset);
+      }
       if (part instanceof THREE.Mesh && part.material.name === 'Bridge masonry in cloud') {
         fadeStoneIntoClouds(part.material);
         part.castShadow = false;
@@ -243,7 +256,13 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
     });
     root.add(models.architecture);
   }
-  if (models.garden) root.add(models.garden);
+  if (models.garden) {
+    // Hidden cliff faces and pine needles fail the depth test behind the hall.
+    models.garden.traverse(part => {
+      if (part instanceof THREE.Mesh && !part.material.transparent) part.renderOrder = 2;
+    });
+    root.add(models.garden);
+  }
   // A shallow swept wing, shaped in plan, hinges on the long axis of the body.
   const feathers = keep(new THREE.BufferGeometry());
   feathers.setAttribute('position', new THREE.Float32BufferAttribute([

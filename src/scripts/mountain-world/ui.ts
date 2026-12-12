@@ -33,15 +33,19 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
   const promptLabel = one<HTMLElement>('[data-world-interaction-label]');
   const locationLabel = one<HTMLElement>('[data-world-location]');
   const toast = one<HTMLElement>('[data-world-toast]');
+  const toastMessage = one<HTMLElement>('[data-world-toast-message]');
   const soundButton = one<HTMLButtonElement>('[data-world-action="sound"]');
   let currentInteraction: string | null = null;
   let toastTimer = 0;
   let failed = false;
 
-  function showToast(message: string) {
+  function showToast(message: string, kind: 'message' | 'achievement' = 'message') {
     window.clearTimeout(toastTimer);
-    toast.textContent = message;
+    toast.dataset.kind = kind;
+    toastMessage.textContent = message;
     toast.hidden = false;
+    // Restart the entrance and exit if another action replaces a visible message.
+    for (const animation of toast.getAnimations()) animation.currentTime = 0;
     toastTimer = window.setTimeout(() => { toast.hidden = true; }, 3400);
   }
 

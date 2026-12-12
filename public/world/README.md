@@ -1,5 +1,7 @@
 # Mountain study artwork
 
+The fall interlude uses two original generated paintings in `src/assets`. The landscape view uses `cloudfall.webp` and the portrait view uses a separate composition in `cloudfall-tall.webp`. The title and achievement use `cloudfall-title.woff`, a six-glyph subset of [Ma Shan Zheng](https://github.com/googlefonts/mashanzheng) distributed with its [SIL Open Font License](cloudfall-title-OFL.txt). The mask `yunlei-ink.webp` is derived by `tools/blender/pack-yunlei.mjs` from the ink channel of the supplied `雷纹/7.png` and `雷纹/16.png` impressions.
+
 The bridge-facing entrance posts carry two vertical inscriptions in [Zhi Mang Xing](https://github.com/googlefonts/zhimangxing) (SIL Open Font License). The cedar shafts and their V-cut strokes share one continuous surface per post. To regenerate the mesh, run `python scripts/sculpt-gate-posts.py path/to/ZhiMangXing-Regular.ttf`. The depth reaches 7 mm in the broad strokes and tapers to zero at the brush tips.
 
 The same script paints the gold-lettered 留云阁 and 摘星留云 nameboards and bakes the pillar light mask from the original glyph outlines. The mask uses a second set of texture coordinates, independent of the cedar grain. The entrance tablet uses the [generated cedar carving](../../docs/design/cloud-court/cloudrest-nameboard.webp) as its wood face. Its outer contour also defines the solid silhouette in the scene.

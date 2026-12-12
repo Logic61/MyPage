@@ -6,18 +6,18 @@ import { NORTH_HALL_SETBACK, WING } from './hall-terrace';
 export function createStudyLighting(scene: THREE.Scene, coarse = false) {
   RectAreaLightUniformsLib.init();
   const lights: THREE.Light[] = [];
-  const sky = new THREE.HemisphereLight(0xe1e7e5, 0xb2a58c, .84);
+  const sky = new THREE.HemisphereLight(0xc8deff, 0xb0967d, .69);
   scene.add(sky); lights.push(sky);
 
-  const sun = new THREE.DirectionalLight(0xffe9cb, 2.46);
+  const sun = new THREE.DirectionalLight(0xffdfac, 4.65);
   sun.name = 'Clear morning over the open courtyard';
-  sun.position.set(-24, 31, 29);
+  sun.position.set(-39, 28.5, 29);
   sun.target.position.set(3, 0, 8);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
+  sun.shadow.mapSize.set(coarse ? 1536 : 4096, coarse ? 1536 : 4096);
   Object.assign(sun.shadow.camera, { left: -31, right: 31, top: 29, bottom: -29, near: 1, far: 100 });
-  sun.shadow.bias = -0.00012;
-  sun.shadow.normalBias = 0.035;
+  sun.shadow.bias = -0.000065;
+  sun.shadow.normalBias = 0.018;
   scene.add(sun, sun.target); lights.push(sun);
 
   const doorway = new THREE.RectAreaLight(0xe4edf0, 1.65, 9.2, 2.4);
@@ -52,8 +52,8 @@ export function createStudyLighting(scene: THREE.Scene, coarse = false) {
 export function createSkyTexture(): THREE.DataTexture {
   const width = 256, height = 128;
   const data = new Float32Array(width * height * 4);
-  const zenith = new THREE.Color(0x9ccce8), horizon = new THREE.Color(0xe1ecea), ground = new THREE.Color(0x8e9d88);
-  const sunDirection = new THREE.Vector3(-9, 15, 11).normalize();
+  const zenith = new THREE.Color(0x81b4eb), horizon = new THREE.Color(0xe1ecea), ground = new THREE.Color(0x8e9d88);
+  const sunDirection = new THREE.Vector3(-42, 28.5, 21).normalize();
   const direction = new THREE.Vector3(), color = new THREE.Color();
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const theta = (y + 0.5) / height * Math.PI, phi = (x + 0.5) / width * Math.PI * 2;
@@ -62,7 +62,7 @@ export function createSkyTexture(): THREE.DataTexture {
     if (direction.y > 0) color.copy(horizon).lerp(zenith, Math.pow(direction.y, 0.48));
     else color.copy(horizon).lerp(ground, Math.min(1, -direction.y * 3));
     color.multiplyScalar(direction.y > 0 ? 0.85 : 0.3);
-    const glow = Math.pow(Math.max(0, direction.dot(sunDirection)), 180) * 2.4;
+    const glow = Math.pow(Math.max(0, direction.dot(sunDirection)), 260) * 11.0;
     const i = (y * width + x) * 4;
     data[i] = color.r + glow; data[i + 1] = color.g + glow * 0.82; data[i + 2] = color.b + glow * 0.6; data[i + 3] = 1;
   }

@@ -74,7 +74,12 @@ export function bindScholarRooms(model: THREE.Object3D, ink: ReturnType<typeof c
   const painting = mount('InkLandscape', artwork.texture);
   const ready = Promise.all([
     artwork.ready.then(texture => {
-      if (!disposed) { painting.source = texture.source; painting.needsUpdate = true; }
+      if (disposed || painting.source === texture.source) return;
+      // The 768px placeholder may have been drawn already. WebGL2 storage
+      // cannot be resized. Release it while Three can still see its old Source.
+      painting.dispose();
+      painting.source = texture.source;
+      painting.needsUpdate = true;
     }),
     ink.portraitReady.then(() => { if (!disposed) portrait.needsUpdate = true; }),
   ]).then(() => {});

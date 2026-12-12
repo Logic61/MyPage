@@ -1,5 +1,15 @@
 # 云庭 · 分景设计图
 
+[误入云海 · 落崖画面与首次成就对照](cloudfall-comparison.webp)
+
+[松池秋菊与帧时间复测](garden-walk.md#松池秋菊复修) · [花池近景对照](flowers-comparison.webp)
+
+[松下花与廊下木](garden-walk.md) · [七组同机位对照](garden-walk-comparison.webp) · [从南桥走一圈](garden-walk-visit.webp)
+
+[枫树净空、云雷纹与帧时间复测](yunlei.md) · [查看实景对照与细节](yunlei-comparison.webp)
+
+[查看秋庭翻新与验收记录](autumn.md) · [五组同机位实景对照](autumn-comparison.webp)
+
 九张四视图沿用[云庭总图](../cloud-pass-study.webp)的山门、三面院落和临崖露台。每张从不同角度展开同一处空间，轴测交代进深，平视检查人在屋内能看见什么，侧面和局部用来落定构件的厚度、接缝和材质。
 
 | 游览位置 | 场景四视图 | 建模时对照的细部 |

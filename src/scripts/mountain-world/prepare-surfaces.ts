@@ -1,7 +1,19 @@
 import type { PreparedSurfaces } from './surface-pixels';
 
-/** Start during the engine download. Unsupported workers use the same generator in the library. */
-export function prepareSurfacePixels(signal: AbortSignal): Promise<PreparedSurfaces | undefined> {
+export type SurfaceBatch = 'all' | 'stonework' | 'finishes';
+
+/** Leave capacity for the model decoder, main thread and GPU driver during entry. */
+export async function prepareSurfacePixels(signal: AbortSignal): Promise<PreparedSurfaces | undefined> {
+  if ((window.navigator?.hardwareConcurrency ?? 1) < 8) return generateBatch(signal, 'all');
+  const [stone, finishes] = await Promise.all([generateBatch(signal, 'stonework'), generateBatch(signal, 'finishes')]);
+  if (signal.aborted) return undefined;
+  // If one worker fails the library regenerates just the missing surfaces.
+  if (!stone || !finishes) return stone ?? finishes;
+  for (const [kind, pixels] of finishes) stone.set(kind, pixels);
+  return stone;
+}
+
+function generateBatch(signal: AbortSignal, batch: SurfaceBatch): Promise<PreparedSurfaces | undefined> {
   return new Promise(resolve => {
     if (signal.aborted) { resolve(undefined); return; }
     let worker: Worker;
@@ -26,5 +38,6 @@ export function prepareSurfacePixels(signal: AbortSignal): Promise<PreparedSurfa
     worker.onmessageerror = () => finish();
     window.addEventListener('pagehide', onHide);
     signal.addEventListener('abort', cancel, { once: true });
+    try { worker.postMessage(batch); } catch { finish(); }
   });
 }

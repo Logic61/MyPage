@@ -62,7 +62,6 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
 .mw-interact::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 9px; height: 9px; transform: rotate(45deg); background: #263333; border-right: 1px solid rgba(232,200,144,.45); border-bottom: 1px solid rgba(232,200,144,.45); }
 .mw-interact kbd { font-size: 12px; padding: 5px 7px; margin: 0; }
 .mw-interact-touch { display: none; font-size: 11px; opacity: .62; }
-.mw-toast { position: absolute; z-index: 7; left: 50%; bottom: 125px; transform: translateX(-50%); max-width: min(90%,500px); padding: 11px 18px; border: 1px solid var(--mw-rule); color: #eee7d6; background: rgba(22,35,38,.9); font-size: 14px; text-align: center; border-radius: 3px; pointer-events: none; }
 .mw-fallback { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; padding: 9vw; background: #17272b; }
 .mw-fallback::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg,rgba(16,31,35,.92),rgba(16,31,35,.66) 40%,rgba(16,31,35,.15)); }
 .mw-fallback img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .76; }
@@ -106,7 +105,6 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
   .mw-hint { bottom: 94px; width: max-content; max-width: calc(100vw - 32px); padding: 7px 9px 7px 12px; gap: 6px; }
   .mw-hint-desktop { display: none !important; }
   .mw-hint-touch { display: block !important; line-height: 1.5; }
-  .mw-toast { bottom: 190px; width: max-content; max-width: 88%; }
   .mw-interact { font-size: 14px; padding: 10px 13px; }
   .mw-fallback { padding: 24px; }
   .mw-fallback-copy { max-width: 340px; }
@@ -216,7 +214,6 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
   .mw-lock-button { padding: 7px 9px; }
   .mw-lock-button span { display: none; }
   .mountain-world[data-input-mode="pointer"] .mw-brand-type { display: none; }
-  .mw-toast { bottom: 220px; }
 }
 @media (max-height: 620px) and (min-width: 601px) {
   .mw-entry { padding-top: 95px; padding-bottom: 24px; }
@@ -233,30 +230,23 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
 .mw-stand kbd { font:11px var(--font-sans,sans-serif); border:1px solid #a8997c; padding:2px 4px; }
 .mountain-world:not([data-mode="exploring"]) .mw-stand, .mountain-world[data-seated="true"] :is(.mw-hint,.mw-place-note), .mountain-world[data-touch="true"] .mw-stand kbd { display:none; }
 .mountain-world[data-seated="true"][data-mode="exploring"] .mw-stand { display:flex; }
-.mw-fall[open] { position:fixed; inset:0; margin:0; width:100%; height:100%; max-width:none; max-height:none; border:0; padding:0; display:grid; place-items:center; background:transparent; color:#fff; text-align:center; }
-.mw-fall::backdrop { background:transparent; }
-.mw-fall-panel { visibility:hidden; }
-[data-mode="fallen"] .mw-fall { background:#656969; }
-[data-mode="fallen"] .mw-fall-panel { visibility:visible; }
-.mw-fall-panel p { font:clamp(21px,4vw,34px)/1.6 var(--font-serif,serif); padding:0 1rem; }
-.mw-fall-panel button { color:inherit; border:1px solid #c7cbca; background:#545858; padding:.7rem 1.4rem; cursor:pointer; }
 
 .mw-arrival { position: absolute; inset: 0; z-index: 4; background: #35413b; }
 .mw-cover-picture, .mw-cover { display: block; width: 100%; height: 100%; }
 .mw-cover { object-fit: cover; }
 .mw-arrival::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg,rgba(16,28,27,.78),transparent 36%); }
 .mw-cover-title {
-  position: absolute; z-index: 1; inset: 22% 0 auto; margin: 0; padding-inline: 12px;
+  position: absolute; z-index: 1; inset: 18% 0 auto; margin: 0; padding-inline: 12px;
   transform: translateY(-50%); text-align: center;
   color: #152f32; font: 600 clamp(35px,5.5vw,82px)/1.08 var(--font-serif,Georgia,serif);
   text-shadow: 0 1px 2px #fcf6e4c7;
 }
 .mw-cover-actions {
-  position: absolute; z-index: 1; left: 50%; bottom: max(16%,env(safe-area-inset-bottom));
+  position: absolute; z-index: 1; left: 50%; bottom: max(7%,env(safe-area-inset-bottom));
   transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px;
 }
 .mountain-world[data-state="poster"] .mw-arrival::after {
-  background: linear-gradient(0deg,#101e1ca6 0%,#1329238a 21%,#172d2533 39%,transparent 55%);
+  background: linear-gradient(0deg,#071b1ade 0%,#10221f87 17%,transparent 36%);
 }
 .mw-cover-actions :is(button,a) {
   display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
@@ -272,6 +262,10 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
 .mw-cover-actions .mw-read-button { color: #f6edd9; font-size: clamp(21px,1.85vw,27px); }
 .mw-cover-actions :is(button,a):is(:hover,:focus-visible) {
   color: #fff; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em;
+}
+@media (min-aspect-ratio: 2/1) {
+  .mw-cover { object-position: center 40%; }
+  .mw-cover-title { top: 13%; font-size: clamp(28px,8vh,72px); }
 }
 @media (max-height: 480px) {
   .mw-cover-actions { bottom: max(6%,env(safe-area-inset-bottom)); gap: 6px; }
@@ -300,7 +294,7 @@ dialog.mw-settings { position: fixed; inset: max(66px,10vh) max(16px,4vw) auto a
 .mw-immersive-option { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 4px; pointer-events: auto; cursor: pointer; white-space: nowrap; }
 .mw-immersive-option input { accent-color: var(--mw-gold); width: 14px; height: 14px; }
 .mw-immersive-option svg, .mw-interact > svg, .mw-stand > svg { display: none; }
-.mountain-world[data-immersive="true"]:is([data-mode="exploring"],[data-mode="transition"],[data-mode="falling"]) :is(.mw-header,.mw-hud,.mw-waymarks,.mw-stand,.mw-toast,.mw-jump) { display: none; }
+.mountain-world[data-immersive="true"]:is([data-mode="exploring"],[data-mode="transition"],[data-mode="falling"]) :is(.mw-header,.mw-hud,.mw-waymarks,.mw-stand,.mw-toast:not([data-kind="achievement"]),.mw-jump) { display: none; }
 @media (max-width: 740px) {
   .mw-immersive-option { position: relative; min-width: 36px; justify-content: center; }
   .mw-immersive-option svg { display: block; }

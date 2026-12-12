@@ -4,6 +4,7 @@ import Layout from '../layouts/Layout.astro';
 import { tracks } from '../scripts/mountain-world/music';
 import CourtyardFolio from './CourtyardFolio.astro';
 import CourtyardWelcome from './CourtyardWelcome.astro';
+import CourtyardFall from './CourtyardFall.astro';
 import '../styles/mountain-world.css';
 import '../styles/mountain-folio.css';
 
@@ -31,8 +32,8 @@ const marks = [
 
     <div class="mw-arrival" data-world-arrival>
       <picture class="mw-cover-picture">
-        <source media="(orientation: portrait)" srcset={`${base}/world/courtyard-aerial-portrait.webp`} width="936" height="2026" />
-        <img class="mw-cover" src={`${base}/world/courtyard-aerial.webp`} width="1920" height="1200" fetchpriority="high" alt="" />
+        <source media="(orientation: portrait)" srcset={`${base}/world/courtyard-approach-portrait.webp`} width="936" height="2026" />
+        <img class="mw-cover" src={`${base}/world/courtyard-approach.webp`} width="1920" height="1200" fetchpriority="high" alt="" />
       </picture>
       <h1 class="mw-cover-title" lang="en">Shane Lorien's Page</h1>
       <div class="mw-cover-actions">
@@ -56,7 +57,7 @@ const marks = [
         <label class="mw-immersive-option"><input type="checkbox" data-world-immersive aria-label={isEn ? 'Immersive mode' : '沉浸体验'} />
           <Icon name="mdi:image-filter-center-focus" /><span>{isEn ? 'Immersive mode' : '沉浸体验'}</span>
         </label>
-        <a class="mw-language" href={languageHref} lang={isEn ? 'zh-CN' : 'en'} aria-label={isEn ? '中文版本' : 'English version'}>{isEn ? '中' : 'EN'}</a>
+        <a class="mw-language" href={languageHref} hreflang={isEn ? 'zh-CN' : 'en'} aria-label={isEn ? 'Switch to Chinese' : 'English version'}>{isEn ? 'ZH' : 'EN'}</a>
       </nav>
     </header>
 
@@ -126,14 +127,7 @@ const marks = [
 
     <button type="button" class="mw-interact" data-world-interaction data-world-action="interact" aria-keyshortcuts="E" hidden><Icon name="mdi:hand-pointing-up" /><kbd>E</kbd><span data-world-interaction-label></span><span class="mw-interact-touch">{isEn ? 'Tap' : '轻触'}</span></button>
     <button type="button" class="mw-stand" data-world-stand aria-keyshortcuts="E" aria-label={isEn ? 'Stand up' : '起身'} hidden><Icon name="mdi:arrow-up" /><kbd>E</kbd><span>{isEn ? 'Stand up' : '起身'}</span></button>
-    <div class="mw-toast" data-world-toast role="status" hidden></div>
-
-    <dialog class="mw-fall" data-world-fall aria-labelledby="fall-message">
-      <div class="mw-fall-panel">
-        <p id="fall-message">{isEn ? 'Let’s explore the land ahead another time.' : '前面的区域，以后再来探索吧'}</p>
-        <button type="button" data-world-respawn>{isEn ? 'Return to the entrance' : '回到初始位置'}</button>
-      </div>
-    </dialog>
+    <CourtyardFall {isEn}/>
     <CourtyardFolio {isEn}/>
     <CourtyardWelcome {isEn}/>
     <script is:inline type="application/json" id="mountain-world-config" set:html={config}></script>

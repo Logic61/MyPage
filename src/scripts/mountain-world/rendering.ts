@@ -4,14 +4,16 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { addSunHaze } from './sun-haze';
+import { createPondMirror } from './pond-mirror';
 import { createSkyTexture } from './lighting';
 
 export type RenderQuality = 'detail' | 'smooth';
 
-export function createStudyRenderer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, coarse: boolean) {
+export function createStudyRenderer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, coarse: boolean, sun: THREE.DirectionalLight) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = .96;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -19,8 +21,9 @@ export function createStudyRenderer(renderer: THREE.WebGLRenderer, scene: THREE.
   const environment = pmrem.fromEquirectangular(sky);
   sky.dispose(); pmrem.dispose();
   scene.environment = environment.texture;
-  scene.environmentIntensity = 0.42;
+  scene.environmentIntensity = 0.39;
 
+  const mirror = createPondMirror(scene, camera);
   const target = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType,
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
@@ -33,11 +36,12 @@ export function createStudyRenderer(renderer: THREE.WebGLRenderer, scene: THREE.
   const ao = new GTAOPass(scene, camera, 512, 512);
   const resizeAO = ao.setSize.bind(ao);
   ao.setSize = (w, h) => resizeAO(Math.max(1, Math.floor(w * 0.65)), Math.max(1, Math.floor(h * 0.65)));
-  ao.updateGtaoMaterial({ radius: 0.42, thickness: 0.7, distanceFallOff: 1, samples: 8, screenSpaceRadius: false });
+  ao.updateGtaoMaterial({ radius: 0.61, thickness: 0.85, distanceFallOff: 1, samples: 8, screenSpaceRadius: false });
   ao.updatePdMaterial({ lumaPhi: 8, depthPhi: 2, normalPhi: 4, radius: 4, rings: 2, samples: 8 });
-  ao.blendIntensity = 0.62;
-  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.16, 0.38, 1.7);
+  ao.blendIntensity = 1.02;
+  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.20, 0.46, 1.32);
   const output = new OutputPass();
+  const haze = addSunHaze(output, camera, sun);
   composer.addPass(beauty); composer.addPass(ao); composer.addPass(bloom); composer.addPass(output);
 
   // The colour pass already draws the opaque courtyard, including alpha-tested pine
@@ -101,7 +105,11 @@ export function createStudyRenderer(renderer: THREE.WebGLRenderer, scene: THREE.
       const overrideMaterial = scene.overrideMaterial;
       const autoClear = renderer.autoClear, clearAlpha = renderer.getClearAlpha();
       renderer.getClearColor(originalClearColor);
-      try { composer.render(delta); }
+      try {
+        mirror?.update(renderer, delta, quality === 'detail');
+        haze(composer.readBuffer.depthTexture, quality === 'detail');
+        composer.render(delta);
+      }
       catch (error) {
         // A missing optional framebuffer format must not make the reading paths disappear.
         console.warn('Mountain study post-processing unavailable; using the direct scene.', error);
@@ -122,7 +130,7 @@ export function createStudyRenderer(renderer: THREE.WebGLRenderer, scene: THREE.
       return composer.renderTarget1.width * composer.renderTarget1.height < previousPixels;
     },
     dispose() {
-      scene.environment = null; environment.dispose();
+      mirror?.dispose(); scene.environment = null; environment.dispose();
       beauty.dispose(); ao.dispose(); bloom.dispose(); output.dispose(); composer.dispose();
     },
   };

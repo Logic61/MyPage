@@ -60,7 +60,7 @@ export interface WorldUI {
   setFailed: (reason: string) => void;
   setLocation: (name: string, nameEn: string) => void;
   setInteraction: (interaction: Pick<Interaction, 'id' | 'label' | 'labelEn'> | null, screen?: { x: number; y: number }) => void;
-  showToast: (text: string) => void;
+  showToast: (text: string, kind?: 'message' | 'achievement') => void;
   openContent: (kind: InteractionKind, catalogue?: boolean) => void;
   isOpen: () => boolean;
   dispose: () => void;

@@ -193,9 +193,11 @@ export function createLandscapeBackdrop(scene: THREE.Scene, options: LandscapeBa
     skyColors[i * 3] = color.r; skyColors[i * 3 + 1] = color.g; skyColors[i * 3 + 2] = color.b;
   }
   skyGeometry.setAttribute('color', new THREE.BufferAttribute(skyColors, 3));
+  // Draw the depth-tested dome after opaque walls. The transparent canopy
+  // and panorama still composite over the sky in the following pass.
   const sky = mesh('soft-blue-sky-and-cloud-nadir', skyGeometry,
     keepMaterial(new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, side: THREE.BackSide,
-      depthWrite: false, fog: false })), -1000);
+      depthWrite: false, fog: false })), 100);
   sky.frustumCulled = false;
   const canopyMaterial = keepMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true,
     side: THREE.BackSide, depthWrite: false, fog: false, visible: false }));
