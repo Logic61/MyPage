@@ -11,7 +11,8 @@ export default defineConfig({
   base: '/MyPage',
   markdown: {
     remarkPlugins: [remarkMath],
-    rehypePlugins: [rehypeMathjax],
+    // MathJax's default TeX packages omit the closed surface integral.
+    rehypePlugins: [[rehypeMathjax, { tex: { macros: { oiint: '\\mathop{∯}\\nolimits' } } }]],
   },
   integrations: [
     icon()
