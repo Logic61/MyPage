@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS comments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  submission_id TEXT NOT NULL UNIQUE,
+  page TEXT NOT NULL,
+  name TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS comments_by_page ON comments (page, id DESC);
+
+CREATE TABLE IF NOT EXISTS review_quota (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  minute INTEGER NOT NULL,
+  used INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ip_rate_limits (
+  ip_hash TEXT PRIMARY KEY,
+  minute INTEGER NOT NULL,
+  used INTEGER NOT NULL
+);

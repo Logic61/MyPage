@@ -5,6 +5,7 @@ import Navigation from './Navigation.astro';
 import Footer from './Footer.astro';
 import ProjectExample from './ProjectExample.astro';
 import StudyPrelude from './StudyPrelude.astro';
+import Comments from './Comments.astro';
 
 interface Props {
   isEn?: boolean;
@@ -45,6 +46,9 @@ const title = isEn ? 'Projects' : '项目';
             </section>
           ))}
         </div>
+      </div>
+      <div class="section-wrap projects-comments">
+        <Comments page="/projects" {isEn} />
       </div>
     </main>
     <Footer />

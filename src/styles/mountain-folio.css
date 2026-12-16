@@ -135,5 +135,7 @@
 #folio .scroll-prose ul { list-style:disc; }
 #folio .scroll-prose ol { list-style:decimal; }
 #folio .scroll-prose .cv-list { list-style:none; }
-#folio .folio-original { display:inline-block; margin-top:1.5rem; font-size:.86rem; color:var(--rubric); text-decoration:underline; text-underline-offset:.21em; }
+#folio .folio-links { display:flex; flex-wrap:wrap; gap:.6rem 1.5rem; margin-top:1.5rem; }
+#folio .folio-original { display:inline-block; margin-top:0; font-size:.86rem; color:var(--rubric); text-decoration:underline; text-underline-offset:.21em; }
+#folio .folio-comments-link[hidden] { display:none; }
 #folio .map-directory button { color:var(--rubric); }

@@ -215,6 +215,11 @@ export function createFolio(dialog: HTMLDialogElement, options: FolioOptions) {
       if (row === selected) row.setAttribute('aria-current','page'); else row.removeAttribute('aria-current');
     }
     original.href = url.href;
+    const commentsLink = dialog.querySelector<HTMLAnchorElement>('[data-reader-comments]');
+    if (commentsLink) {
+      commentsLink.hidden = section === 'cv';
+      commentsLink.href = `${url.href}#comments`;
+    }
     reading.setAttribute('aria-busy','true');
     const cached = cache.get(key);
     if (cached) { cache.delete(key); cache.set(key, cached); }

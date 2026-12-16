@@ -31,6 +31,8 @@ jobs:
         uses: withastro/action@v3
         with:
           node-version: 22
+        env:
+          PUBLIC_COMMENTS_API: ${{ vars.PUBLIC_COMMENTS_API || 'https://mypage-comments.shanelorien.workers.dev/comments' }}
 
       - name: Deploy to GitHub Pages target branch
         uses: peaceiris/actions-gh-pages@v4

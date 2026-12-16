@@ -7,6 +7,13 @@ dist/
 # dependencies
 node_modules/
 
+# wrangler & local secrets
+.wrangler/
+workers/comments/wrangler.deploy-*.toml
+.dev.vars
+.dev.vars.*
+.env.*
+
 # logs
 npm-debug.log*
 yarn-debug.log*

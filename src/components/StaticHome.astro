@@ -4,6 +4,7 @@ import LandscapeBackground from './LandscapeBackground.astro';
 import Navigation from './Navigation.astro';
 import Footer from './Footer.astro';
 import NotesShelf from './NotesShelf.astro';
+import Comments from './Comments.astro';
 import PostRow from './PostRow.astro';
 import { getBlogPosts, postDate, postSlug } from '../utils/posts';
 import { Icon } from 'astro-icon/components';
@@ -85,6 +86,12 @@ const collection = isEn ? 'Collected notes' : '随笔与札记';
           </section>
         </aside>
       </div>
+      <Comments
+        page="/static"
+        {isEn}
+        title={isEn ? 'Guestbook' : '留言板'}
+        hint={isEn ? 'Leave a note here — no sign-in required. Comments are reviewed by AI before publishing.' : '无需登录，欢迎在此留下只言片语；留言经 AI 审核后公开。'}
+      />
     </main>
     <Footer />
   </div>

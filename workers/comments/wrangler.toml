@@ -1,0 +1,17 @@
+name = "mypage-comments"
+main = "index.mjs"
+compatibility_date = "2026-12-16"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[vars]
+SITE_ORIGIN = "https://logic61.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mypage-comments"
+database_id = "98be5ec1-c71f-489c-932a-bbf19d57742d"

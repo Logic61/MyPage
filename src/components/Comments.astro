@@ -1,0 +1,369 @@
+---
+interface Props {
+  page: string;
+  isEn?: boolean;
+  id?: string;
+  title?: string;
+  hint?: string;
+  class?: string;
+}
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const autoEn = Astro.url.pathname.slice(base.length).startsWith('/en');
+const {
+  page,
+  isEn = autoEn,
+  id = 'comments',
+  title = isEn ? 'Comments' : '留言',
+  hint = isEn
+    ? 'No sign-in required. Comments are reviewed by AI before publishing; please omit personal contact info.'
+    : '无需登录，留言经 AI 审核后公开；支持盖楼回复，请勿填写个人联络信息。',
+  class: className,
+} = Astro.props;
+
+const endpoint =
+  import.meta.env.PUBLIC_COMMENTS_API?.trim() ||
+  (import.meta.env.DEV ? 'http://127.0.0.1:8787/comments' : 'https://mypage-comments.shanelorien.workers.dev/comments');
+---
+
+<section
+  {id}
+  class:list={['cmt', className]}
+  aria-label={title}
+  data-comments
+  data-lang={isEn ? 'en' : 'zh'}
+  data-page={page}
+  data-endpoint={endpoint}
+>
+  <header class="cmt-head">
+    <div class="cmt-title-row">
+      <h2 class="cmt-title">{title}</h2>
+      <span class="cmt-count" data-comment-count hidden></span>
+    </div>
+    <p class="cmt-hint">{hint}</p>
+  </header>
+
+  <form class="cmt-form" method="post">
+    <div class="cmt-form-row">
+      <label class="cmt-field cmt-name">
+        <span>{isEn ? 'Display name (optional)' : '昵称（选填）'}</span>
+        <input name="nickname" maxlength="32" autocomplete="nickname" placeholder={isEn ? 'Anonymous' : '匿名访客'} />
+      </label>
+    </div>
+    <label class="cmt-field">
+      <span>{isEn ? 'Your note' : '留言内容'}</span>
+      <textarea
+        name="body"
+        rows="4"
+        maxlength="1000"
+        required
+        placeholder={isEn ? 'Share a thought, question, or correction…' : '写下想法、疑问或勘误……'}
+      ></textarea>
+    </label>
+    <div hidden>
+      <label>Website <input name="website" tabindex="-1" autocomplete="off" /></label>
+    </div>
+    <div class="cmt-actions">
+      <button class="cmt-button" type="submit" disabled>{isEn ? 'Post comment' : '发布留言'}</button>
+      <p class="cmt-message" data-submit-status role="status"></p>
+      <span class="cmt-char-count" data-char-count aria-hidden="true">0 / 1000</span>
+    </div>
+  </form>
+
+  <div class="cmt-list" aria-label={isEn ? 'Published comments' : '已发布留言'}>
+    <p class="cmt-message" data-list-status role="status"></p>
+    <ol data-comment-list></ol>
+    <button class="cmt-button cmt-button--ghost cmt-more" type="button" data-more hidden>
+      <span data-more-label>{isEn ? 'Earlier comments' : '较早留言'}</span>
+      <span data-retry-label hidden>{isEn ? 'Retry' : '重试'}</span>
+    </button>
+  </div>
+
+  <template data-comment-template>
+    <li class="cmt-entry">
+      <div class="cmt-entry-meta">
+        <span class="cmt-author" data-author>{isEn ? 'Anonymous' : '匿名访客'}</span>
+        <time data-date></time>
+        <span class="cmt-reply-context" data-reply-context hidden></span>
+      </div>
+      <p class="cmt-entry-body" data-body></p>
+      <div class="cmt-thread-actions" data-thread-actions hidden>
+        <button class="cmt-text-action" type="button" data-reply-button aria-expanded="false">
+          {isEn ? 'Reply' : '回复'}
+        </button>
+        <button class="cmt-text-action" type="button" data-thread-button aria-expanded="false" hidden></button>
+      </div>
+      <div class="cmt-reply-slot" data-reply-slot></div>
+      <div class="cmt-replies" data-replies hidden>
+        <ol></ol>
+        <p class="cmt-message" data-replies-status role="status"></p>
+        <button class="cmt-text-action" type="button" data-replies-more hidden></button>
+      </div>
+    </li>
+  </template>
+</section>
+
+<script>
+  import { initComments } from '../lib/comments';
+
+  document.querySelectorAll<HTMLElement>('[data-comments][data-endpoint]').forEach(initComments);
+</script>
+
+<style>
+  .cmt {
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+    padding-top: clamp(1.6rem, 3.5vw, 2.4rem);
+    border-top: 1px solid var(--line);
+    color: var(--body);
+    text-align: left;
+  }
+  .cmt [hidden] {
+    display: none;
+  }
+  .cmt-head {
+    margin-bottom: 1.25rem;
+  }
+  .cmt-title-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.75rem;
+  }
+  .cmt-title {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: clamp(1.3rem, 2vw, 1.65rem);
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .cmt-count {
+    padding: 0.12rem 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--soft) 55%, var(--surface));
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .cmt-hint {
+    margin: 0.45rem 0 0;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+  .cmt-form {
+    display: grid;
+    gap: 0.9rem;
+    padding: clamp(1rem, 2.6vw, 1.45rem);
+    background: color-mix(in srgb, var(--soft) 36%, var(--surface));
+    border: 1px solid var(--line);
+    border-radius: 2px;
+  }
+  .cmt-form--reply {
+    margin: 0.5rem 0 0.75rem;
+    padding: 0.9rem 1.05rem;
+  }
+  .cmt-form-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+  }
+  .cmt-field {
+    display: grid;
+    gap: 0.35rem;
+    font-family: var(--font-sans);
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+  .cmt-name {
+    width: min(100%, 16rem);
+  }
+  .cmt-field input,
+  .cmt-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.58rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    line-height: 1.65;
+    transition: border-color 160ms ease;
+  }
+  .cmt-field input::placeholder,
+  .cmt-field textarea::placeholder {
+    color: color-mix(in srgb, var(--muted) 72%, transparent);
+  }
+  .cmt-field input:focus,
+  .cmt-field textarea:focus {
+    border-color: var(--study-gold, var(--accent));
+    outline: none;
+  }
+  .cmt-field textarea {
+    resize: vertical;
+    min-height: 5.5rem;
+  }
+  .cmt-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+  }
+  .cmt-button {
+    min-height: 40px;
+    padding: 0.45rem 1.05rem;
+    border: 1px solid var(--study-gold, var(--accent));
+    border-radius: 2px;
+    background: var(--accent);
+    color: var(--surface);
+    font-family: var(--font-serif);
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  }
+  .cmt-button:hover:not(:disabled) {
+    background: var(--accent-hover, var(--accent));
+    border-color: var(--accent-hover, var(--accent));
+  }
+  .cmt-button--ghost {
+    background: transparent;
+    border-color: var(--line);
+    color: var(--accent);
+  }
+  .cmt-button--ghost:hover:not(:disabled) {
+    background: var(--soft);
+    border-color: var(--study-gold, var(--accent));
+  }
+  .cmt-button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .cmt-char-count {
+    margin-inline-start: auto;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .cmt-message {
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+  .cmt-message[data-state='published'] {
+    color: var(--accent);
+  }
+  .cmt-message[data-state='content_violation'],
+  .cmt-message[data-state='load_error'],
+  .cmt-message[data-state='unavailable'] {
+    color: var(--study-gold, var(--accent));
+  }
+  .cmt-list {
+    margin-top: 1.6rem;
+  }
+  .cmt-list ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cmt-entry {
+    padding: 1rem 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  }
+  .cmt-entry:last-child {
+    border-bottom: 0;
+  }
+  .cmt-entry-meta {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+  }
+  .cmt-author {
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 1.02rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .cmt-entry-meta time {
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .cmt-reply-context {
+    padding: 0.08rem 0.45rem;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--soft) 72%, transparent);
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
+  .cmt-entry-body {
+    margin: 0.42rem 0 0;
+    color: var(--body);
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .cmt-thread-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    margin-top: 0.25rem;
+  }
+  .cmt .cmt-text-action {
+    border: 0;
+    background: none;
+    padding: 0.35rem 0;
+    min-height: 36px;
+    color: var(--accent);
+    font-family: var(--font-sans);
+    font-size: 0.84rem;
+    cursor: pointer;
+  }
+  .cmt .cmt-text-action:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cmt .cmt-text-action:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .cmt-replies {
+    margin: 0.55rem 0 0.25rem;
+    padding-inline-start: clamp(0.75rem, 2.8vw, 1.35rem);
+    border-inline-start: 2px solid color-mix(in srgb, var(--study-gold, var(--accent)) 42%, var(--line));
+  }
+  .cmt-replies .cmt-entry {
+    padding: 0.75rem 0;
+  }
+  .cmt-replies .cmt-entry:first-child {
+    padding-top: 0.2rem;
+  }
+  .cmt-more {
+    margin-top: 1rem;
+  }
+  .cmt :is(input, textarea, button):focus-visible {
+    outline: 2px solid var(--study-gold, var(--accent));
+    outline-offset: 3px;
+  }
+  @media print {
+    .cmt {
+      display: none;
+    }
+  }
+</style>

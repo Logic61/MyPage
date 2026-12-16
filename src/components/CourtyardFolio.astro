@@ -64,7 +64,10 @@ const places = [
               <div id="folio-body" class="scroll-prose" data-reader-article></div>
               <p data-reader-status role="status" hidden></p>
               <nav id="reading-neighbours" aria-label={t('相邻文章', 'Adjacent articles')} hidden><button type="button" id="newer"></button><button type="button" id="older"></button></nav>
-              <a class="folio-original" data-reader-original href={`${prefix}/blog/`} target="_blank" rel="noopener noreferrer">{t('打开原页 ↗', 'Open original ↗')}</a>
+              <div class="folio-links">
+                <a class="folio-original" data-reader-original href={`${prefix}/blog/`} target="_blank" rel="noopener noreferrer">{t('打开原页 ↗', 'Open original ↗')}</a>
+                <a class="folio-original folio-comments-link" data-reader-comments href={`${prefix}/blog/#comments`} target="_blank" rel="noopener noreferrer">{t('前往留言 ↗', 'Comments ↗')}</a>
+              </div>
             </div>
             <section id="folio-map" hidden>
               <header class="document-title"><h2>{t('云庭平面图','Plan of the courtyard')}</h2></header>
