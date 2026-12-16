@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { seeded } from './environment-geometry';
+import { distanceIndex, seeded } from './environment-geometry';
 import { gardenBorder, touchesScholarStone, touchesTeaFloor } from './garden-border';
 import { COURT_OUTLINE } from './hall-terrace';
 import type { Collider } from './types';
@@ -38,22 +38,33 @@ class Bed {
   }
 }
 
+type Finish = 'foliage' | 'mapleWood' | 'grasses' | 'grove' | 'pots' | 'stone';
+type GardenSheet = {
+  name: string;
+  finish: Finish;
+  shadow: boolean;
+  vertices: [string, THREE.TypedArray, number][];
+  indices: THREE.TypedArray;
+  centre: [number, number, number];
+  radius: number;
+  canopy?: { rim: Uint32Array; metres: number; x: number; z: number };
+  density?: { centre: [number, number, number]; cutoff: number; count: number };
+};
+export interface Garden {
+  coarse: boolean;
+  beds: GardenSheet[];
+  colliders: Collider[];
+}
+
 export function plantTerraces(
   root: THREE.Group,
   colliders: Collider[],
   clock: { value: number },
   coarse: boolean,
+  ready?: Garden,
 ) {
-  const rng = seeded(235344);
-  const range = (a: number, b: number) => a + (b - a) * rng();
   const materials: THREE.Material[] = [],
     geometries: THREE.BufferGeometry[] = [];
-  const stone = new Bed(),
-    banks = Array.from({ length: 4 }, () => new Bed()),
-    pots = new Bed(),
-    litter = new Bed();
-  // Break up the distant rim so it can be culled in quarters.
-  const bankAt = (x: number, z: number) => banks[(x > 0 ? 1 : 0) + (z > 3 ? 2 : 0)];
   function surface(name: string, roughness: number, metalness = 0) {
     const m = new THREE.MeshStandardMaterial({
       name,
@@ -136,21 +147,72 @@ export function plantTerraces(
     };
     m.customProgramCacheKey = () => m.name;
   }
-  function mount(b: Pick<Bed, 'build'>, m: THREE.Material, name: string, shadow = true) {
-    const g = b.build(),
-      mesh = new THREE.Mesh(g, m);
+  const finish = {
+    foliage, mapleWood, grasses, grove,
+    stone: surface('Mossy granite outcrops', 0.89),
+    pots: surface('Celadon glaze', 0.31, 0.09),
+  };
+  const garden = ready?.coarse === coarse ? ready : drawTerraces(coarse);
+  colliders.push(...garden.colliders);
+  for (const item of garden.beds) {
+    const g = new THREE.BufferGeometry();
+    for (const [key, array, size] of item.vertices) g.setAttribute(key, new THREE.BufferAttribute(array, size));
+    g.setIndex(new THREE.BufferAttribute(item.indices, 1));
+    g.boundingSphere = new THREE.Sphere(new V(...item.centre), item.radius);
     geometries.push(g);
-    mesh.name = name;
-    // Draw foliage after solid walls, before the cliff and pine backdrop.
-    if (m === foliage || m === grove || m === grasses || m === mapleWood || b === stone || b === litter)
-      mesh.renderOrder = 1;
-    mesh.castShadow = shadow;
+    const m = finish[item.finish];
+    const mesh = new THREE.Mesh(g, m);
+    mesh.name = item.name;
+    mesh.castShadow = item.shadow;
     mesh.receiveShadow = true;
-    mesh.userData.ignoreInteractionRay = m === foliage || m === grove || m === grasses || b === litter;
+    mesh.userData.ignoreInteractionRay = m === foliage || m === grove || m === grasses;
+    // Draw foliage after solid walls, before the cliff and pine backdrop.
+    if (m !== finish.pots) mesh.renderOrder = 1;
+    if (item.canopy) {
+      const { rim, metres, x, z } = item.canopy;
+      distanceIndex(mesh, rim, metres, x, z);
+    }
+    if (item.density) {
+      const { centre, cutoff, count } = item.density;
+      const middle = new V(...centre);
+      mesh.onBeforeRender = (_r, _s, eye, geometry) => {
+        geometry.setDrawRange(0, eye.position.distanceToSquared(middle) > cutoff ? count : geometry.index!.count);
+      };
+    }
     root.add(mesh);
-    return mesh;
   }
+  return () => {
+    for (const g of geometries) g.dispose();
+    for (const m of materials) m.dispose();
+  };
+}
 
+/** Run the same seeded survey in a worker or, when workers are disabled, here. */
+export function drawTerraces(coarse: boolean): Garden {
+  const beds: GardenSheet[] = [];
+  const colliders: Collider[] = [];
+  function mount(b: Pick<Bed, 'build'>, finish: Finish, name: string, shadow = true): GardenSheet {
+    const g = b.build();
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const sheet: GardenSheet = {
+      finish, name, shadow,
+      vertices: Object.entries(g.attributes).map(([key, attr]) => [key, attr.array, attr.itemSize]),
+      indices: g.index!.array,
+      centre: g.boundingSphere!.center.toArray(),
+      radius: g.boundingSphere!.radius,
+    };
+    g.dispose();
+    beds.push(sheet);
+    return sheet;
+  }
+  const rng = seeded(235344);
+  const range = (a: number, b: number) => a + (b - a) * rng();
+  const stone = new Bed(),
+    banks = Array.from({ length: 4 }, () => new Bed()),
+    pots = new Bed(),
+    litter = new Bed();
+  // Break up the distant rim so it can be culled in quarters.
+  const bankAt = (x: number, z: number) => banks[(x > 0 ? 1 : 0) + (z > 3 ? 2 : 0)];
   function stem(points: THREE.Vector3[], radius: number, tip: number, color: THREE.Color, bed: Bed) {
     const sides = radius > 0.07 ? 12 : radius > 0.019 ? 7 : 4;
     // Ease the forks into one another and vary the cambium around thick limbs.
@@ -378,18 +440,25 @@ export function plantTerraces(
         }
       }
     }
-    mount(leaf, foliage, 'Maple canopy ' + seed);
+    const crownSheet = mount(leaf, 'foliage', 'Maple canopy ' + seed);
+    // At bridge distance a maple blade is only a few pixels across.
+    // Keep every leaf, its midrib and the two lateral lobes instead of
+    // removing whole branches. The close view retains all five lobes.
+    const silhouette:number[]=[];
+    for(let i=0;i<leaf.positions.length/3;i+=12){
+      // Keep the two re-entrant folds (3,9). A hull through just the tips
+      // would nearly double each blade's area and brighten the distant tree.
+      silhouette.push(i,i+3,i+2,i,i+6,i+3,i,i+9,i+6,i,i+10,i+9);
+    }
+    crownSheet.canopy = { rim: new Uint32Array(silhouette), metres: 17 + spread, x, z };
     // Cull each tree with its own bounds. The last indices are sub-pixel
     // petioles beyond the crown. The silhouette, forks and leaves stay intact.
     const limbs = wood.index.length;
     for (let j = 0; j < twigs.length; j += 2) stem([twigs[j], twigs[j + 1]], 0.0032, 0.0015, bark, wood);
-    const tree = mount(wood, mapleWood, 'Maple branches ' + seed);
+    const tree = mount(wood, 'mapleWood', 'Maple branches ' + seed);
     const full = wood.index.length;
     const cutoff = (spread * 1.5 + 6.5) ** 2;
-    if (full > limbs)
-      tree.onBeforeRender = (_r, _s, eye, geometry) => {
-        geometry.setDrawRange(0, eye.position.distanceToSquared(crown) > cutoff ? limbs : full);
-      };
+    if (full > limbs) tree.density = { centre: crown.toArray(), cutoff, count: limbs };
   }
 
   function boulder(x: number, y: number, z: number, w: number, h: number, d: number) {
@@ -515,7 +584,7 @@ export function plantTerraces(
     for (let along = 0.13; along < length; along += range(0.41, 0.86)) {
       const x = ax - nz * along,
         z = az + nx * along;
-      if ((z > 12 && x > -4.7 && x < 2.4) || (x > 12 && z > 3 && z < 7) || (z < -11 && Math.abs(x) < 7.8))
+      if ((x < -12 && z > 3.25 && z < 7.25) || (z > 12 && x > -4.7 && x < 2.4) || (x > 12 && z > 3 && z < 7) || (z < -11 && Math.abs(x) < 7.8))
         continue;
       const w = range(0.32, 0.83),
         h = range(0.38, 1.39);
@@ -547,18 +616,11 @@ export function plantTerraces(
     const patch = gardenBorder(s, coarse);
     const meadow = mount(
       { build: () => patch.geometry },
-      grove,
+      'grove',
       'Autumn border ' + (s < 0 ? 'west' : 'east'),
       !coarse,
     );
-    const middle = new V(s * 5.65, 0.68, 10.64);
-    if (!coarse)
-      meadow.onBeforeRender = (_r, _s, eye, geometry) => {
-        geometry.setDrawRange(
-          0,
-          eye.position.distanceToSquared(middle) > 105 ? patch.distanceCount : geometry.index!.count,
-        );
-      };
+    if (!coarse) meadow.density = { centre: [s * 5.65, 0.68, 10.64], cutoff: 105, count: patch.distanceCount };
     for (let i = 0; i < 67; i++) {
       const x = s * range(4.54, 5.65),
         z = range(9.56, 11.74);
@@ -715,13 +777,10 @@ export function plantTerraces(
       litter.index.push(stem, stem + 1, stem + 2);
       litter.leafUV.push(0.01, 0, 0, -0.25, -0.01, 0);
     }
-  mount(litter, foliage, 'Windblown maple leaves on the paving', false);
-  mount(stone, surface('Mossy granite outcrops', 0.89), 'Layered outcrops along the court rim');
-  mount(pots, surface('Celadon glaze', 0.31, 0.09), 'Fluted porch jars');
+  mount(litter, 'foliage', 'Windblown maple leaves on the paving', false);
+  mount(stone, 'stone', 'Layered outcrops along the court rim');
+  mount(pots, 'pots', 'Fluted porch jars');
   for (const [i, bank] of banks.entries())
-    mount(bank, grasses, 'Flowering cliff banks and trailing vines ' + i, !coarse);
-  return () => {
-    for (const g of geometries) g.dispose();
-    for (const m of materials) m.dispose();
-  };
+    mount(bank, 'grasses', 'Flowering cliff banks and trailing vines ' + i, !coarse);
+  return { coarse, beds, colliders };
 }

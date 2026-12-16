@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/scripts/mountain-world/**/*.ts"]
+  "include": ["src/scripts/mountain-world/**/*.ts","src/scripts/letterbox.ts","src/data/*.ts"]
 }

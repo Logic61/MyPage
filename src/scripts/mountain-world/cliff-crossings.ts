@@ -11,6 +11,40 @@ type StonePalette = { stone: THREE.Material; darkStone: THREE.Material; hasBlend
 type GeometryOwner = <T extends THREE.BufferGeometry>(geometry: T) => T;
 type MaterialOwner = <T extends THREE.Material>(material: T) => T;
 
+export function northShoulders(): [number,number][][] {
+  const arc = (angle:number):[number,number] => [26+4.03*Math.cos(angle*Math.PI),5+4.03*Math.sin(angle*Math.PI)];
+  return [[arc(1.18),arc(1.29),[24.94,1.18]], [arc(1.78),arc(1.68),[27.06,1.18]]];
+}
+
+/** The Blender plate also serves the original, unextended courtyard. Its
+ * East ring batch contains the bridge and two detached stone arcs. Work on
+ * the loaded instance, keeping the original UVs, normals and baked details.
+ * The north rail ends below z=3.1. The bridge masonry begins beyond 3.35. */
+export function openNorthArc(model:THREE.Object3D) {
+  model.updateWorldMatrix(true,true);
+  const p = new THREE.Vector3();
+  model.traverse(group => {
+    if (!/^East[ _]?ring.*pierced[ _]?stone/i.test(group.name)) return;
+    group.traverse(mesh => {
+      if (!(mesh instanceof THREE.Mesh)) return;
+      const geometry = mesh.geometry as THREE.BufferGeometry;
+      const position = geometry.getAttribute('position'), index = geometry.index;
+      const north = new Uint8Array(position.count);
+      for (let i=0;i<position.count;i++) {
+        p.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+        north[i] = +(p.x>21.95 && p.z<3.2);
+      }
+      if (!north.some(Boolean)) return;
+      const kept:number[] = [];
+      for(let i=0,n=index?.count ?? position.count;i<n;i+=3) {
+        const a=index?.getX(i)??i, b=index?.getX(i+1)??i+1, c=index?.getX(i+2)??i+2;
+        if (!(north[a] && north[b] && north[c])) kept.push(a,b,c);
+      }
+      geometry.setIndex(kept);
+    });
+  });
+}
+
 /** The approach and viewing terrace share dressed limestone, rebated kerbs and bronze fittings. */
 export function buildCliffCrossings(
   root: THREE.Group, library: SurfaceLibrary, palette: StonePalette, colliders: Collider[],
@@ -24,13 +58,14 @@ export function buildCliffCrossings(
   const gilt = own(library.material('brass', { color: '#e5bb76', worldScale: 1.1, roughness: .57, metalness: .38, normalScale: .21 }));
   const paper = own(library.material('paper', { color: '#f8dda2', worldScale: 2.3 }));
   paper.emissive.set('#d28a34'); paper.emissiveIntensity = .33;
+  paper.userData.bridgeSilk = true;
   const stoneFaces = [lime,slate,honeyStone];
   const stoneImages: THREE.Texture[] = [];
   let disposed = false;
   lime.addEventListener('dispose', () => { disposed = true; stoneImages.forEach(texture => texture.dispose()); });
   const assetRoot = (import.meta.env?.BASE_URL || '/').replace(/\/$/,'')+'/world/';
   for (const [file, channel] of [['honed-limestone.webp','map'],['flagstone-normal.webp','normalMap']] as const) {
-    void new THREE.TextureLoader().loadAsync(assetRoot+file).then(texture => {
+    void library.print(assetRoot+file).then(texture => {
       if (disposed) { texture.dispose(); return; }
       texture.colorSpace = channel === 'map' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.anisotropy = 4;
@@ -253,7 +288,13 @@ export function buildCliffCrossings(
   // Leave the landing's rear steps and the view through the bronze disc open.
   for (const offset of [0,Math.PI]) arc(0,34,3.94,offset-.93,offset+.93,4,.76);
   arc(26,5,4.03,.22*Math.PI,.82*Math.PI,4,.80);
-  arc(26,5,4.03,1.18*Math.PI,1.78*Math.PI,4,.80);
+  // Two returning shoulders frame the new opening. Remove only the north arc
+  // of the packed model, then build the same two rails for both asset paths.
+  const returns = blenderArchitecture ? stoneBalustrade(root,lime,slate,keep,true) : undefined;
+  for (const points of northShoulders()) {
+    returns?.(points, .80, .301);
+    edge(points,.80,false,.12);
+  }
 
   // The disc is deliberately perforated: its only central image is the mountain beyond it.
   const altar = new THREE.Group(); altar.position.set(SUN_DAIS.x,0,SUN_DAIS.z); root.add(altar);

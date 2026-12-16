@@ -1,5 +1,7 @@
 # 云庭 · 分景设计图
 
+[听山亭 · 西崖栈道、听山仪与回望旧院](listening-pavilion.md) · [东榭见月 · 星月和四时光照](moonlight.md)
+
 [误入云海 · 落崖画面与首次成就对照](cloudfall-comparison.webp)
 
 [松池秋菊与帧时间复测](garden-walk.md#松池秋菊复修) · [花池近景对照](flowers-comparison.webp)

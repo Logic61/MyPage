@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { NORTH_HALL_SETBACK, WING } from './hall-terrace';
+import { createCourtClock, lightAt, lunarPhase } from './celestial-cycle';
+import type { LandscapeBackdrop } from './landscape-backdrop';
+import type { Air } from './weather-cycle';
 
 /** Shared with the offline geometry review; no renderer is needed to create the lights. */
 export function createStudyLighting(scene: THREE.Scene, coarse = false) {
@@ -10,12 +13,14 @@ export function createStudyLighting(scene: THREE.Scene, coarse = false) {
   scene.add(sky); lights.push(sky);
 
   const sun = new THREE.DirectionalLight(0xffdfac, 4.65);
-  sun.name = 'Clear morning over the open courtyard';
-  sun.position.set(-39, 28.5, 29);
-  sun.target.position.set(3, 0, 8);
+  sun.name = 'Sun and moon over the open courtyard';
+  sun.position.set(-41, 28.5, 27);
+  sun.target.position.set(1, 0, 6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(coarse ? 1536 : 4096, coarse ? 1536 : 4096);
-  Object.assign(sun.shadow.camera, { left: -31, right: 31, top: 29, bottom: -29, near: 1, far: 100 });
+  // A 66 m sweep holds both the western pavilion and the entrance island at every azimuth.
+  Object.assign(sun.shadow.camera, { left: -39.5, right: 39.5, top: 34, bottom: -34, near: 1, far: 100 });
+  sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.000065;
   sun.shadow.normalBias = 0.018;
   scene.add(sun, sun.target); lights.push(sun);
@@ -42,8 +47,97 @@ export function createStudyLighting(scene: THREE.Scene, coarse = false) {
   paintingWash.position.set(-0.4, 3.45, -7.8 - NORTH_HALL_SETBACK); paintingWash.lookAt(-0.5, 2.45, -9.4 - NORTH_HALL_SETBACK);
   scene.add(paintingWash); lights.push(paintingWash);
 
+  const clock = createCourtClock();
+  const previousDirection = new THREE.Vector3();
+  const direction = new THREE.Vector3(), moon = new THREE.Vector3();
+  const shade = new THREE.Color();
+  const dawnFog = new THREE.Color(0xf1c8b0), duskFog = new THREE.Color(0xefad92), moonFog = new THREE.Color(0x335076);
+  const wisps = new Map<THREE.SpriteMaterial, THREE.Color>();
+  const lamps = new Map<THREE.MeshStandardMaterial, number>();
+  const waterTints = new Set<THREE.Color>();
+  scene.traverse(node => {
+    if (node instanceof THREE.Sprite && /^(High cliff wisp|Low valley mist|Mist on the granite shoulder)$/.test(node.name)) {
+      wisps.set(node.material, node.material.color.clone());
+    }
+    if (!(node instanceof THREE.Mesh)) return;
+    if (node.material instanceof THREE.ShaderMaterial && node.material.uniforms.waterLight) {
+      waterTints.add(node.material.uniforms.waterLight.value);
+    }
+    if (!(node.material instanceof THREE.MeshStandardMaterial)) return;
+    const m = node.material;
+    if (m.name === 'Tea-coloured mulberry paper' || m.name === 'Amber lantern silk' || m.name === 'Lit mulberry lantern paper' || m.userData.bridgeSilk) {
+      lamps.set(m, m.emissiveIntensity);
+    }
+  });
+  const fills = ([
+    [doorway, .78, 0xffbe7e], [shelfBounce, 1.1, 0xffbd78],
+    [sideSky, .86, 0xffc187], [paintingWash, 1.25, 0xffc07b],
+  ] as const).map(([fill, brightness, colour]) => ({
+    fill, day: fill.color.clone(), intensity: fill.intensity, brightness, colour: new THREE.Color(colour),
+  }));
+  let hour = NaN, night = 0, phase = 0, sample = -Infinity;
+  const pearl=new THREE.Color(0xc4cfda), cloudNight=new THREE.Color(0x415370), cloudLight=new THREE.Color(0xe7f0fa);
+  let lastWash=-1, lastFog=-1;
+  function update(delta: number, backdrop: LandscapeBackdrop, reduced = false, weather?:Air) {
+    const date = new Date();
+    const next = clock.advance(delta, reduced, date);
+    // Refresh the phase even if the tab was left on a fixed night for days.
+    const minute = Math.floor(date.getTime() / 60000);
+    const wash=weather?.overcast??0, veil=weather?.fog??0;
+    if (hour === next && sample === minute && lastWash===wash && lastFog===veil) return;
+    lastWash=wash;lastFog=veil;
+    if (sample !== minute) { phase = lunarPhase(date); sample = minute; }
+    const state = lightAt(next);
+    hour = state.hour;
+    night = state.night;
+    const { dawn, dusk, azimuth, altitude, moonAzimuth, moonAltitude } = state;
+    const twilight = dawn + dusk;
+    const lightFraction = .5 - .5 * Math.cos(phase * Math.PI * 2);
+    const mix = THREE.MathUtils.lerp;
+    const moonKey = THREE.MathUtils.smoothstep(night, .55, .97);
+    const angle = mix(azimuth, moonAzimuth, moonKey);
+    const elevation = mix(altitude, moonAltitude, moonKey);
+    direction.set(Math.cos(angle), Math.tan(elevation), Math.sin(angle)).normalize();
+    moon.set(Math.cos(moonAzimuth), Math.tan(moonAltitude), Math.sin(moonAzimuth)).normalize();
+    // Keep shadows cached during a visit. Repaint when the edge moves by ~1 texel at a three-metre throw.
+    if (previousDirection.distanceToSquared(direction) > .000017 || delta === 0) {
+      previousDirection.copy(direction);
+      sun.position.copy(sun.target.position).addScaledVector(direction, 55);
+      sun.shadow.needsUpdate = true;
+    }
+    sun.color.setHex(0xffe4b9).lerp(shade.setHex(0xffb879), dawn).lerp(shade.setHex(0xff9152), dusk)
+      .lerp(shade.setHex(0x9ccaff), moonKey);
+    sun.color.lerp(cloudLight,wash*(.65-.48*night));
+    sun.intensity = mix(4.1 - twilight * 1.1, .71 + .59 * lightFraction, night)*(1-.79*wash);
+    sky.color.setHex(0xc3ddff).lerp(shade.setHex(0xebcbce), twilight * .72).lerp(shade.setHex(0x9bbce9), night);
+    sky.groundColor.setHex(0xb0967d).lerp(shade.setHex(0xa56d48), twilight).lerp(shade.setHex(0x907987), night);
+    sky.color.lerp(cloudLight,.4*wash*(1-night));
+    sky.intensity = mix(.66 - .12 * twilight, .44, night)+wash*mix(.51,.09,night);
+    scene.environmentIntensity = mix(.38 - .09 * twilight, .104 + .042 * lightFraction, night);
+    // Rotate the existing prefiltered environment rather than generating new PMREMs.
+    scene.environmentRotation.y = Math.atan2(21, -42) - angle;
+    for (const { fill, day, intensity, brightness, colour } of fills) {
+      fill.color.copy(day).lerp(colour, Math.min(1, night + twilight * .33));
+      fill.intensity = mix(intensity, brightness, night);
+    }
+    const mist = shade.setHex(0xbccdde).lerp(dawnFog, dawn).lerp(duskFog, dusk).lerp(moonFog, night);
+    mist.lerp(pearl,wash*.87*(1-night)).lerp(cloudNight,wash*.88*night);
+    scene.fog?.color.copy(mist);
+    if (scene.background instanceof THREE.Color) scene.background.copy(mist);
+    if (scene.fog instanceof THREE.FogExp2) scene.fog.density = .0051 + twilight * .003 + night * .0016+veil;
+    for (const [wisp, initial] of wisps) wisp.color.copy(initial).lerp(mist, Math.min(1, twilight * .5 + night));
+    for (const water of waterTints) water.setHex(0xffffff).lerp(mist, Math.min(1, twilight * .53 + night * .94));
+    for (const [lamp, daylight] of lamps) {
+      const glow = lamp.userData.bridgeSilk ? 2.75 : lamp.name === 'Tea-coloured mulberry paper' ? 1.68 : daylight * 1.75;
+      lamp.emissiveIntensity = mix(daylight, glow, Math.min(1, night + twilight * .22));
+    }
+    backdrop.setLight(state, phase, moon, wash, veil);
+  }
+
   return {
-    sun,
+    sun, setHour: clock.setHour, update,
+    get night() { return night; },
+    get hour() { return hour; },
     dispose() { lights.forEach(light => { light.removeFromParent(); light.dispose(); }); sun.target.removeFromParent(); },
   };
 }

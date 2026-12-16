@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { SurfaceLibrary } from './materials';
 
 /** Local artwork only: Vite supplies BASE_URL, while CPU scene export keeps the same site path. */
 export const MOUNTAIN_SCREEN_ART_URL = `${(import.meta.env?.BASE_URL ?? '/MyPage/').replace(/\/$/, '')}/world/mountain-silk-landscape.webp`;
@@ -68,16 +69,16 @@ function landscapeFallback() {
  * non-emissive sRGB albedo map; normal/roughness remain the silk material's PBR maps.
  * Canvas and image textures both use flipY=true and the circle's ordinary [0,1] UVs.
  */
-export function createScreenArtwork(url = MOUNTAIN_SCREEN_ART_URL): ScreenArtwork {
+export function createScreenArtwork(url = MOUNTAIN_SCREEN_ART_URL, library?: SurfaceLibrary, flipY = true): ScreenArtwork {
   const fallback = landscapeFallback();
   let loadedTexture: THREE.Texture | undefined;
   let disposed = false;
   let loaded = false;
-  const ready = Promise.resolve().then(() => new THREE.TextureLoader().loadAsync(url)).then(texture => {
+  const ready = Promise.resolve().then(() => library?.print(url, flipY) ?? new THREE.TextureLoader().loadAsync(url)).then(texture => {
     if (disposed) { texture.dispose(); return fallback; }
     texture.name = 'mountain-screen-generated-silk-landscape';
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.flipY = true;
+    texture.flipY = flipY;
     texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
     texture.anisotropy = 8;
     texture.needsUpdate = true;

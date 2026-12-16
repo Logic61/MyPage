@@ -47,6 +47,7 @@ const collection = isEn ? 'Collected notes' : '随笔与札记';
         </figure>
         <nav class="home-actions" aria-label={isEn ? 'Literature and travel' : '诗文与游记'}>
           {topics.map(topic => <a class="text-link" href={browse(topic)}>{topic}</a>)}
+          <a class="text-link" href={prefix+'/studio/'}>{isEn?'Studio':'阁中藏'}</a>
         </nav>
         {latest && (
           <section class="latest-entry" aria-labelledby="latest-heading">

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import mountainPreviewUrl from '../../assets/mountain-panorama-preview.webp?inline';
 import { decodePainting, type EntryArt } from './entry-art';
+import { illuminateSky } from './sky-effects';
 
 const artworkBase = `${(import.meta.env?.BASE_URL ?? '/MyPage/').replace(/\/$/, '')}/world`;
 export const LANDSCAPE_PANORAMA_URL = `${artworkBase}/immortal-mountains-panorama.webp`;
@@ -25,6 +26,7 @@ export interface LandscapeBackdrop {
   /** All geometry and a visible fallback exist immediately; the two local paintings load independently. */
   readonly ready: Promise<void>;
   setViewpoint(eye: THREE.Vector3): void;
+  setLight: ReturnType<typeof illuminateSky>['setLight'];
   update(time: number, delta?: number): void;
   dispose(): void;
 }
@@ -195,9 +197,9 @@ export function createLandscapeBackdrop(scene: THREE.Scene, options: LandscapeBa
   skyGeometry.setAttribute('color', new THREE.BufferAttribute(skyColors, 3));
   // Draw the depth-tested dome after opaque walls. The transparent canopy
   // and panorama still composite over the sky in the following pass.
-  const sky = mesh('soft-blue-sky-and-cloud-nadir', skyGeometry,
-    keepMaterial(new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, side: THREE.BackSide,
-      depthWrite: false, fog: false })), 100);
+  const skyMaterial = keepMaterial(new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true,
+    side: THREE.BackSide, depthWrite: false, fog: false }));
+  const sky = mesh('soft-blue-sky-and-cloud-nadir', skyGeometry, skyMaterial, 100);
   sky.frustumCulled = false;
   const canopyMaterial = keepMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true,
     side: THREE.BackSide, depthWrite: false, fog: false, visible: false }));
@@ -223,7 +225,7 @@ export function createLandscapeBackdrop(scene: THREE.Scene, options: LandscapeBa
     radius, height, horizonY, imageHorizonFromTop: IMAGE_HORIZON_FROM_TOP,
   };
 
-  const cloudGeometry = keepGeometry(new THREE.PlaneGeometry((radius + 35) * 2, (radius + 35) * 2, 40, 40));
+  const cloudGeometry = keepGeometry(new THREE.PlaneGeometry((radius + 35) * 2, (radius + 35) * 2, 84, 84));
   cloudGeometry.rotateX(-Math.PI / 2);
   const cloudPositions = cloudGeometry.attributes.position, cloudUV = cloudGeometry.attributes.uv;
   const cloudTint = new Float32Array(cloudPositions.count * 4);
@@ -237,12 +239,20 @@ export function createLandscapeBackdrop(scene: THREE.Scene, options: LandscapeBa
   cloudGeometry.setAttribute('color', new THREE.BufferAttribute(cloudTint, 4));
   const upperClouds = keepTexture(cloudTexture()), lowerClouds = keepTexture(upperClouds.clone());
   upperClouds.repeat.set(3.75, 3.05); lowerClouds.repeat.set(2.6, 2.15);
+  const clouds: THREE.MeshBasicMaterial[] = [];
   for (const [index, map] of [upperClouds, lowerClouds].entries()) {
     const material = keepMaterial(new THREE.MeshBasicMaterial({ map, transparent: true, vertexColors: true,
       opacity: Math.min(1, cloudOpacity * (index ? .88 : 1.10)), depthWrite: false, fog: true }));
     const layer = mesh(`cloud-sea-depth-layer-${index + 1}`, cloudGeometry, material, -880 - index, root);
     layer.position.y = index ? -17 : -11; layer.rotation.y = index * .42;
+    clouds.push(material);
   }
+
+  const light = illuminateSky(skyMaterial, canopyMaterial, panoramaMaterial, clouds, upperClouds, radius + 50);
+  keepGeometry(light.stars.geometry);
+  keepMaterial(light.stars.material);
+  light.stars.position.copy(COURT_VIEWPOINT);
+  distant.add(light.stars);
 
   function install(image: HTMLImageElement, name: string, material: THREE.MeshBasicMaterial) {
     const old = material.map;
@@ -273,7 +283,7 @@ export function createLandscapeBackdrop(scene: THREE.Scene, options: LandscapeBa
   const ready = Promise.all([panoramaReady, skyReady]).then(() => {});
 
   return {
-    root, firstPaint, ready,
+    root, firstPaint, ready, setLight: light.setLight,
     setViewpoint(eye) {
       // Moving the shell by the complementary fraction gives the picture the parallax
       // of a 20 km ridge while keeping its geometry inside the depth buffer's range.
@@ -282,8 +292,9 @@ export function createLandscapeBackdrop(scene: THREE.Scene, options: LandscapeBa
     update(time) {
       if (disposed) return;
       // The far bank moves more slowly. Both textures wrap continuously while their perimeter stays feathered.
-      upperClouds.offset.set(-time * .038, time * .007);
-      lowerClouds.offset.set(.27 - time * .015, .13 + time * .0046);
+      light.windTime.value = time;
+      upperClouds.offset.set(-time * .0056, time * .0015);
+      lowerClouds.offset.set(.27 - time * .0027, .13 + time * .0012);
       canopyMaterial.map?.offset.set(-.053 * Math.sin(time * .06), .024 * Math.sin(time * .046));
     },
     dispose() {

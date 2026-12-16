@@ -1,0 +1,32 @@
+---
+import { letters } from '../scripts/mountain-world/sliding-tiles';
+import '../styles/sliding-tray.css';
+
+interface Props { isEn:boolean }
+const {isEn}=Astro.props;
+const t=(zh:string,en:string)=>isEn?en:zh;
+const print=import.meta.env.BASE_URL.replace(/\/$/,'')+'/world/sliding/';
+---
+<div class="tray-face" data-lab-box hidden style={`--night-plate:url(${print}night.webp);--day-plate:url(${print}day.webp)`}>
+  <div class="tray-case">
+    <div class="tray-field" data-tray-board role="group"
+      aria-label={t('华容道，点木片或用方向键移动空格','Sliding puzzle. Choose a tile or move the space with the arrow keys.')}>
+      {[...letters].map((letter,i)=>
+        <button type="button" class="tray-slip" data-tile={letter} style={`--ink-x:${50*(i%3)}%;--ink-y:${50*Math.floor(i/3)}%`}>
+          <span>{letter}</span>
+        </button>)}
+    </div>
+    <button type="button" class="tray-silk" data-tile-lift aria-pressed="false"
+      title={t('提起内屉','Lift out the tray')} aria-label={t('提起内屉，看匣底的画','Lift the tray to see the picture underneath')}>
+      <svg viewBox="0 0 48 64" width="42" height="56" aria-hidden="true">
+        <path fill="#381913" d="M11 13h26v6H11z"/>
+        <path d="M14 17c1 13 9 18 10 23 1-5 9-10 10-23" fill="none" stroke="#822b1d" stroke-width="4.5"/>
+        <path d="M15 18q1 12 10 20 5-9 8-20" fill="none" stroke="#d16f44" stroke-width="1.45"/>
+        <path fill="#ac3826" d="M22 41l-5 18 5-1 2-6 1 9 6-3-5-17z"/>
+        <circle cx="24" cy="40" r="5" fill="#a07032" stroke="#6c3822"/>
+        <circle cx="23" cy="39" r="2.3" fill="#efd291"/>
+        <path stroke="#c97448" d="M22 46l-3 11m6-11 3 10"/>
+      </svg>
+    </button>
+  </div>
+</div>

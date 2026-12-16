@@ -1,0 +1,141 @@
+/* The gate print is an actual camera view into the running Three scene. */
+@font-face {
+  font-family: "Cloudrest Inscription";
+  src: url("../assets/cloudrest-title.woff") format("woff");
+  font-style:normal; font-weight:400; font-display:swap;
+}
+.mw-arrival {
+  --ink:#153235; --mist:#fff7de;
+  position:absolute;inset:0;z-index:4;color:var(--ink);background:#bdcfce;
+  font-family:var(--font-serif,serif);
+}
+.mw-arrival[data-tone=night] {--ink:#f8e3bb;--mist:#142037;background:#12213a}
+.mw-arrival[hidden]{display:none}
+.mw-cover-picture,.mw-cover{display:block;width:100%;height:100%}
+.mw-cover{object-fit:cover;object-position:50% 50%}
+.mw-arrival::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(0deg,#071918ef 0%,#11212391 15%,transparent 33%),
+    linear-gradient(180deg,rgba(246,241,225,.37),transparent 34%);
+}
+.mw-arrival[data-tone=night]::after{
+  background:linear-gradient(0deg,#06111ee6,#09192961 16%,transparent 34%),
+    linear-gradient(180deg,#0c172761,transparent 35%);
+}
+.mw-arrival .plate-corners {
+  position:absolute;z-index:3;inset:max(22px,3.5dvh,env(safe-area-inset-top)) max(30px,3vw) auto;display:flex;
+  align-items:flex-start;justify-content:space-between;pointer-events:none;
+  font:500 1.03rem/1.5 var(--font-serif,serif);
+  text-shadow:0 1px 6px var(--mist);
+}
+.plate-corners>*{pointer-events:auto}
+.plate-corners>a,.plate-corners summary{
+  display:inline-flex;align-items:center;gap:.55rem;min-height:44px;color:inherit;text-decoration:none;
+  cursor:pointer;list-style:none;letter-spacing:.06em;
+}
+.plate-corners summary::-webkit-details-marker{display:none}
+.plate-corners summary:hover span:first-of-type,.plate-corners>a:hover{ text-decoration:underline;text-underline-offset:.36em }
+.cloud-almanac[open] summary svg:last-of-type{transform:rotate(180deg)}
+.cloud-almanac .almanac-page{
+  position:absolute;top:calc(100% + 6px);left:0;text-shadow:none;
+  width:min(320px,calc(100vw - 36px));max-height:calc(100svh - 102px);overflow:auto;
+  padding:1.25rem 1.5rem 1rem;box-sizing:border-box;color-scheme:light;
+  background:#f2ecdc var(--plate-paper) 50% 48%/cover;box-shadow:0 12px 40px #0812194d;
+  border:1px solid #d2bc91;color:#203531;
+}
+.almanac-page p{margin:0;line-height:1.9;letter-spacing:.05em}
+.almanac-page small{display:block;border-bottom:1px solid #bea987;padding:.33rem 0 .82rem;margin-bottom:.75rem;
+  font:400 .78rem/1.72 var(--font-sans,sans-serif);color:#72583d}
+.almanac-page label{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:50px}
+.almanac-page select{background:transparent;border:1px solid #967d5c70;padding:.36rem .6rem;font:inherit;min-width:8.8rem;color:#203531}
+.almanac-page button{display:block;border:0;background:none;font:inherit;font-size:.9rem;color:#903d2f;padding:.62rem 0 .3rem;cursor:pointer}
+.mw-cover-title{
+  position:absolute;z-index:1;inset:17.8% 0 auto;transform:translateY(-50%);pointer-events:none;
+  text-align:center;margin:0;color:var(--ink);text-shadow:0 1px 8px color-mix(in srgb,var(--mist) 55%,transparent);
+}
+.mw-cover-title span{
+  position:relative;display:inline-block;letter-spacing:.18em;padding-left:.18em;
+  font:400 clamp(60px,min(7.9vw,11.4dvh),143px)/1.02 'Cloudrest Inscription',KaiTi,STKaiti,var(--font-serif,serif);
+}
+.mw-cover-title i {
+  position:absolute;left:100%;bottom:14%;display:flex;align-items:center;justify-content:center;
+  color:#fae9c9;text-shadow:none;letter-spacing:.06em;writing-mode:vertical-rl;
+  font:inherit;font-size:.193em;line-height:1.26;padding:.16em .11em;background:#a23a2a;
+  border:1px solid #f9e6b2;box-shadow:0 0 0 1px #923620;transform:rotate(3deg);border-radius:1px 2px;
+}
+.mw-cover-title small{display:block;margin-top:.38rem;text-transform:uppercase;letter-spacing:.3em;padding-left:.3em;
+  font:600 clamp(13px,min(1.3vw,2dvh),21px)/1.5 var(--font-serif,Georgia,serif)}
+[data-language=en] .mw-cover-title small{letter-spacing:.17em;font-size:clamp(12px,1.25vw,18px)}
+.mw-cover-actions{
+  position:absolute;z-index:2;inset:auto 0 max(3.85dvh,env(safe-area-inset-bottom));margin:auto;
+  width:fit-content;display:grid;justify-items:center;gap:.28rem;color:#fff0cb;white-space:nowrap;
+}
+.mw-cover-actions :is(button,a){
+  background:none;padding:0;border:0;display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;color:inherit;cursor:pointer;letter-spacing:.15em;text-shadow:0 1px 10px #030e12,0 2px 4px #08141a;
+  text-decoration:none;font:500 clamp(16px,min(1.35vw,2.44dvh),21px)/1.45 var(--font-serif,serif);
+}
+.mw-cover-actions .mw-enter-button{gap:.89em;padding:0 .5rem;font-size:clamp(26px,min(2.4vw,4.3dvh),41px);font-weight:600;color:#fff3d4}
+.mw-cover-actions .mw-enter-button::before,.mw-cover-actions .mw-enter-button::after{
+  content:'';width:2.18em;height:1px;background:linear-gradient(90deg,transparent,#f2d297);
+  transition:width .33s ease;
+}
+.mw-cover-actions .mw-enter-button::after{transform:rotate(180deg)}
+.mw-cover-actions nav{display:flex;align-items:center;gap:1.4rem}
+.mw-cover-actions nav span{display:block;width:.29rem;height:.29rem;transform:rotate(45deg);background:#d2bc89}
+[data-language=en] .mw-cover-actions :is(button,a){letter-spacing:.036em}
+.mw-cover-actions :is(button,a):is(:hover,:focus-visible){color:white;text-decoration:underline;text-underline-offset:.34em;text-decoration-thickness:1px}
+@media(prefers-reduced-motion:no-preference){
+  .mw-cover-actions .mw-enter-button:is(:hover,:focus-visible)::after,.mw-cover-actions .mw-enter-button:is(:hover,:focus-visible)::before{width:2.7em}
+}
+.mountain-world:not([data-state=poster]) :is(.mw-cover-title,.mw-cover-actions,.plate-corners){display:none}
+@media(max-width:760px),(orientation:portrait) {
+  .mw-cover-title{top:20.5%}
+  .mw-cover-title span{font-size:clamp(52px,min(15.2vw,10dvh),102px)}
+  .mw-arrival .plate-corners{font-size:.94rem;inset:max(12px,env(safe-area-inset-top)) max(19px,4.4vw) auto}
+  .plate-corners summary{gap:.32rem}
+  .plate-corners summary svg:first-child{width:23px}
+  .mw-cover-actions{bottom:max(6.3dvh,env(safe-area-inset-bottom));gap:.28rem}
+  .mw-cover-actions nav{gap:1rem}
+  [data-language=en] .mw-cover-actions .mw-enter-button{font-size:clamp(20px,6.3vw,32px)}
+  [data-language=en] .mw-cover-title small{letter-spacing:.115em;font-size:clamp(10px,2.88vw,15px)}
+}
+@media(min-aspect-ratio:2/1) {
+  .mw-cover{object-position:center 39%}
+  .mw-cover-title{top:13%}
+  .mw-cover-title span{font-size:clamp(40px,9.8dvh,92px)}
+}
+@media(max-height:550px){
+  .mw-cover-title{top:15%}
+  .mw-cover-title span{font-size:clamp(34px,9dvh,50px)}
+  .mw-cover-title small{font-size:11px;margin-top:.12rem}
+  .mw-arrival .plate-corners{inset:max(4px,env(safe-area-inset-top)) max(15px,3vw) auto;font-size:.85rem}
+  .mw-cover-actions{bottom:max(2%,env(safe-area-inset-bottom));gap:0}
+  .mw-cover-actions .mw-enter-button{font-size:22px}
+  .mw-cover-actions :is(button,a){min-height:38px;font-size:15px}
+  .mw-arrival::after{background:linear-gradient(0deg,#091920f4,#10242c80 18%,transparent 39%)}
+}
+
+@font-face {
+  font-family:'Courtyard Entry';
+  src:url('../assets/gate-400.woff2') format('woff2');
+  font-weight:400;
+  font-display:swap;
+}
+@font-face {
+  font-family:'Courtyard Entry';
+  src:url('../assets/gate-700.woff2') format('woff2');
+  font-weight:700;
+  font-display:swap;
+}
+.cloud-almanac:not([open]) .almanac-page{display:none}
+@media (max-width:364px){
+  [data-language=en] .mw-cover-actions .mw-enter-button::before,
+  [data-language=en] .mw-cover-actions .mw-enter-button::after{width:1.04em}
+}
+
+@media (max-width:480px){
+  .mw-cover-actions .mw-enter-button[data-invited]{font-size:min(6.3vw,26px);gap:.58em}
+  .mw-cover-actions .mw-enter-button[data-invited]::before,
+  .mw-cover-actions .mw-enter-button[data-invited]::after{width:1.21em}
+}

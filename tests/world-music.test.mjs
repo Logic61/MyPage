@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMusic } from '../src/scripts/mountain-world/music.ts';
+import { createMusic, createAmbience } from '../src/scripts/mountain-world/music.ts';
 
 test('music resumes the same recording, draws a different successor and bounds failed requests', t => {
   const players = [];
@@ -40,7 +40,61 @@ test('music resumes the same recording, draws a different successor and bounds f
   assert.equal(players.at(-1).url, '/MyPage/world/music/misty-boat.m4a');
   music.select('shuffle');
   assert.equal(players.at(-1).url,'/MyPage/world/music/barcarolle.m4a');
+  const played = players.length;
+  music.select('quiet'); music.setAudible(false); music.setAudible(true);
+  assert.equal(players.length,played);
+  assert.ok(players.at(-1).paused);
+  music.select('shuffle');
   const last = players.at(-1);
   music.dispose();
   assert.equal(last.paused,true); assert.equal(last.onended,null);
+});
+
+test('moving a block can sound above a quiet cabinet, never a hidden or silent tab',t=>{
+  const starts=[],buses=[];
+  function parameter(){
+    return {setTargetAtTime(v){this.value=v}, setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}};
+  }
+  class Source {
+    constructor(kind){this.kind=kind;for(const k of ['pan','frequency','Q','playbackRate','gain'])this[k]=parameter()}
+    connect(next){if(next==='speaker')buses.push(this.gain);return next}
+    start(time){starts.push([this.kind,time])}
+    stop(){}
+  }
+  class Mixer {
+    currentTime=2;destination='speaker';sampleRate=1000;
+    createGain(){return new Source('gain')}
+    createStereoPanner(){return new Source('pan')}
+    createBiquadFilter(){return new Source('filter')}
+    createBuffer(){return {getChannelData:()=>new Float32Array(4000)}}
+    createBufferSource(){return new Source('grain')}
+    createOscillator(){return new Source('knock')}
+    async resume(){}
+    async close(){}
+  }
+  const original=Object.getOwnPropertyDescriptor(globalThis,'AudioContext');
+  Object.defineProperty(globalThis,'AudioContext',{configurable:true,value:Mixer});
+  t.after(()=>{if(original)Object.defineProperty(globalThis,'AudioContext',original);else delete globalThis.AudioContext});
+  const sound=createAmbience('/',()=>assert.fail('music should remain off'));
+  sound.select('quiet');
+  sound.setHidden(true,true);
+  sound.tile();assert.equal(starts.length,0);
+  sound.toggle();starts.length=0;
+  assert.deepEqual(buses.map(b=>b.value),[0,.42]);
+  sound.rustle();sound.shutter();sound.wing(.5,1,0);assert.equal(starts.length,0);
+  sound.tile();
+  assert.deepEqual(starts,[['grain',2],['knock',2.122],['knock',2.125]]);
+  sound.setLevels(0);sound.tile();assert.equal(starts.length,3);
+  sound.setLevels(50);sound.setHidden(true);
+  assert.deepEqual(buses.map(b=>b.value),[0,0]);
+  sound.tile();assert.equal(starts.length,3);
+  sound.setHidden(false);sound.tile();assert.equal(starts.length,3);
+  assert.deepEqual(buses.map(b=>b.value),[.5,0]);
+  sound.wing(22,0,1);assert.equal(starts.length,3);
+  sound.setReading(true);sound.wing(-1,3,.8);assert.equal(starts.length,3);
+  sound.setReading(false);sound.wing(-1,3,.8);sound.wing(-1,3,.8,true);
+  assert.deepEqual(starts.splice(3),[['grain',2],['grain',2]]);
+  sound.setHidden(true,true);sound.toggle();
+  sound.tile();assert.equal(starts.length,3);
+  sound.dispose();
 });

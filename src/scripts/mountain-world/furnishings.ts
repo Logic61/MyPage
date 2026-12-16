@@ -24,7 +24,7 @@ export function createFurnishings(scene: THREE.Scene, isEn: boolean, surfaces?: 
   const materials = new Set<THREE.Material>();
   const geometryCache = new Map<string, THREE.BufferGeometry>();
   const lettering = createFurnishingInk(isEn);
-  const artwork = createScreenArtwork();
+  const artwork = createScreenArtwork(undefined, library, !craft?.interiors);
   let disposed = false;
   const focusMaterials: { id: string; material: THREE.MeshStandardMaterial }[] = [];
 
@@ -323,7 +323,7 @@ export function createFurnishings(scene: THREE.Scene, isEn: boolean, surfaces?: 
     const timberReady=Promise.all((['map','normalMap'] as const).map(async channel=>{
       const file=channel==='map'?'lacquer-grain.webp':'timber-normal.webp';
       try {
-        const map=await new THREE.TextureLoader().loadAsync((import.meta.env?.BASE_URL??'/MyPage/').replace(/\/$/,'')+'/world/'+file);
+        const map=await library.print((import.meta.env?.BASE_URL??'/MyPage/').replace(/\/$/,'')+'/world/'+file);
         if(disposed) {map.dispose();return;}
         map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=4;
         map.colorSpace=channel==='map'?THREE.SRGBColorSpace:THREE.NoColorSpace;
@@ -546,6 +546,7 @@ export function createFurnishings(scene: THREE.Scene, isEn: boolean, surfaces?: 
     notebook.position.set(-.38, .786, .08); notebook.rotation.y = -.10; desk.add(notebook);
     const manuscript = written('notes');
     const verse = written('poem');
+    manuscript.name='InkNotes'; verse.name='InkVerse';
     for (const side of [-1, 1]) {
       const half = new THREE.Group(); half.position.x = side * .132; half.rotation.z = side * -.025; notebook.add(half);
       bevel(half, bindings[2], .269, .006, .370, 0, 0, 0, .001);
@@ -871,6 +872,29 @@ export function createFurnishings(scene: THREE.Scene, isEn: boolean, surfaces?: 
     batchStatic(teaStand);
   }
   colliders.push({x:teaStand.position.x,z:teaStand.position.z,halfX:.235,halfZ:.223});
+  // A bound register rests on the north cushion. It is a sibling of the seat
+  // so its front cover can be picked independently of the bench action.
+  const bookAt=bench.localToWorld(new THREE.Vector3(-.734,.522,-.005));
+  const book=group('Visitor register on the woven cushion',bookAt.x,bookAt.z);
+  book.position.y=bookAt.y;book.rotation.y=outlook.benchYaw+Math.PI-.13;
+  const greenBook=material({color:'#173f40',roughness:.94});
+  bevel(book,greenBook,.273,.004,.359,0,.002,0,.0016);
+  bevel(book,paperEdge,.267,.022,.354,-.002,.015,0,.002);
+  bevel(book,greenBook,.273,.004,.359,0,.028,0,.0015);
+  label(book,written('letters','guestbook'),.271,.358,0,.03045,0).rotation.x=-Math.PI/2;
+  box(book,red,.012,.001,.072,.076,.011,.171).rotation.y=.04;
+  const threadX=-.114;
+  for(const z of [-.155,-.055,.055,.155]){
+    rod(book,cord,new THREE.Vector3(-.138,.032,z),new THREE.Vector3(threadX,.032,z),.00185,6);
+    rod(book,cord,new THREE.Vector3(-.138,0,z),new THREE.Vector3(-.138,.032,z),.00185,6);
+  }
+  rod(book,cord,new THREE.Vector3(threadX,.032,-.179),new THREE.Vector3(threadX,.032,.179),.00185,6);
+  batchStatic(book);
+  interactions.push({
+    id:'guestbook',kind:'print',label:'翻开来客簿',labelEn:'Open the guestbook',
+    position:book.localToWorld(new THREE.Vector3(0,.031,0)),
+    approach:bench.localToWorld(new THREE.Vector3(-.70,0,-.98)),radius:2.12,meshes:[book],
+  });
   // The guide faces the broad cushion. Its surface is also the seated camera's height reference.
   const seatContact = bench.localToWorld(new THREE.Vector3(0,.524,-.12));
   interactions.push({

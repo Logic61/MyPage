@@ -8,6 +8,10 @@
 html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) body { margin: 0; overflow: hidden; height: 100%; background: #18292d; }
 .mountain-world { --mw-paper: #f2eddf; --mw-ink: #272c29; --mw-muted: #7b7e70; --mw-gold: #ddbf83; --mw-rule: rgba(240,235,216,.23); position: fixed; inset: 0; overflow: hidden; color: #f2eedf; font-family: var(--font-serif, Georgia, serif); isolation: isolate; background: #18292d; }
 .mountain-world *, .mountain-world *::before, .mountain-world *::after { box-sizing: border-box; }
+.mountain-world :is(.mw-header,.mw-hud,.mw-waymarks,.mw-jump,.mw-stand,.mw-interact) {
+  --font-serif:'EB Garamond Variable','Courtyard Entry','Courtyard Lettering','Noto Serif SC','Songti SC',Georgia,serif;
+  font-family:var(--font-serif);
+}
 .mountain-world [hidden] { display: none !important; }
 .mountain-world button, .mountain-world input, .mountain-world select { font: inherit; }
 .mountain-world button, .mountain-world a { -webkit-tap-highlight-color: transparent; }
@@ -37,12 +41,28 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
 .mw-sound-waves { display: none; }
 [data-world-action="sound"][aria-pressed="true"] .mw-sound-waves { display: block; }
 [data-world-action="sound"][aria-pressed="true"] .mw-sound-cross { display: none; }
-.mw-loading { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #18292d; transition: opacity .6s,visibility .6s; }
-.mw-loading p { font-size: 28px; font-weight: 400; letter-spacing: .3em; margin: 15px 0 2px; }
-.mw-loading > span:last-child { font-size: 14px; letter-spacing: .1em; opacity: .58; }
-.mw-loading-orbit { width: 33px; height: 33px; border: 1px solid rgba(221,191,131,.17); border-top-color: var(--mw-gold); border-radius: 50%; animation: mw-orbit 2.1s linear infinite; }
-@keyframes mw-orbit { to { transform: rotate(360deg); } }
-.mountain-world[data-state="ready"] .mw-loading { opacity: 0; visibility: hidden; pointer-events: none; }
+.mw-loading {position:absolute;z-index:5;inset:0;text-align:center;color:#fff2cf;background:linear-gradient(0deg,#07191c96,transparent 28%)}
+.mw-loading .gate-verse {position:absolute;top:16.7%;transform:translateY(-50%);width:100%;padding:0 1rem;color:#163235;text-shadow:0 1px 11px #fff3da}
+.mountain-world[data-entry-tone=night] .gate-verse{color:#ffe9c0;text-shadow:0 2px 5px #112229}
+.gate-verse blockquote {margin:0;font-size:clamp(17px,min(2.13vw,3.43dvh),36px);letter-spacing:.12em;line-height:1.66;white-space:pre-line;text-wrap:balance}
+.gate-verse cite {display:block;margin-top:.58em;font-size:clamp(13px,1.16vw,17px);letter-spacing:.15em;font-style:normal;opacity:.89}
+[data-language=en] .gate-verse blockquote {font-size:clamp(16px,min(1.92vw,3.16dvh),32px);line-height:1.37;letter-spacing:0}
+[data-language=en] .gate-verse cite {letter-spacing:.05em}
+.entry-steps {position:absolute;bottom:max(3dvh,env(safe-area-inset-bottom));width:100%;display:grid;justify-items:center;gap:.36rem}
+.entry-steps span {min-inline-size:min(20em,100vw);text-align:center;font-variant-numeric:tabular-nums;font-size:clamp(15px,1.42vw,20px);letter-spacing:.08em;text-shadow:0 2px 6px #071515}
+.entry-steps a {font-size:.95rem;display:flex;align-items:center;min-height:44px;letter-spacing:.1em}
+.entry-steps kbd{margin-inline-end:.65em;letter-spacing:normal;padding:.17em .44em;border-color:#ebdfc291}
+@media(pointer:coarse){.entry-steps kbd{display:none}}
+.entry-steps a:hover{text-decoration:underline;text-underline-offset:.37em}
+.entry-steps i {display:block;width:10rem;height:1px;overflow:hidden;background:#e5c58c59;margin-bottom:12px}
+.entry-steps i::before {content:'';display:block;height:100%;width:55%;background:linear-gradient(90deg,transparent,#ffedc7,transparent);animation:mw-waterlight 2.74s linear infinite}
+@keyframes mw-waterlight{from{transform:translateX(-100%)}to{transform:translateX(185%)}}
+@media(orientation:portrait){.mw-loading .gate-verse{top:19.6%}}
+@media(max-height:550px) {
+ .entry-steps {bottom:0;gap:0}.entry-steps i{margin-bottom:4px}
+ .mw-loading .gate-verse{top:14.6%}.mw-loading .gate-verse cite{display:none}
+ .mw-loading .gate-verse blockquote{line-height:1.5;font-size:16px}
+}
 .mw-hud { position: absolute; z-index: 4; left: max(38px,env(safe-area-inset-left)); right: max(38px,env(safe-area-inset-right)); bottom: max(27px,env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; pointer-events: none; transition: opacity .5s; }
 .mountain-world[data-state="loading"] .mw-hud, .mountain-world[data-state="failed"] .mw-hud { opacity: 0; pointer-events: none; visibility: hidden; }
 .mw-place { display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; text-shadow: 0 2px 12px rgba(0,0,0,.4); }
@@ -140,10 +160,46 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
 .mw-settings { margin-top: 21px; border-top: 1px solid rgba(222,215,190,.14); padding-top: 15px; color: #b7c2b7; font: 13px/1.7 var(--font-sans,sans-serif); }
 .mw-settings summary { cursor: pointer; width: fit-content; padding-right: 6px; }
 .mw-settings-fields { display: grid; gap: 13px; padding-top: 17px; }
+.mw-take-picture { display:flex; justify-content:space-between; align-items:center; gap:.38em; flex-wrap:wrap; border-bottom:1px solid #e8d4ac40; padding-bottom:.55rem }
+.mw-take-picture button:not([hidden]) { display:inline-flex; gap:.53em; align-items:center; padding:0; color:var(--mw-gold); font:inherit; }
+.mw-take-picture button:hover { text-decoration:underline; text-underline-offset:.31em }
+.mw-take-picture svg { width:20px;height:20px; }
+.mw-settings [data-return-day]{text-align:left;min-height:40px;color:var(--mw-gold);font:inherit;text-underline-offset:.35em}
+.mw-settings [data-return-day]:hover{text-decoration:underline}
+.mw-take-picture kbd { opacity:.76; font-size:.76em; font-family:Georgia,serif; }
+.mountain-world[data-touch=true] .mw-take-picture kbd { display:none }
 .mw-settings label { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 .mw-settings select { background: #263c3b; color: #e2dfce; border: 1px solid #53635a; border-radius: 0; padding: 5px 25px 5px 9px; min-width: 112px; }
 .mw-settings input[type="range"] { max-width: 140px; width: 42%; accent-color: #d2bb8d; }
 .mw-settings input[type="checkbox"] { accent-color: #d2bb8d; width: 16px; height: 16px; margin-right: 0; }
+.mw-scope { display:none; position:absolute; z-index:6; bottom:calc(var(--right-thumb) + 73px); right:calc(max(30px,env(safe-area-inset-right)) + 6px); width:48px; height:48px; border-radius:50%; background:#132625bf; border:1px solid #e4d098a6; color:#ffe6ac; place-items:center; touch-action:manipulation; }
+.mountain-world[data-touch="true"]{--right-thumb:max(88px,calc(env(safe-area-inset-bottom) + 72px))}
+.mountain-world[data-seated] .mw-scope{bottom:var(--right-thumb)}
+.mw-scope svg { width:26px; height:26px; }
+.mountain-world:not([data-pianist]) .mw-scope svg:nth-of-type(2),.mountain-world[data-pianist] .mw-scope svg:first-of-type{display:none}
+.mountain-world[data-seated][data-mode="exploring"][data-scope="true"] .mw-reticle{visibility:hidden}
+.mountain-world[data-pianist][data-scope="true"] .mw-vignette{
+  background:linear-gradient(180deg,#0d181ed4,transparent min(142px,27vh),transparent 81%,#130e0b88)
+}
+.mountain-world[data-pianist][data-scope="true"][data-immersive="true"] .mw-vignette{background:none}
+.mountain-world[data-pianist][data-touch="true"] .mw-map-button{display:none}
+.mountain-world[data-pianist][data-touch="true"] .mw-place{max-width:calc(50vw - 74px);line-height:1.18}
+.mountain-world[data-pianist][data-touch="true"] .mw-place strong{text-wrap:balance;font-size:14px}
+@media(max-width:520px){
+  .mountain-world[data-pianist][data-touch="true"][data-language="en"] .mw-place{display:none}
+}
+.mountain-world[data-pianist][data-seated][data-touch] .mw-scope{bottom:max(15px,env(safe-area-inset-bottom))}
+/* The view from the bridge has no close-up target. A distant mountain
+   should be just as easy to frame as something within arm's reach. */
+.mountain-world[data-touch="true"][data-mode="exploring"]:is(:not([data-immersive="true"]),[data-seated],[data-aimed="true"],[data-scope="true"]) .mw-scope{display:grid}
+.mountain-world[data-aimed="false"]:not([data-seated]) .mw-scope[aria-pressed="false"]{background:#13262596;border-color:#e4d09880}
+.mountain-world[data-touch="true"] .mw-interact{max-width:min(78vw,28rem);text-wrap:pretty;min-height:44px;line-height:1.39}
+.mountain-world[data-touch="true"] .mw-interact [data-world-interaction-label]{overflow:hidden;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mw-scope[aria-pressed="true"] { color:#203536; background:#ffe6ac; }
+.mountain-world[data-scope="true"] .mw-vignette { background:radial-gradient(circle at center,transparent 25vmin, #070e1429 43vmin, #070e14db 65vmin); }
+.mountain-world[data-scope="true"] .mw-waymarks,
+.mountain-world[data-immersive="true"][data-touch="false"][data-mode="exploring"] :is(.mw-interact,.mw-reticle) { visibility:hidden; }
+.mountain-world[data-scope="true"][data-mode="exploring"]:not([data-immersive="true"]) .mw-reticle { display:grid; border-color:#e7ca9eaa; width:24px; height:24px; }
 .mw-reticle { position: absolute; z-index: 3; left: 50%; top: 50%; width: 17px; height: 17px; transform: translate(-50%,-50%); display: none; place-items: center; border: 1px solid transparent; border-radius: 50%; pointer-events: none; transition: border-color .18s,transform .18s; }
 .mountain-world[data-state="ready"][data-mode="exploring"]:not([data-seated]):is([data-input-mode="locked"],[data-input-mode="drag"],[data-input-mode="touch"]) .mw-reticle { display: grid; }
 .mountain-world[data-mode="exploring"]:is([data-input-mode="locked"],[data-input-mode="drag"]) #mountain-canvas { cursor: none; }
@@ -175,13 +231,26 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
 }
 .mountain-world[data-mode="exploring"][data-touch="true"]:not([data-seated]) .mw-jump {
   display: flex; flex-direction: column; gap: 1px; right: max(30px,env(safe-area-inset-right));
-  bottom: max(88px,calc(env(safe-area-inset-bottom) + 72px)); width: 60px; height: 60px;
+  bottom: var(--right-thumb); width: 60px; height: 60px;
   border-radius: 50%; background: rgba(20,35,35,.64); font-size: 13px;
 }
 [data-touch="true"] .mw-jump svg { display: block; width: 19px; height: 19px; }
 [data-touch="true"] .mw-jump kbd { display: none; }
-.mountain-world .mw-interact { top: calc(50% + 42px); transform: translate(-50%,0); padding: 9px 14px 9px 10px; background: rgba(21,34,35,.76); border-color: rgba(225,204,161,.36); font-size: 14px; }
+.mountain-world .mw-interact { top: calc(50% + clamp(42px,13vh,125px)); transform: translate(-50%,0); padding: 9px 14px 9px 10px; background: rgba(21,34,35,.76); border-color: rgba(225,204,161,.36); font-size: 14px; }
+.mountain-world[data-scope="true"] .mw-interact{top:min(83%,calc(100% - 122px))}
+.mountain-world[data-touch="true"] .mw-interact{
+  top:min(calc(50% + clamp(45px,13vh,125px)),calc(100% - var(--right-thumb) - 188px));
+}
+.mountain-world[data-touch="true"][data-scope="true"] .mw-interact{
+  top:min(78%,calc(100% - var(--right-thumb) - 188px));
+}
 .mountain-world .mw-interact::after { display: none; }
+/* Leave the image on the silk unobstructed. The control hangs from the
+   bottom rail, beyond the projected frame and between the two thumb zones. */
+.mountain-world[data-state=ready] .mw-interact[data-object=silk] {
+  top:auto!important;left:50%!important;bottom:calc(6.5% + env(safe-area-inset-bottom));
+  transform:translateX(-50%);max-width:58vw;
+}
 .mountain-world:not([data-mode="exploring"]) .mw-reticle,
 .mountain-world:not([data-mode="exploring"]) .mw-thumbstick,
 .mountain-world:not([data-mode="exploring"]) .mw-interact,
@@ -191,12 +260,12 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
 .mountain-world[data-mode="welcome"] .mw-hud,
 .mountain-world[data-mode="paused"] .mw-hud { opacity: 0; visibility: hidden; }
 .mountain-world[data-mode="transition"] .mw-hint { opacity: 0; }
+.mountain-world[data-guided] .mw-hint { display:none; }
 .mountain-world[data-state="ready"][data-touch="true"][data-mode="exploring"]:not([data-seated]) .mw-thumbstick { display: block; }
 .mountain-world[data-touch="true"] .mw-hint-desktop { display: none !important; }
 .mountain-world[data-touch="true"] .mw-hint-touch { display: block !important; }
 .mountain-world[data-touch="false"] .mw-hint-touch { display: none !important; }
 .mountain-world[data-touch="false"] .mw-hint-desktop { display: flex !important; }
-.mountain-world[data-touch="true"] .mw-hint { bottom: 135px; }
 @media (max-width: 600px) {
   .mw-entry { padding: 80px 24px max(22px,env(safe-area-inset-bottom)); align-items: flex-end; background: linear-gradient(0deg,rgba(12,30,28,.96),rgba(12,30,28,.82) 23%,rgba(12,30,28,.22) 39%,transparent 58%); }
   .mw-entry-card { padding: 2px; max-height: calc(100dvh - 135px); overflow-y: auto; }
@@ -208,7 +277,6 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
   .mw-settings { margin-top: 16px; padding-top: 12px; font-size: 12px; }
   .mw-settings input[type="range"] { width: 45%; }
   .mountain-world[data-mode="exploring"] .mw-brand-type > span { display: none; }
-  .mountain-world[data-touch="true"] .mw-hint { bottom: 130px; left: auto; right: 0; transform: none; max-width: 52vw; }
   .mountain-world .mw-interact { font-size: 14px; min-height: 44px; padding: 10px 14px; }
   .mw-tools { gap: 0; }
   .mw-lock-button { padding: 7px 9px; }
@@ -230,54 +298,15 @@ html.spatial-home:has(.mountain-world), html.spatial-home:has(.mountain-world) b
 .mw-stand kbd { font:11px var(--font-sans,sans-serif); border:1px solid #a8997c; padding:2px 4px; }
 .mountain-world:not([data-mode="exploring"]) .mw-stand, .mountain-world[data-seated="true"] :is(.mw-hint,.mw-place-note), .mountain-world[data-touch="true"] .mw-stand kbd { display:none; }
 .mountain-world[data-seated="true"][data-mode="exploring"] .mw-stand { display:flex; }
+.mountain-world[data-pianist="true"][data-mode="exploring"][data-input-mode] .mw-lock-button{display:none}
+.mountain-world[data-pianist="true"][data-mode="exploring"] .mw-stand{bottom:max(16px,env(safe-area-inset-bottom))}
 
-.mw-arrival { position: absolute; inset: 0; z-index: 4; background: #35413b; }
-.mw-cover-picture, .mw-cover { display: block; width: 100%; height: 100%; }
-.mw-cover { object-fit: cover; }
-.mw-arrival::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg,rgba(16,28,27,.78),transparent 36%); }
-.mw-cover-title {
-  position: absolute; z-index: 1; inset: 18% 0 auto; margin: 0; padding-inline: 12px;
-  transform: translateY(-50%); text-align: center;
-  color: #152f32; font: 600 clamp(35px,5.5vw,82px)/1.08 var(--font-serif,Georgia,serif);
-  text-shadow: 0 1px 2px #fcf6e4c7;
-}
-.mw-cover-actions {
-  position: absolute; z-index: 1; left: 50%; bottom: max(7%,env(safe-area-inset-bottom));
-  transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px;
-}
-.mountain-world[data-state="poster"] .mw-arrival::after {
-  background: linear-gradient(0deg,#071b1ade 0%,#10221f87 17%,transparent 36%);
-}
-.mw-cover-actions :is(button,a) {
-  display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
-  min-height: 46px; padding: .1em .6em; border: 0; background: transparent;
-  line-height: 1.5; text-shadow: 0 1px 5px #10231e; letter-spacing: .12em;
-}
-.mw-cover-actions .mw-enter-button { color: #fff4d6; font-size: clamp(25px,2.45vw,34px); font-weight: 600; }
-.mw-cover-actions .mw-enter-button::before,.mw-cover-actions .mw-enter-button::after {
-  content: ''; width: clamp(22px,3vw,43px); height: 1px;
-  background: linear-gradient(90deg,transparent,#e5ca91);
-}
-.mw-cover-actions .mw-enter-button::after { transform: rotate(180deg); }
-.mw-cover-actions .mw-read-button { color: #f6edd9; font-size: clamp(21px,1.85vw,27px); }
-.mw-cover-actions :is(button,a):is(:hover,:focus-visible) {
-  color: #fff; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em;
-}
-@media (min-aspect-ratio: 2/1) {
-  .mw-cover { object-position: center 40%; }
-  .mw-cover-title { top: 13%; font-size: clamp(28px,8vh,72px); }
-}
-@media (max-height: 480px) {
-  .mw-cover-actions { bottom: max(6%,env(safe-area-inset-bottom)); gap: 6px; }
-}
-.mountain-world:not([data-state="poster"]) :is(.mw-cover-title,.mw-cover-actions),
 .mountain-world:not([data-state="loading"]) .mw-loading,
 .mountain-world[data-state="failed"] .mw-arrival,
 .mountain-world:not([data-state="ready"]) :is(.mw-header,.mw-hud),
 .mountain-world[data-mode="welcome"] .mw-header { display: none; }
-.mountain-world .mw-loading { z-index: 5; background: rgba(21,33,34,.56); }
 .mountain-world[data-arriving] .mw-stage { animation: mw-open-gate .95s cubic-bezier(.16,.76,.25,1) both; }
-.mountain-world[data-arriving] :is(.mw-header,.mw-hud,.mw-waymarks,.mw-thumbstick,.mw-jump,.mw-reticle) { visibility: hidden; }
+.mountain-world[data-arriving] :is(.mw-header,.mw-hud,.mw-waymarks,.mw-thumbstick,.mw-jump,.mw-scope,.mw-reticle,.mw-interact) { visibility: hidden; }
 @keyframes mw-open-gate { from { transform: scale(1.045) translateY(.6%); filter: brightness(.66); } to { transform: none; filter: brightness(1); } }
 @media (prefers-reduced-motion: reduce) { .mountain-world[data-arriving] .mw-stage { animation: none; } }
 .mw-tools [data-world-settings-open] { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px; border: 0; color: inherit; background: transparent; }
@@ -310,3 +339,106 @@ dialog.mw-settings { position: fixed; inset: max(66px,10vh) max(16px,4vw) auto a
 .mountain-world[data-immersive="true"][data-mode="exploring"][data-touch="true"] :is(.mw-interact,.mw-stand):not([hidden]),
 .mountain-world[data-immersive="true"][data-mode="exploring"][data-touch="true"]:not([data-seated]) .mw-jump { display: flex; justify-content: center; }
 .mountain-world[data-immersive="true"][data-mode="exploring"][data-touch="true"] :is(.mw-interact,.mw-stand) > svg { display: block; width: 20px; height: 20px; }
+
+/* The first-visit cue sits under the title, away from both thumbs. */
+.mountain-world[data-touch="true"] .mw-hint {
+  position:fixed; top:calc(max(30px,env(safe-area-inset-top)) + 63px); bottom:auto;
+  left:50%;right:auto;transform:translateX(-50%);
+  max-width:min(calc(100vw - 32px),35rem); padding:0 0 0 14px; line-height:1.6;
+}
+.mountain-world[data-touch="true"] .mw-hint button{min-height:44px;min-width:44px}
+.mountain-world[data-touch="true"] .mw-hint p{font-size:12px;padding:6px 0}
+@media(max-width:920px), (max-height:600px){
+  .mountain-world[data-touch="true"] .mw-header{
+    align-items:center;gap:6px;top:max(9px,env(safe-area-inset-top));left:max(15px,env(safe-area-inset-left));
+    right:max(9px,env(safe-area-inset-right));
+  }
+  .mountain-world[data-touch="true"] .mw-brand-type > span,
+  .mountain-world[data-touch="true"] :is(.mw-place-note,.mw-place-overline){display:none}
+  .mountain-world[data-touch="true"] .mw-brand-type strong{font-size:18px;letter-spacing:.12em;white-space:nowrap}
+  .mountain-world[data-touch="true"][data-language="en"] .mw-brand-type strong{font-size:15px;letter-spacing:0}
+  .mountain-world[data-touch="true"] .mw-hud {
+    align-items:center;gap:7px;bottom:max(9px,env(safe-area-inset-bottom));left:max(19px,env(safe-area-inset-left));
+    right:max(17px,env(safe-area-inset-right));
+  }
+  .mountain-world[data-touch="true"] .mw-hint{top:calc(max(9px,env(safe-area-inset-top)) + 54px)}
+  .mountain-world[data-touch="true"] .mw-place strong{font-size:18px;letter-spacing:.13em}
+  .mountain-world[data-touch="true"][data-language="en"] .mw-place strong{font-size:16px;letter-spacing:.01em}
+  .mountain-world[data-touch="true"] .mw-map-button{
+    min-height:44px;flex-direction:row;gap:8px;padding:3px 0 3px 7px;font-size:13px;
+  }
+  .mountain-world[data-touch="true"] .mw-map-button svg{width:28px;height:28px}
+  .mountain-world[data-touch="true"] .mw-tools{gap:0}
+  .mountain-world[data-touch="true"] .mw-tools > *{
+    justify-content:center;min-width:clamp(37px,11vw,44px);min-height:44px;padding:5px;
+  }
+  .mountain-world[data-touch="true"] .mw-language{display:flex;align-items:center}
+}
+@media(max-width:740px){
+  .mountain-world[data-touch="true"] .mw-tools :is(.mw-directory-button,[data-world-settings-open]) span{
+    position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
+  }
+  .mountain-world[data-touch="true"] .mw-directory-button{border:0}
+  .mountain-world[data-touch="true"] .mw-thumbstick{bottom:var(--right-thumb);left:max(19px,env(safe-area-inset-left))}
+}
+@media(max-width:410px){
+  .mountain-world[data-touch="true"][data-language=en] .mw-brand-type strong{width:4.8em;white-space:normal;display:block}
+}
+@media(max-height:550px) and (orientation:landscape){
+  .mountain-world[data-touch="true"]{--right-thumb:calc(58px + env(safe-area-inset-bottom))}
+  .mountain-world[data-touch="true"] .mw-thumbstick{bottom:var(--right-thumb)}
+  .mountain-world[data-touch="true"][data-mode] .mw-interact{top:calc(50% + 26px);max-width:clamp(138px,100vw - 285px,28rem)}
+  .mountain-world[data-touch="true"] .mw-stand{bottom:var(--right-thumb)}
+}
+@media(max-height:610px) and (orientation:portrait) {
+  .mountain-world[data-touch="true"]{--right-thumb:calc(60px + env(safe-area-inset-bottom))}
+  .mountain-world[data-touch="true"] .mw-thumbstick{width:92px;height:92px}
+  .mountain-world[data-touch="true"] .mw-interact-touch{display:none}
+}
+
+/* Below the linings of the west alcove. Keep the paper and the space
+   either side clear of labels, even in portrait and when magnified. */
+.mw-west {
+  position:absolute; z-index:6; bottom:max(22px,calc(env(safe-area-inset-bottom) + 10px)); left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; max-width:calc(100% - 264px); height:46px;
+  border-block:1px solid #bd9b68ab; background:linear-gradient(90deg,#152a2a99,#172a2bea 10%,#152b2af2 90%,#152a2a99);
+  font:16px/1.35 'EB Garamond Variable','Courtyard Entry','Noto Serif SC',Georgia,serif;
+}
+.mountain-world .mw-west button {
+  min-width:44px; height:44px; white-space:nowrap; padding:0 12px; color:#f4e8c8;
+  text-overflow:ellipsis; overflow:hidden; border:0; background:none; cursor:pointer;
+}
+.mountain-world .mw-west button:is([data-leaf-action=previous],[data-leaf-action=next]){flex:none; font:25px/1 Georgia,serif;color:#e4c186}
+.mountain-world .mw-west button[data-leaf-action=book]{flex:none;color:#f6d493;border-right:1px solid #bd9b6863}
+.mountain-world .mw-west button[data-leaf-action=read]{text-underline-offset:5px}
+.mountain-world .mw-west button:is(:hover,:focus-visible){color:white;background:#eadba416;text-decoration:underline}
+.mountain-world[data-west][data-mode=exploring]:not([data-touch=true]) .mw-stand{
+  bottom:max(22px,calc(env(safe-area-inset-bottom) + 10px)); right:45px;left:auto;transform:none;
+}
+.mountain-world[data-west][data-mode=exploring] :is(.mw-lock-button,.mw-map-button,.mw-place-note),
+.mountain-world:not([data-mode=exploring]) .mw-west,
+.mountain-world[data-immersive=true][data-touch=false] .mw-west{display:none}
+.mountain-world[data-west] .mw-vignette{background:linear-gradient(180deg,#15272c8a,transparent 18%,transparent 82%,#1717107d)}
+.mountain-world[data-west][data-immersive=true] .mw-vignette{background:none}
+.mountain-world[data-west][data-mode=exploring][data-touch=true] .mw-stand{
+  bottom:max(17px,env(safe-area-inset-bottom));left:max(14px,env(safe-area-inset-left));
+  transform:none; height:46px; min-width:46px; padding:0 12px; justify-content:center; letter-spacing:0;
+}
+.mountain-world[data-west][data-touch=true] .mw-scope{bottom:max(17px,env(safe-area-inset-bottom));right:max(14px,env(safe-area-inset-right))}
+.mountain-world[data-west][data-touch=true] .mw-west{
+  max-width:calc(100% - 204px);bottom:max(17px,env(safe-area-inset-bottom));
+}
+.mountain-world[data-west][data-touch=true] .mw-place{display:none}
+@media(max-width:880px) {
+  .mountain-world[data-west] .mw-place{display:none}
+  .mountain-world[data-west][data-touch] .mw-west{font-size:15px}
+  .mountain-world .mw-west button{padding:0 6px}
+}
+@media(max-width:610px) {
+  .mountain-world[data-west][data-touch] .mw-west{
+    max-width:calc(100% - 24px);bottom:max(81px,calc(env(safe-area-inset-bottom) + 63px));width:max-content;
+  }
+  .mountain-world[data-west][data-touch] .mw-stand{
+    left:50%;right:auto;transform:translateX(-50%);bottom:max(17px,env(safe-area-inset-bottom));
+  }
+}

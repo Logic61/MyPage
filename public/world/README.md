@@ -96,3 +96,37 @@ The speaker starts a weighted draw at track boundaries. The previous recording i
 | Heart linked | 1 | [Bilibili recording](https://www.bilibili.com/video/BV18s411c7yF/) |
 
 The courtyard pines use a straight leader and layered, spreading boughs, informed by the [China National Botanical Garden's Chinese pine photographs](https://chnbg.cn/shu_detail/737.html).
+
+## Approach and atlas
+
+The views in `approach/` are renders of this repository’s 3D courtyard from the entrance bridge. Portrait and landscape use separate camera positions. The [illustrated atlas](cloud-court-atlas.webp) is an original drawing generated from the site plan in `scripts/print-court-map.mjs`. Run `npm run world:map` from the root to reprint it.
+
+The title 留云阁, seal 书斋, carved signs and handwritten captions in both pavilions use a local subset of [Ma Shan Zheng](https://github.com/googlefonts/mashanzheng), supplied under the [SIL Open Font License](cloudfall-title-OFL.txt). The [font file used to make the subset](https://raw.githubusercontent.com/google/fonts/main/ofl/mashanzheng/MaShanZheng-Regular.ttf) has SHA-256 `6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb`. The two small entry text fonts are drawn from the project's installed Noto Serif SC via Fontsource. See [its licence](courtyard-lettering-LICENSE.txt) and `scripts/entrance-type.py`. Run `python scripts/entrance-type.py --brush-source path/to/MaShanZheng-Regular.ttf` with fonttools[woff] installed to regenerate both families. The brush source is checked against the hash above. Text on the visitor's current manuscript uses local or full book fonts for characters outside this fixed set.
+
+## Music stand in the Lantern House
+
+The score is Frédéric Chopin’s **Étude in C minor, Op. 10 No. 12**. Roland Goretzki typeset this [public-domain edition for Mutopia](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=743), reference Mutopia-2018/05/15-743. The [unaltered PDF](https://www.mutopiaproject.org/ftp/ChopinFF/O10/op-10-12-wfi/op-10-12-wfi-a4.pdf) lives in `music/chopin-op10-no12.pdf`. Its SHA-256 is `a98f9062f12248db9479115d954e4847230d9bfaefd30d9e7b037c60b25f0ae7`. All six pages are rendered locally as lossless WebP. The upright uses `chopin-1.webp` through `chopin-6.webp` at 100 dpi. The reading stand uses the `etude-` series at 165 dpi for enlargement. The original PDF remains available.
+
+The keys play **Salamander Grand Piano v3** by Alexander Holm. The [source project](https://github.com/sfzinstruments/SalamanderGrandPiano) credits Holm and provides its [CC BY 3.0 licence](https://creativecommons.org/licenses/by/3.0/). The 30 MP3s in `music/salamander` are unchanged copies from the [Tone.js distribution](https://github.com/Tonejs/audio/tree/master/salamander). The browser transposes neighbouring keys and shapes their release during playback. If the samples are unavailable, a local Web Audio synthesiser plays instead. The music licence applies to these notes, independently of the background recordings.
+
+The programme stills `music/piano.webp`, `music/daylight.webp`, `music/tea-room.webp` and `music/magic-lantern.webp` are renders of this repository's own 3D rooms. The photography comes from the author's published travel entries. The video index links to [Fallen_Bird](https://space.bilibili.com/668446999), the account linked from [the author's public profile](https://github.com/Logic61/Logic61). No video files, thumbnails, user accounts or Bilibili scripts are mirrored.
+
+`return-print.webp` is an in-engine view of the stairs back to the Sunwheel Terrace, seen from the Lantern House landing. This is the initial print in the folding frame. Visitors can put a print of their own view there on their device. The website provides no upload endpoint for these prints.
+
+`garden-hour.webp` is a 1680 × 1260 in-engine view of the lotus pond, captured looking back at the entry gate. For a new print use the detailed renderer in clear weather, a standing position of (4.07, 3.68), yaw 2.55, pitch −0.139, and 16:37. The opposite side retains the original garden photograph from 8 July 2026. Its timestamp and the published text of 《骑行与园博苑》 are the sources of this small scene.
+
+### Phantom Dream
+
+The little instrument on the east side takes its proportions from the [1622 muselar in the Metropolitan Museum of Art](https://www.metmuseum.org/art/collection/search/505004). The case is modelled in this project. The painted lid in `music/huaxu.webp` is drawn from the novel by `node scripts/print-huaxu.mjs`. No museum photograph or reproduction is bundled.
+
+The 25 stereo notes in `music/flemish` are from the [Versilian Community Sample Library, Flemish Harpsichord, low stop](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Harpsichord%2C%20Flemish/Sustains/Low), [CC0 1.0](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE). See the local `CC0.txt`. For regeneration, pass the source `Low` folder to `python scripts/prepare-virginal.py`. This labels the tones C2–C6 at concert pitch, levels the register, fades long tails and transcodes to 128 kbps stereo MP3. The sampled harpsichord illustrates the sound of a plucked string. The instrument in the pavilion is an original design.
+
+J. S. Bach, **Prelude in C major, BWV 846**, from Book I of the Well-Tempered Clavier, [public-domain edition typeset by Tobias Erbsland for Mutopia](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5). The [original PDF](https://www.mutopiaproject.org/ftp/BachJS/BWV846/wtk1-prelude1/wtk1-prelude1-a4.pdf) is stored as `music/bwv-846.pdf`, SHA-256 `b1c5be9fb63954df9c1a3e7b651ae930c4e5e332a5ab3e14b197379cfa04c35a`. The browser performs the 35 bars from a local transcription, checked against the edition's MIDI. Timing, attacks, dynamics and the rolled ending were set for this room. The selection is an interpretation of the story. The story does not identify a specific prelude, and this performance is not a recording by the author.
+
+## Two sliding trays in the Go pavilion
+
+The four files in `sliding/` are original woodcut-style illustrations produced by `npm run world:trays`. A single day panorama runs across the eight moving blocks. An independent moonlit view lies beneath. Each print has a small counterpart for the wooden case in the 3D court. The letters and the two initial positions follow the author's 《数学随笔12》. The three lines inside the box come from the author's 《秋月·人间》. The reference collection records and the mathematical check are linked in the design notes at `docs/design/cloud-court/lantern-house.md`.
+
+## A Song of Snow
+
+The cliffside willow, frost, articulated bird and moving feathers are procedural 3D meshes made for this courtyard. Their source is `willow.ts`, `crow.ts`, `crow-flight.ts` and `winter-visit.ts` under `src/scripts/mountain-world/`. The sound of the wings and displaced snow is generated locally in `music.ts`. No photographs, art prints, bird recordings or animated models from the references are distributed. The annual December 14 snowfall echoes the publication dates of the author's 《种子》 and 《雪词》.

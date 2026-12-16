@@ -5,7 +5,7 @@ export function createFurnishingInk(isEn: boolean) {
   const textures = new Set<THREE.Texture>();
   const cache = new Map<string, THREE.CanvasTexture>();
   let disposed = false;
-  const font = '"Courtyard Lettering", "Noto Serif SC", "Songti SC", serif';
+  const font = '"Courtyard Lettering", "Courtyard Entry", "Songti SC", "Noto Serif SC", serif';
   const titles = isEn ? ['A Note on Reading Poetry','Mathematical Essays','Peach Blossom Spring','Reading Notes on Border Town',
     'The Price of Freedom','Confessions from My Middle School Years','A Fragment of a Soul','Light','Introduction to Algorithms',
     'Computer Systems','Discrete Mathematics','Compilers','Mountain Notes','Machine Learning','New Year','Notes on Inquiry'] :
@@ -75,7 +75,7 @@ export function createFurnishingInk(isEn: boolean) {
       ctx.font='42px Georgia,serif'; ctx.fillText('Guanyu Chen',390,452);
       ctx.font='27px Georgia,serif'; ctx.fillText('Curriculum vitae',390,515);
     } else {
-      const brush='KaiTi,STKaiti,"Kaiti SC",'+font;
+      const brush='"Cloudrest Inscription",KaiTi,STKaiti,"Kaiti SC",'+font;
       ctx.font='169px '+brush;
       [...'简历'].forEach((char,i)=>ctx.fillText(char,490,206+i*195));
       ctx.font='46px '+brush; [...'陈冠宇'].forEach((char,i)=>ctx.fillText(char,306,342+i*57));
@@ -136,7 +136,16 @@ export function createFurnishingInk(isEn: boolean) {
   }
   const pageEdges = texture(edge.canvas);
 
-  function page(kind: 'notes' | 'poem' | 'schematic' | 'scroll' | 'shelf' | 'bench' | 'lamp' | 'project') {
+  function paperTitle(ctx:CanvasRenderingContext2D,english:boolean) {
+    ctx.fillStyle='#eee4c7';ctx.fillRect(305,53,142,379);
+    ctx.strokeStyle='#a67548';ctx.lineWidth=2;ctx.strokeRect(316,64,120,357);
+    ctx.fillStyle='#243337';
+    ctx.font=`600 82px ${font}`;
+    [...'来客簿'].forEach((ch,i)=>ctx.fillText(ch,376,139+i*101));
+    stamp(ctx,205,331,51,'云');
+    if(english){ctx.font='italic 37px Georgia,serif';ctx.fillStyle='#eee4c7';ctx.fillText('Guestbook',333,631);}
+  }
+  function page(kind: 'notes' | 'poem' | 'schematic' | 'scroll' | 'shelf' | 'bench' | 'lamp' | 'project' | 'letters') {
     const previous = cache.get(kind);
     if (previous) return previous;
     const { canvas: source, ctx } = canvas(kind === 'scroll' || kind==='schematic' ? 768 : 512, kind === 'scroll' ? 1024 : kind==='schematic'?552:704);
@@ -146,7 +155,27 @@ export function createFurnishingInk(isEn: boolean) {
     ctx.fillStyle = '#32372f';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    if (kind === 'scroll') {
+    if (kind==='letters') {
+      ctx.fillStyle='#153c40';ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='rgba(216,197,130,.048)';
+      for(let i=0;i<704;i+=4)ctx.fillRect(0,i,w,1.36);
+      for(let i=0;i<512;i+=5)ctx.fillRect(i,0,1.76,h);
+      // Reeds above a low bank.
+      ctx.strokeStyle='#ac9561';ctx.lineWidth=2.2;
+      for(let i=0;i<14;i++){
+        const s=i/13;
+        ctx.beginPath();ctx.moveTo(66,555+i*6.7);
+        ctx.bezierCurveTo(167,450+s*70,315,640+s*32,512,446+s*62);ctx.stroke();
+      }
+      ctx.strokeStyle='#d6c089';ctx.lineWidth=3.3;
+      for(let i=0;i<6;i++){
+        ctx.beginPath();ctx.moveTo(120+i*11,535-3*i);
+        ctx.quadraticCurveTo(93+15*i,402-i*5,97+i*30,339-i*11);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(126+i*11,516-3*i);
+        ctx.quadraticCurveTo(110+i*17,466,57+i*44,397+i*7);ctx.stroke();
+      }
+      paperTitle(ctx,isEn);
+    } else if (kind === 'scroll') {
       ctx.strokeStyle = 'rgba(113,85,43,.30)';
       ctx.strokeRect(43, 45, 682, 934);
       if (isEn) {
@@ -198,21 +227,8 @@ export function createFurnishingInk(isEn: boolean) {
       stamp(ctx,663,444,38,isEn?'L':'星');
     } else {
       ctx.font = `500 49px ${font}`;
-      ctx.fillText(kind === 'notes' ? (isEn ? 'Recent writing' : '近作') : (isEn ? 'On reading poetry' : '读诗小记'), 256, 79, 430);
-      ctx.strokeStyle = 'rgba(120,90,50,.25)';
-      ctx.beginPath(); ctx.moveTo(49, 125); ctx.lineTo(463, 125); ctx.stroke();
-      ctx.textAlign = 'left';
-      ctx.font = isEn ? '24px "EB Garamond", Georgia, serif' : `26px ${font}`;
-      const lines = isEn
-        ? (kind === 'notes' ? ['A small room among the mountains.', '', 'Books, unfinished thoughts,', 'and a little time to look closely.', '', 'The light moves across the table.', 'There is always another page.']
-          : ['At last, a little time for poetry.', '', 'A river through the southern lands;', 'the hills beyond a quiet window.', '', 'November 18, 2025'])
-        : (kind === 'notes' ? ['近日久违地读了一些些诗词呢。', '', '初入校园时曾立志每日读一诗，', '将一本诗经放在枕旁。', '', '也许本来可以多写一点。', '遂暂时就此罢笔。']
-          : ['千古风流八咏楼，', '江山留与后人愁。', '', '水通南国三千里，', '气压江城十四州。', '', '—— 李清照《题八咏楼》']);
-      lines.forEach((line, i) => ctx.fillText(line, 51, 176 + i * 48, 410));
-      ctx.textAlign = 'right';
-      ctx.font = '21px Georgia, serif';
-      ctx.fillStyle = '#766b56';
-      ctx.fillText('2025 · 11 · 18', 451, 620);
+      // Blank flyleaves before the two published rows are bound in desk.ts.
+      ctx.fillText(kind==='notes'?(isEn?'Recent writing':'近作'):(isEn?'Cloudrest':'留云阁'),256,284,420);
       stamp(ctx, 55, 602, 42);
     }
     const result = texture(source);

@@ -72,6 +72,29 @@ export function gridSurface(
   result.setIndex(indices); result.computeVertexNormals(); return result;
 }
 
+/** Keep a second index range over exactly the same vertices. This preserves
+ * colour, normals, UVs and wind between levels. All coordinates are world
+ * metres. A telephoto look uses the same detail as walking closer. */
+export function distanceIndex(mesh:THREE.Mesh,coarse:number[]|Uint32Array,metres:number,x:number,z:number){
+  const geometry=mesh.geometry,original=geometry.index;
+  if(!original||!coarse.length||coarse.length>=original.count)return;
+  const count=original.count;
+  const both=original.array instanceof Uint32Array?new Uint32Array(count+coarse.length):new Uint16Array(count+coarse.length);
+  both.set(original.array);both.set(coarse,count);
+  geometry.setIndex(new THREE.BufferAttribute(both,1));
+  geometry.setDrawRange(0,count);
+  const near=metres**2;
+  let away=false;
+  mesh.onBeforeRender=(_r,_s,camera)=>{
+    const zoom=Math.max(1,camera.projectionMatrix.elements[5]/1.51);
+    const distance=((camera.position.x-x)**2+(camera.position.z-z)**2)/(zoom*zoom);
+    const far=distance>near*(away ? .94 : 1.06);
+    if(away===far)return;
+    away=far;
+    geometry.setDrawRange(far?count:0,far?coarse.length:count);
+  };
+}
+
 export function roundedBlock() {
   const result = new THREE.BoxGeometry(1, 1, 1, 4, 4, 4);
   const p = result.attributes.position;
@@ -135,6 +158,9 @@ export function pavingSlab(seed: number) {
 export function branchGeometry(points: THREE.Vector3[], startRadius: number, endRadius: number, segments = 14, radial = 12,
   radiusAt?: (fraction: number) => number) {
   const curve = new THREE.CatmullRomCurve3(points);
+  // A two-point twig is straight. It has no need for the spline's
+  // default 200 arc samples just to place three rings on that line.
+  if (points.length === 2) curve.arcLengthDivisions = Math.max(8, segments * 2);
   const frames = curve.computeFrenetFrames(segments, false);
   const pos: number[] = [], uv: number[] = [], indices: number[] = [];
   const length = curve.getLength();

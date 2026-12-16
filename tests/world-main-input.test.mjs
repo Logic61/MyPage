@@ -56,6 +56,8 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
     getBoundingClientRect() { return { ...rect }; }
     dispatchEvent(event) { this.emit(event.type); return true; }
     focus() { document.activeElement = this; }
+    showModal(){ this.open=true; }
+    close(){ this.open=false; }
     setPointerCapture(id) { this.captures.add(id); }
     hasPointerCapture(id) { return this.captures.has(id); }
     releasePointerCapture(id) { this.captures.delete(id); this.emit('lostpointercapture', { pointerId: id }); }
@@ -134,7 +136,20 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
       disturbWater(x,z,strength) { lifecycle.waterContacts.push({x,z,strength}); },
       update(_time, _delta, indoor) { lifecycle.environmentUpdates.push(indoor); }, dispose() { disposed('environment'); } }; } },
     './furnishings': { createFurnishings(scene) { scene.add(meshes); return { root: meshes, interactions: items, colliders: [], assetsReady, update() {}, dispose() { disposed('furnishings'); } }; } },
-    './lighting': { createStudyLighting: () => ({ sun: { shadow: {} }, dispose() { disposed('lighting'); } }) },
+    './listening-pavilion': { buildListeningPavilion: () => ({ update() {}, dispose() {} }) },
+    './lantern-house': { buildLanternHouse: () => ({ update() {}, dispose() {} }) },
+    './postcard': { bindPostcard: (_root,o) => {
+      lifecycle.closePrint=()=>o.closed();
+      return {open(){o.opened(true)}};
+    } },
+    './workbench': {setOutChart:()=>{}},
+    './desk': { bindManuscript:()=>()=>{} },
+    './tile-case': { putTray:()=>({update(){},dispose(){}}) },
+    './window-reader': { putWestWindow:()=>({update(){},dispose(){}}) },
+    './weather': { createWeather: () => ({ select(){}, update(){}, air:{rain:0}, sky:'clear', shelterAt:()=>0, dispose(){} }) },
+    './winter-visit': { buildWinterVisit: () => ({update(){},dispose(){}}) },
+    './pool-vapour': { makePoolVapour: () => ({update(){},dispose(){}}) },
+    './lighting': { createStudyLighting: () => ({ setHour() {}, update() {}, night:0, sun: { shadow: {} }, dispose() { disposed('lighting'); } }) },
     './rendering': { createStudyRenderer(_renderer, _scene, value) {
       assert.equal(_scene.getObjectByName('test-backdrop')?.userData.ignoreAmbientOcclusion, true,
         'The backdrop must be part of the scene when the rendering pipeline is created.');
@@ -297,6 +312,26 @@ test('guide labels default on, remember changes between visits and leave nearby 
   assert.deepEqual(next.activated, ['centre']);
 });
 
+test('zoom stays on through key repeat, clears on standing, and I toggles the overlay', async () => {
+  const h = await world({bench:true});
+  await h.lock(); h.step(); h.key('KeyE');
+  assert.equal(h.root.dataset.seated, 'true');
+  h.key('KeyZ'); h.step();
+  assert.equal(h.root.dataset.scope, 'true');
+  assert.equal(h.ui.guideLabels, false, 'clear the previous centred waymark when entering the scope');
+  h.emit(h.window, 'keydown', {code: 'KeyZ', repeat: true});
+  assert.equal(h.root.dataset.scope, 'true');
+  h.key('KeyI');
+  assert.equal(h.root.dataset.immersive, 'true');
+  h.key('KeyE'); h.step();
+  assert.equal(h.root.dataset.scope, 'false');
+  h.key('KeyI');
+  assert.equal(h.root.dataset.immersive, 'false');
+  assert.equal(h.ui.guideLabels, true);
+  h.key('Escape'); h.key('KeyZ');
+  assert.equal(h.root.dataset.scope, 'false');
+});
+
 test('immersive exploration remembers its switch and Escape pauses even when seated', async () => {
   const h = await world({bench:true});
   const toggle = h.controls.immersive;
@@ -404,13 +439,30 @@ test('event-only failures and an unavailable API both expose an explicit pointer
   }
 });
 
-test('touch exploration retains centre interaction without attempting native mouse lock', async () => {
+test('touch selects a reachable side object under the finger and still lets the centre prompt interact', async () => {
   const h = await world({ coarse: true }); h.enter();
   assert.equal(h.root.dataset.inputMode, 'touch'); assert.equal(h.requests.length, 0);
   h.pointer('pointerdown', { ...h.point('side'), pointerType: 'touch' });
   h.pointer('pointerup', { ...h.point('side'), pointerType: 'touch' });
-  assert.deepEqual(h.activated, ['centre']);
+  assert.deepEqual(h.activated, ['side']);
+  const sky = {clientX:33, clientY:52, pointerType:'touch'};
+  h.pointer('pointerdown',sky); h.pointer('pointerup',sky);
+  assert.deepEqual(h.activated,['side'],'A tap on empty sky cannot open a centred book.');
+  h.pointer('pointerdown', { ...h.point('centre'), pointerType: 'touch' });
+  h.pointer('pointerup', { ...h.point('centre'), pointerType: 'touch' });
+  assert.deepEqual(h.activated, ['side','centre']);
   assert.equal(h.root.dataset.inputMode, 'touch');
+});
+
+test('closing a manuscript on touch restores the same view and controls without a second tap', async () => {
+  const h = await world({ coarse: true });
+  const eye = h.camera.position.clone(), look = h.camera.quaternion.clone();
+  h.reader(true); h.reader(false); h.step();
+  assert.equal(h.root.dataset.mode, 'exploring');
+  assert.equal(h.root.dataset.inputMode, 'touch');
+  assert.equal(h.requests.length, 0);
+  assert.deepEqual(h.camera.position, eye);
+  assert.deepEqual(h.camera.quaternion.toArray(), look.toArray());
 });
 
 test('a real mouse on a coarse device switches to cursor picking, and touch can take over again', async () => {
@@ -422,7 +474,7 @@ test('a real mouse on a coarse device switches to cursor picking, and touch can 
   h.pointer('pointerdown', { ...side, pointerType: 'touch' });
   h.pointer('pointerup', { ...side, pointerType: 'touch' });
   assert.equal(h.root.dataset.inputMode, 'touch'); assert.equal(h.root.dataset.touch, 'true');
-  assert.deepEqual(h.activated, ['side', 'centre']);
+  assert.deepEqual(h.activated, ['side', 'side']);
 });
 
 test('a native state change awaiting its notification cannot click with a different visible aim mode', async () => {
@@ -695,7 +747,8 @@ test('AO reuses each colour buffer depth and recovers the scene on a failed full
     getClearColor(out) { return out.copy(clearColor); }, getClearAlpha() { return clearAlpha; },
     getRenderTarget() { return target; },
     getContext() { return { FRAMEBUFFER: 0x8d40, FRAMEBUFFER_COMPLETE: 0x8cd5, checkFramebufferStatus: () => incomplete ? 0x8cd6 : 0x8cd5 }; },
-    compileAsync() {
+    compileAsync() { return Promise.resolve(this.compile()); },
+    compile() {
       assert.equal(target, incomplete ? null : composer.readBuffer, 'Compile the same shader variants the first scene draw will use');
       return Promise.resolve();
     },
@@ -1005,4 +1058,72 @@ test('E stirs where the visitor looks and a tap stirs where the finger lands', a
   phone.pointer('pointerdown',contact);
   phone.pointer('pointermove',{...contact,clientX:856}); phone.pointer('pointerup',{...contact,clientX:856});
   assert.equal(phone.lifecycle.waterContacts.length,1,'Looking around does not stir the water');
+});
+
+test('a walk invited from a page leaves the pointer free and still reaches the object by keyboard',async()=>{
+  for(const seeGuide of [false,true]){
+    const h=await world({firstVisit:true});
+    h.root.dataset.entryPath='side';
+    h.closeWelcome(seeGuide);
+    if(!seeGuide){assert.equal(h.root.dataset.mode,'paused');h.enter()}
+    assert.equal(h.requests.length,0);
+    assert.equal(h.root.dataset.entryPath,undefined);
+    assert.equal(h.root.dataset.guided,'true');
+    h.pointer('pointermove',{clientX:81});
+    h.step(20);
+    assert.equal(h.root.dataset.guided,'true','merely moving to the edge cannot cancel the invitation');
+    for(let tick=0;tick<44;tick++)h.step(33);
+    assert.equal(h.root.dataset.guided,undefined);
+    assert.equal(h.ui.interaction?.id,'side');
+    if(seeGuide) {
+      h.key('KeyE');assert.deepEqual(h.activated,['side']);
+    } else {
+      h.pointer('pointermove',h.point('centre'));h.step(70);
+      assert.equal(h.root.dataset.inputMode,'pointer');
+      assert.equal(h.ui.interaction?.id,'centre');
+    }
+  }
+});
+
+test('an invited walk yields to a deliberate drag or movement key',async()=>{
+  for(const drag of [false,true]){
+    const h=await world({firstVisit:true});
+    h.root.dataset.entryPath='side';
+    h.closeWelcome(true);
+    assert.equal(h.root.dataset.guided,'true');
+    if(drag){h.pointer('pointerdown');h.pointer('pointermove',{clientX:705})}
+    else h.key('KeyW');
+    assert.equal(h.root.dataset.guided,undefined);
+  }
+});
+
+test('dismissing a print at the bench restores the lens, keeps the cursor free and lets E stand immediately',async()=>{
+  const h=await world({bench:true});
+  h.pointer('pointermove',h.point('centre'));h.step();h.key('KeyE');
+  assert.equal(h.root.dataset.seated,'true');
+  h.key('KeyZ');h.step(120);
+  h.key('KeyP');assert.equal(h.root.dataset.mode,'reading');
+  h.lifecycle.closePrint();h.step(45);
+  assert.equal(h.root.dataset.scope,'true');
+  assert.equal(h.root.dataset.inputMode,'pointer');
+  assert.equal(h.requests.length,0);
+  h.key('KeyE');assert.equal(h.root.dataset.seated,undefined);
+  assert.equal(h.root.dataset.scope,'false');
+});
+
+test('a free cursor returns to the desk after a page or settings, keeping a deliberate pause intact',async()=>{
+  const h=await world();
+  h.reader(true);h.reader(false);h.step();
+  assert.equal(h.root.dataset.mode,'exploring');
+  for (const end of ['cancel','click']){
+    h.controls['settings-open'].emit('click');
+    assert.equal(h.controls.settings.open,true);
+    if(end==='click')h.controls['settings-close'].emit('click');
+    else h.controls.settings.emit('cancel');
+    assert.equal(h.root.dataset.mode,'exploring');
+    assert.equal(h.requests.length,0);
+  }
+  h.key('Escape');
+  h.controls['settings-open'].emit('click');h.controls.settings.emit('cancel');
+  assert.equal(h.root.dataset.mode,'paused');
 });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { gridSurface } from './environment-geometry';
+import { distanceIndex, gridSurface } from './environment-geometry';
 
 type Ring = THREE.Vector2[];
 
@@ -24,6 +24,7 @@ interface RoofSpec {
   lift: number;
   tileWidth?: number;
   gildedVerge?: boolean;
+  detailRadius?:number;
 }
 
 interface RoofMaterials {
@@ -36,7 +37,7 @@ interface RoofMaterials {
 
 /** Each face runs from a real overhanging eave to a hip, ridge or lantern drum.
  * Barrel tiles, fascia and rafters share that surface, including its lifted corners. */
-export function tiledRoof({ name, eave, ridge, height, rise, lift, tileWidth = .215, gildedVerge = false }: RoofSpec, m: RoofMaterials) {
+export function tiledRoof({ name, eave, ridge, height, rise, lift, tileWidth = .215, gildedVerge = false, detailRadius }: RoofSpec, m: RoofMaterials) {
   const group = new THREE.Group();
   group.name = name;
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, label: string) => {
@@ -74,7 +75,18 @@ export function tiledRoof({ name, eave, ridge, height, rise, lift, tileWidth = .
     });
     const tileUV = tileFace.getAttribute('uv');
     for (let j = 0; j < tileUV.count; j++) tileUV.setXY(j, tileUV.getX(j) * a.distanceTo(b) / 2, tileUV.getY(j) * slope / 2);
-    add(tileFace, m.tile, 'Glazed pan and cover tiles');
+    const face=add(tileFace, m.tile, 'Glazed pan and cover tiles');
+    if(detailRadius){
+      // The lifted corners, entire eave and every crest are retained. At
+      // distance one strip per course is enough to express the tiled slope.
+      const cols=runs*6, row=cols+1, distant:number[]=[];
+      for(let k=0;k<courses;k++)for(let j=0;j<cols;j+=3){
+        const left=k*5*row+j,next=left+5*row;
+        distant.push(left,left+3,next,left+3,next+3,next);
+      }
+      distanceIndex(face,distant,detailRadius,(a.x+b.x)/2,(a.y+b.y)/2);
+      face.userData.distantTiles=true;
+    }
     add(gridSurface(20, 8, (u, t) => point(u, t, -.12), true), m.soffit, 'Boarded eave underside');
     add(gridSurface(runs * 3, 1, (u, v) => point(u, 0, -.12 + v * (.12 + .043 * rib(u)))), m.ridge, 'Closed eave and tile lips');
     const eaveLine = Array.from({ length: 21 }, (_, j) => point(j / 20, 0, -.10));

@@ -4,6 +4,10 @@ import Navigation from './Navigation.astro';
 import Footer from './Footer.astro';
 import TableOfContents from './TableOfContents.astro';
 import Comments from './Comments.astro';
+import { windowPrint } from '../data/window-leaves';
+import { readingPaths, pathHref } from '../data/reading-paths';
+import { companionFor } from '../scripts/mountain-world/folio-marks';
+import '../styles/ink-notes.css';
 import { getBlogPosts, postDate, postDescription, postSlug, type BlogPostEntry } from '../utils/posts';
 import { Icon } from 'astro-icon/components';
 interface Props {
@@ -17,12 +21,16 @@ const poetry = post.data.category === (isEn ? 'Poetry' : '诗词');
 const directory = headings.filter(heading => heading.depth <= 3);
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const archiveHref = base + (isEn ? '/en' : '') + '/blog';
+const parallels = readingPaths(post.id, isEn);
+const leaf = windowPrint(post,isEn);
 const categoryHref = post.data.category ? `${archiveHref}/?category=${encodeURIComponent(post.data.category)}` : archiveHref + '/';
 const backLabel = post.data.category || (isEn ? 'All posts' : '全部文章');
 // Match the newest-first ordering in the blog archive.
 const posts = (await getBlogPosts(isEn))
   .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 const postIndex = posts.findIndex(candidate => candidate.id === post.id && candidate.collection === post.collection);
+const thread = companionFor(post.id, isEn);
+const companion = thread && posts.find(candidate => candidate.id === thread.id);
 const olderPost = postIndex >= 0 ? posts[postIndex + 1] : undefined;
 const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
 ---
@@ -34,6 +42,13 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
       <nav class="article-return-links" aria-label={isEn ? 'Return links' : '返回导航'}
         data-archive={archiveHref} data-slug={postSlug(post)}>
         <a class="back-link" href={categoryHref}><Icon name="mdi:arrow-left" /><span>{backLabel}</span></a>
+        <button type="button" class="continue-post" hidden>
+          <svg width="14" height="19" viewBox="0 0 14 19" aria-hidden="true">
+            <path fill="currentColor" d="M1 1h12v17l-6-4-6 4Z" />
+            <path stroke="var(--surface)" d="M4 4h6M4 7h3"/>
+          </svg>
+          {isEn ? 'Continue reading' : '接着读'}
+        </button>
       </nav>
       <div class:list={['reading-grid', { 'reading-grid--single': directory.length === 0 }]}>
         <article class="article">
@@ -55,6 +70,14 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
             </details>
           )}
           <div class="prose article-body"><slot /></div>
+          {thread && companion && <a class="article-thread" href={archiveHref + '/' + postSlug(companion) + '/'}>
+            <span>{thread.caption}</span>
+            <strong>{companion.data.title} ↗</strong>
+          </a>}
+          {(leaf||parallels.length>0)&&<nav class="article-paths" aria-label={isEn?'Related objects':'阁中相关器物'}>
+            {leaf&&<a href={base+'/world/west/'+leaf.file} download={leaf.file} data-verse-print>{isEn?'Save the illustrated leaf':'收一张诗笺'} ↓</a>}
+            {parallels.map(link=><a href={pathHref(base+(isEn?'/en':''),link)}>{link.title} →</a>)}
+          </nav>}
           <footer class="article-end">
             {(olderPost || newerPost) && (
               <>
@@ -81,6 +104,10 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
           </footer>
           <Comments page={`/blog/${post.id}`} {isEn} />
         </article>
+        <style>
+          .article-paths{display:flex;align-items:center;flex-wrap:wrap;gap:.38em 1.7em;margin:2.8em 0 1.7em;font-size:1rem}
+          .article-paths a{color:inherit;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:6px}
+        </style>
         {directory.length > 0 && (
           <aside class="toc">
             <h2>{isEn ? 'On this page' : '文章目录'}</h2>
@@ -98,6 +125,17 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
   .article-return-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
   .article-return-links .back-link { display: inline-flex; align-items: center; gap: 9px; margin: 0; min-height: 44px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
   .article-return-links .back-link svg { width: 18px; height: 18px; flex: none; }
+  .continue-post { display: inline-flex; align-items: center; justify-content: end; gap: .55rem; min-height: 44px; color: var(--accent); font: 500 1rem/1.6 var(--font-serif); cursor: pointer; }
+  .continue-post svg { color: var(--study-gold, var(--accent)); }
+  .article-thread { display:flex; flex-wrap:wrap; align-items:baseline; gap:.35em 1.1em; margin-top:clamp(2.25rem,5vw,4rem); padding-block:.68rem; font-family:var(--font-serif); text-decoration:none; color:var(--accent); }
+  .article-thread span { font-size:.94rem; color:var(--muted); }
+  .article-thread strong { font-size:1.06rem; font-weight:500; text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:.35em; }
+  .article-thread:hover strong, .continue-post:hover { text-decoration:underline; text-underline-offset:.35em; }
+  .poetry .article-thread { justify-content:center; }
+  @media (max-width: 370px) {
+    .article-return-links { gap: 0 .8rem; }
+    .continue-post { font-size:.94rem; }
+  }
   .article-end { margin-top: clamp(3rem, 6vw, 5rem); padding-top: 1.7rem; border-top: 1px solid var(--line); }
   .article-end-title { margin: 0 0 1rem; color: var(--ink); font-family: var(--font-serif); font-size: clamp(1.3rem, 2vw, 1.65rem); font-weight: 500; }
   .article-neighbors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
@@ -126,9 +164,11 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
     .poetry .article-back-list { margin-top: .5rem; }
     .poetry .article-neighbor:hover strong { text-decoration: underline; text-underline-offset: .25em; }
   }
-  @media print { .article-return-links, .article-end { display: none; } }
+  @media print { .article-return-links, .article-end, .article-thread, .article-paths { display: none; } }
 </style>
 <script>
+  import { articleBookmark } from '../scripts/mountain-world/folio-marks';
+  import { typesetPage } from '../scripts/reading-tools';
   // Restore only known, same-language pages. Shared article links still work on their own.
   const trail = document.querySelector<HTMLElement>('.article-return-links')!;
   const { archive, slug } = trail.dataset;
@@ -153,25 +193,25 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
     }
   }
 
-  // Fit modest overflows. Keep wide matrices at reading size, horizontally scrollable.
   const body = document.querySelector<HTMLElement>('.article-body')!;
-  const formulas = Array.from(body.querySelectorAll<SVGSVGElement>('mjx-container[display="true"] > svg'));
-  if (formulas.length) {
-    const fit = () => {
-      const sizes = formulas.map(svg => [svg.width.baseVal.value, svg.parentElement!.clientWidth]);
-      formulas.forEach((svg, i) => {
-        const [width, available] = sizes[i];
-        svg.classList.toggle('fit-equation', width > available && width <= available * 1.18);
-      });
-    };
-    new ResizeObserver(fit).observe(body);
-    document.fonts.ready.then(fit);
+  if (archive && slug) {
+    articleBookmark(body, archive.replace(/\/blog$/, ''), archive + '/' + slug, trail.querySelector<HTMLButtonElement>('.continue-post')!);
   }
+  typesetPage(body,isEn);
 
   const back = document.getElementById('back-to-top')!;
   const sentinel = document.getElementById('top-sentinel')!;
-  const observer = new IntersectionObserver(([entry]) => { back.hidden = entry.isIntersecting; }, { rootMargin: '300px 0px 0px 0px' });
+  let atTop = true, atFoot = false;
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.target === sentinel) atTop = entry.isIntersecting;
+      else atFoot = entry.isIntersecting;
+    }
+    back.hidden = atTop || atFoot;
+  }, { rootMargin: '300px 0px 0px 0px' });
   observer.observe(sentinel);
+  const footer = document.querySelector('.site-footer');
+  if (footer) observer.observe(footer);
   back.addEventListener('click', () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
   const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.toc-links a'));
   const ids = [...new Set(links.map(link => decodeURIComponent(link.hash.slice(1))))];

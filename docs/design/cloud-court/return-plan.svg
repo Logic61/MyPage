@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1350" height="780" viewBox="0 0 1350 780">
+<title>留云阁 · 日轮台北侧接阶及照影轩</title>
+<rect width="1350" height="780" fill="#f5efde"/>
+<defs><pattern id="line" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 12l12-12" stroke="#c5bc9d"/></pattern></defs>
+<g fill="#263b3c" font-family="SimSun,serif" font-size="18">
+ <text x="54" y="55" font-size="28">从日轮台北面入照影轩</text>
+ <text x="644" y="56">南 ↑ 檐下回望　 /　 北 ↓ 窗外借山</text>
+ <text x="1163" y="55">立面与游线</text>
+ <path d="M52 79H1298" stroke="#b1a27f"/>
+ <g transform="translate(281 346) scale(9)" fill="#d6cfb7" stroke="#546966" stroke-width=".12">
+   <path d="M-14 6L-17 0-15-11-2-14 12-11 17-5 15 5 12 10 5 14 2 17H-2L-6 14-11 12Z"/>
+   <rect x="-6.48" y="-12.73" width="12.96" height="5.43"/>
+   <rect x="-10" y="-5.8" width="2.8" height="6.4"/><rect x="7.2" y="-5.8" width="2.8" height="6.4"/>
+   <rect x="-2.26" y="2" width="4.52" height="4.23" fill="#79998d"/>
+   <path d="M-13 5.47H-23V-7.9M0 13V34" stroke="#baad8e" stroke-width="2"/>
+   <rect x="-26.72" y="-11.62" width="7.44" height="7.44"/>
+   <circle cy="34" r="4.2"/><rect x="13.4" y="3.44" width="10.6" height="3.12"/>
+   <circle cx="26" cy="5" r="4.19"/>
+   <path d="M27.3 2.5V7.5" stroke="#9b6330" stroke-width=".5"/>
+   <path d="M26 1.25V-8.3" stroke="#b95a39" stroke-width="2.24"/>
+   <rect x="19.82" y="-16.5" width="12.36" height="8.7" fill="#daa786"/>
+   <path d="M10.14 8.86L34-1 M10.14 8.86L34 7" stroke="#a44a37" fill="none" stroke-dasharray=".6 .6"/>
+   <circle cx="10.14" cy="8.86" r=".35" fill="#a44a37"/>
+   <path d="M-23 -8V5.47H-6L0 11V33M0 11L6 5H26V-11" stroke="#326766" fill="none" stroke-width=".28"/>
+ </g>
+ <text x="46" y="219">听山亭</text><text x="253" y="219">北厅</text><text x="441" y="177">照影轩</text>
+ <text x="409" y="448">茶席视线</text><text x="542" y="404">日轮</text><text x="322" y="663">候云台</text>
+ <text x="50" y="733">上北下南　 ·　 中轴与日轮借景留空</text>
+ <path d="M606 98V728" stroke="#b1a27f"/>
+ <g transform="translate(970 147) scale(-26 26)" stroke="#556863" stroke-width=".04" fill="#dccfb6">
+  <path d="M-1.12-1H1.12V6.3H6.18V15H-6.18V6.3H-1.12Z"/>
+  <path d="M-4.8 14H4.8V7H-4.8Z" fill="#ece5d0"/>
+  <path d="M-1.8 13.6H1.8" stroke="#953d2a" stroke-width=".27"/>
+  <path d="M-1.12 0H1.12M-1.12 2.1H1.12M-1.12 3.5H1.12M-1.12 5.6H1.12" fill="none"/>
+  <rect x="3.95" y="9.5" width=".74" height="1.56" fill="#603d2b"/>
+  <rect x="-4.55" y="9" width=".42" height="2.6" fill="#70847b"/>
+  <rect x="-.45" y="9.6" width=".9" height=".68" fill="#845737"/>
+  <g stroke-width=".18" fill="none" stroke="#984028">
+   <path d="M0-1V8Q-1.4 8.5-1.4 10.5V12H3V8.4H.7L0 7" stroke-dasharray=".13 .15"/>
+   <circle cx="0" cy="8.1" r=".32"/><circle cx="3" cy="10.3" r=".32"/>
+  </g>
+ </g>
+ <text x="652" y="157">净宽 1.88 m</text><text x="1040" y="165">两段各六级</text>
+ <text x="1040" y="201">踏深 0.36 m</text><text x="1040" y="232">级高 0.15 m</text>
+ <text x="658" y="418">钢琴　　→</text><text x="1152" y="409">←　行旅册</text><text x="928" y="525">绢幕</text>
+ <text x="650" y="565">纵剖面　单位为米，实线为落脚面</text>
+ <path d="M650 620H750v5h12v5h12v5h12v5h12v5h12v5h60v5h12v5h12v5h12v5h12v5h12v5h352v28H650Z" stroke="#485e57" stroke-width="2" fill="url(#line)"/>
+ <path d="M1030 680V595H1260V680M1070 680v-39h31v39M1240 658V603" fill="none" stroke="#70573b" stroke-width="5"/>
+ <circle cx="998" cy="624" r="5" fill="#b35740"/><path d="M998 680V624L1240 605" stroke="#984028" fill="none"/>
+ <text x="660" y="610">+0.30</text><text x="834" y="638">−0.60</text><text x="972" y="740">−1.50　檐下平台</text>
+</g></svg>

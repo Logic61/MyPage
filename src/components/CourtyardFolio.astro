@@ -1,7 +1,11 @@
 ---
 import FolioGlyph from './FolioGlyph.astro';
-import { CHESS_PAVILION, COURT_OUTLINE, EAST_BRIDGE, GALLERY, HALL_STEPS, LIBRARY_ENTRY, NORTH_HALL_SETBACK, TEA_PAVILION, WING } from '../scripts/mountain-world/hall-terrace';
+import CourtAtlas from './CourtAtlas.astro';
+import Letterbox from './Letterbox.astro';
+import { LANTERN_HOUSE as house } from '../scripts/mountain-world/hall-terrace';
+import { CHESS_PAVILION, COURT_OUTLINE, EAST_BRIDGE, GALLERY, HALL_STEPS, LIBRARY_ENTRY, NORTH_HALL_SETBACK, RIDGE, TEA_PAVILION, WING } from '../scripts/mountain-world/hall-terrace';
 import { COURTYARD_POOL, FORECOURT_PLANTER } from '../scripts/mountain-world/water-court';
+import { windowPrint } from '../data/window-leaves';
 import { getBlogPosts, postDate, postDescription, postSlug } from '../utils/posts';
 
 interface Props { isEn: boolean; }
@@ -9,7 +13,10 @@ const { isEn } = Astro.props;
 const t = (zh: string, en: string) => isEn ? en : zh;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const prefix = base + (isEn ? '/en' : '');
+const { x:rx, z:rz, half:rh, halfWidth:rw, start:rs, bridgeZ:rb } = RIDGE;
+const ridgeOutline = `M${rs} ${rb-rw}H${rx+rw}V${rz+rh}H${rx+rh}V${rz-rh}H${rx-rh}V${rz+rh}H${rx-rw}V${rb+rw}H${rs}`;
 const wingCentre = (WING.inner+WING.outer)/2;
+const galleryOutline = `M${house.x-house.halfWidth} ${house.landing}V${house.z+house.halfZ}H${house.x-house.halfX}V${house.z-house.halfZ}H${house.x+house.halfX}V${house.z+house.halfZ}H${house.x+house.halfWidth}V${house.landing}`;
 const chessFootprint = Array.from({length:6}, (_,i) => {
   const {x,z,eaves,orientation} = CHESS_PAVILION, angle = orientation+i*Math.PI/3;
   return `${x+eaves*Math.cos(angle)},${z-eaves*Math.sin(angle)}`;
@@ -22,11 +29,17 @@ const tabs = [
   { id: 'cv', label: t('简历', 'CV') },
 ] as const;
 const places = [
+  { id: 'manuscript', section:null, glyph:'blog', name:t('案头手稿','Open manuscript'),place:t('北厅 · 圆光屏前','North hall · Moon screen') },
   { id: 'books', section: 'blog', glyph: 'blog', name: t('藏书架', 'Bookshelf'), place: t('西翼 · 博客', 'West wing · Writing') },
   { id: 'projects', section: 'projects', glyph: 'projects', name: t('项目', 'Projects'), place: t('东翼 · 工作案', 'East wing · Workbench') },
   { id: 'about', section: 'cv', glyph: 'cv', name: t('简历', 'CV'), place: t('北厅东壁 · 挂轴', 'North hall · Hanging scroll') },
   { id: 'bench', section: null, glyph: 'map', name: t('临崖小坐', 'Cliffside bench'), place: t('东桥南侧 · 临云茶榭', 'Tea pavilion south of the east bridge') },
+  { id: 'tiles', section: null, glyph: 'map', name: t('松下棋亭', 'Go pavilion'), place: t('西廊转角 · 棋盘边的小匣', 'West gallery · A box beside the board') },
+  { id: 'instrument', section: null, glyph: 'map', name: t('听山亭', 'Listening Pavilion'), place: t('棋亭外循木栈 · 拨动听山仪', 'Follow the western steps · Play the harmonics') },
   { id: 'sunwheel', section: null, glyph: 'map', name: t('日轮台', 'Sunwheel Terrace'), place: t('东云栈 · 临崖', 'Across the eastern skywalk') },
+  { id: 'projector', section: null, glyph:'map', name: t('照影轩','Lantern House'), place:t('日轮台北 · 下十二级木阶','Twelve steps down from Sunwheel Terrace') },
+  { id: 'chart', section:null, glyph:'projects',name:t('演算板','Drawing board'),place:t('东翼 · 浑天仪旁','East wing · By the armillary') },
+  { id: 'guestbook', section:null, glyph:'blog',name:t('来客簿','Guestbook'),place:t('临云茶榭 · 长凳北端','Tea pavilion · North cushion') },
 ] as const;
 ---
 <dialog id="folio" aria-labelledby="folio-title" data-world-reader data-tab="blog" style={`--vellum:url("${base}/world/folio-paper.webp")`}>
@@ -45,34 +58,69 @@ const places = [
         <aside class="folio-catalogue" data-reader-directory aria-label={t('藏书目录', 'Writing index')}>
           <div class="catalogue-top"><h3 data-catalogue-title>{t('藏书目录', 'Contents')}</h3><button type="button" id="hide-contents">{t('回到正文', 'Return to text')}</button></div>
           <div class="catalogue-tools">
-            <input id="find-writing" data-world-search type="search" autocomplete="off" placeholder={t('查找篇名', 'Find a title')} aria-label={t('查找篇名', 'Find a title')}/>
+            <input id="find-writing" data-world-search type="search" autocomplete="off" maxlength="100" enterkeyhint="search"
+              placeholder={t('篇名或正文', 'Title or text')} aria-label={t('查找篇名或正文', 'Find a title or passage')}/>
             <select id="category" data-world-category aria-label={t('文章分类', 'Filter by subject')}><option value="">{t('全部分类', 'All subjects')}</option>{categories.map(c => <option value={c}>{c}</option>)}</select>
           </div>
-          <div class="catalogue-list">
-            {posts.map(post => <div data-world-post><a href={`${prefix}/blog/${postSlug(post)}/`} data-world-article data-manuscript={`${base}/manuscripts/${isEn ? 'en' : 'zh'}/${postSlug(post)}/index.html`} data-slug={postSlug(post)}
-              data-alias={isEn ? `${prefix}/blog/${post.id}/` : undefined} data-category={categoryOf(post)} data-description={postDescription(post)}
-              data-date={postDate(post.data.pubDate, isEn)} data-author={post.data.author}><span>{post.data.title}</span></a></div>)}
-            <p data-world-empty hidden>{t('没有找到匹配的文章。', 'No matching titles.')}</p>
+          <div class="catalogue-picks">
+            <button type="button" data-random-page>{t('随手一翻', 'At random')}</button>
+            <span data-world-count aria-live="polite">{t(`共 ${posts.length} 篇`, `${posts.length} pages`)}</span>
           </div>
-          <span class="mw-sr-only" data-world-count aria-live="polite">{t(`共 ${posts.length} 篇`, `${posts.length} ${posts.length === 1 ? 'page' : 'pages'}`)}</span>
+          <div class="catalogue-list">
+            {posts.map(post => {
+              const leaf=windowPrint(post,isEn);
+              return <div data-world-post><a href={`${prefix}/blog/${postSlug(post)}/`} data-world-article data-post-id={post.id} data-manuscript={`${base}/manuscripts/${isEn ? 'en' : 'zh'}/${postSlug(post)}/index.html`} data-slug={postSlug(post)}
+              data-window-leaf={leaf?base+'/world/west/'+leaf.file:undefined} data-window-verse={leaf?.text}
+              data-alias={isEn ? `${prefix}/blog/${post.id}/` : undefined} data-category={categoryOf(post)} data-description={postDescription(post)}
+              data-date={postDate(post.data.pubDate, isEn)} data-author={post.data.author}><span>{post.data.title}</span></a></div>})}
+            <p data-world-empty hidden>{t('没有找到匹配的文章。', 'No matching articles.')}</p>
+          </div>
         </aside>
         <div class="folio-text-side">
-          <button type="button" id="show-contents" aria-expanded="false">{t('选篇 · 藏书目录', 'Choose a text')}</button>
+          <div class="folio-strip">
+            <button type="button" id="show-contents" aria-expanded="false">{t('选篇', 'Index')}</button>
+            <button type="button" data-trail-back hidden>{t('回读', 'Back')}</button>
+            <button type="button" data-chapters-toggle aria-expanded="false" aria-controls="folio-chapters" hidden>{t('篇内目录', 'Outline')}</button>
+            <button type="button" data-to-start>{t('篇首', 'Top')}</button>
+            <button type="button" data-share>{t('复制链接', 'Copy link')}</button>
+            <span class="mw-sr-only" role="status" data-copy-status></span>
+            <nav id="folio-chapters" aria-label={t('篇内目录', 'Article outline')} hidden></nav>
+            <div class="folio-progress" aria-hidden="true"></div>
+          </div>
+          <nav class="found-lines" data-found hidden aria-label={t('找到的段落','Matching passages')}>
+            <q data-found-query></q><span aria-live="polite" data-found-count></span>
+            <button type="button" data-found-previous aria-label={t('上一处','Previous passage')}>↑</button>
+            <button type="button" data-found-next aria-label={t('下一处','Next passage')}>↓</button>
+            <button type="button" data-found-clear aria-label={t('收起匹配标记','Clear highlighted passages')}>×</button>
+          </nav>
           <div id="folio-reading" data-reader-scroll tabindex="0" role="region" aria-label={t('卷轴正文', 'Manuscript text')}>
             <div id="folio-document">
               <header class="document-title"><p id="rubric"></p><h2 id="reading-title" data-reader-title></h2><p id="byline"></p></header>
               <div id="folio-body" class="scroll-prose" data-reader-article></div>
               <p data-reader-status role="status" hidden></p>
-              <nav id="reading-neighbours" aria-label={t('相邻文章', 'Adjacent articles')} hidden><button type="button" id="newer"></button><button type="button" id="older"></button></nav>
-              <div class="folio-links">
+              <nav data-paper-paths class="map-supplement" aria-label={t('阁中相关器物','Related objects')} hidden></nav>
+              <nav data-companion aria-label={t('相连的篇目', 'Related reading')} hidden></nav>
+              <nav id="reading-neighbours" aria-label={t('相邻文章', 'Adjacent articles')} hidden><button type="button" id="older"></button><button type="button" id="newer"></button></nav>
+              <div class="folio-elsewhere">
                 <a class="folio-original" data-reader-original href={`${prefix}/blog/`} target="_blank" rel="noopener noreferrer">{t('打开原页 ↗', 'Open original ↗')}</a>
                 <a class="folio-original folio-comments-link" data-reader-comments href={`${prefix}/blog/#comments`} target="_blank" rel="noopener noreferrer">{t('前往留言 ↗', 'Comments ↗')}</a>
+                <a data-legacy-comments target="_blank" rel="noopener noreferrer" hidden>{t('旧站留言 ↗', 'Comments on the original blog ↗')}</a>
               </div>
+              <Letterbox {isEn} hidden/>
             </div>
             <section id="folio-map" hidden>
-              <header class="document-title"><h2>{t('云庭平面图','Plan of the courtyard')}</h2></header>
+              <header class="document-title atlas-head">
+                <h2>{t('云庭游图','The cloud court')}</h2>
+                <nav aria-label={t('图式','Map style')}>
+                  <button type="button" data-map-view="atlas" aria-pressed="true">{t('山水','Landscape')}</button>
+                  <button type="button" data-map-view="plan" aria-pressed="false">{t('平面','Plan')}</button>
+                </nav>
+              </header>
               <div class="map-layout">
-                <svg class="floorplan" viewBox="-19 -19 56 62" aria-label={t('北为书斋，南为候云台，东为日轮台。金色标记为当前位置。','The study is north, Cloudwatch Landing south and Sunwheel Terrace east. Gold marks your position.')}>
+                <div class="atlas-page">
+                  <CourtAtlas {isEn}/>
+                <div data-plan hidden>
+                <svg class="floorplan" viewBox="-33 -21 69 64" aria-label={t('西北为听山亭，北为书斋，南为候云台，东为日轮台，向北下至照影轩。金色标记为当前位置。','The study stands between the Listening Pavilion and the Lantern House. Take the north stair on Sunwheel Terrace to reach the Lantern House. Gold marks your position.')}>
                   <defs><pattern id="hatch" width=".8" height=".8" patternUnits="userSpaceOnUse"><path d="m0 .8.8-.8" stroke="currentColor" stroke-width=".12" opacity=".35"/></pattern></defs>
                   <g fill="none" stroke="currentColor" stroke-width=".2" stroke-linejoin="round">
                     <polygon points={COURT_OUTLINE.map(p=>p.join(',')).join(' ')} fill="#c6bfa32b"/>
@@ -103,6 +151,10 @@ const places = [
                     <rect x={COURTYARD_POOL.x0} y={COURTYARD_POOL.z0} width={COURTYARD_POOL.x1-COURTYARD_POOL.x0} height={COURTYARD_POOL.z1-COURTYARD_POOL.z0} fill="#8fa99c9c"><title>{t('天光水庭 · 方荷池','Water court · Lotus pond')}</title></rect>
                     <g><title>{t('松下棋亭','Pine chess pavilion')}</title><polygon points={chessFootprint}/>
                       <rect x={CHESS_PAVILION.boardX-.705} y={CHESS_PAVILION.boardZ-.64} width="1.41" height="1.28" fill="url(#hatch)" stroke-width=".12"/></g>
+                    <a href="#instrument" data-world-destination="instrument" aria-label={t('指路至听山亭','Guide me to the Listening Pavilion')}>
+                      <path d={ridgeOutline} fill="url(#hatch)"/>
+                      <path d="M-24.2 -9h2.4M-25 -7.8v1.4" stroke-width=".56"/>
+                    </a>
                     <a href="#bench" data-world-destination="bench" aria-label={t('指路至临云茶榭','Guide me to the tea pavilion')}>
                       <title>{t('临云茶榭 · 观山坐榻','Cloudview tea pavilion and bench')}</title>
                       <rect x={TEA_PAVILION.x-TEA_PAVILION.eaveHalfX} y={TEA_PAVILION.z-TEA_PAVILION.eaveHalfZ}
@@ -111,18 +163,35 @@ const places = [
                         transform={`translate(${TEA_PAVILION.benchX} ${TEA_PAVILION.benchZ}) rotate(${-TEA_PAVILION.benchYaw*180/Math.PI})`}/>
                     </a>
                     <circle cx="0" cy="34" r="4.2" fill="url(#hatch)"/>
+                    <a href="#projector" data-world-destination="projector" aria-label={t('指路至照影轩','Guide me to the Lantern House')}>
+                      <path d={galleryOutline} fill="url(#hatch)"/>
+                      {house.flights.map(flight=>Array.from({length:flight.count},(_,i)=>
+                        <path d={`M${house.x-house.halfWidth} ${flight.edge-i*house.tread}h${2*house.halfWidth}`} stroke-width=".09"/>))}
+                      <path d="M24.2 -15.4h3.6 M26 -11.8v.8 M30.8 -13.1v1.6 M21 -13.4v2.5" stroke-width=".54"/>
+                    </a>
                     <a href="#sunwheel" data-world-destination="sunwheel" aria-label={t('指路至日轮台','Guide me to Sunwheel Terrace')}>
                       <circle cx="26" cy="5" r="4.3" fill="url(#hatch)"/><circle cx="26" cy="5" r="2.55"/>
                     </a>
                   </g>
-                  <g class="map-labels" style="font-size: 1.85px"><text x="0" y="-15.5">N</text><text x={-wingCentre} y="-3.5">{t('藏书','Library')}</text><text x={wingCentre} y="-3.5">{t('工作案','Workbench')}</text><text x="26" y="12">{t('日轮台','Sunwheel Terrace')}</text><text x="0" y="41.1">{t('候云台','Cloudwatch Landing')}</text></g>
+                  <g class="map-labels" style="font-size: 1.85px"><text x={rx} y={rz-rh-1.3}>{t('听山亭','Listening')}</text><text x="0" y="-15.5">N</text><text x={-wingCentre} y="-3.5">{t('藏书','Library')}</text><text x={wingCentre} y="-3.5">{t('工作案','Workbench')}</text><text x="26" y="12">{t('日轮台','Sunwheel Terrace')}</text><text x="0" y="41.1">{t('候云台','Cloudwatch Landing')}</text></g>
+                  <g class="map-labels" style="font-size:1.85px"><text x={house.x} y={house.z-house.halfZ-1.3}>{t('照影轩','Lantern House')}</text></g>
                   <g id="map-player" transform="translate(0 34) scale(.17)"><circle r="3.5"/><path d="M0-10l-3.2 5.8h6.4z"/></g>
                 </svg>
+                </div>
+                  <nav class="map-supplement" aria-label={t('直接翻阅','Open directly')}>
+                    <a href={prefix+'/studio/#cabinet/projector'} data-cabinet-link="projector">{t('映影录','Films')}</a>
+                    <a href={prefix+'/studio/#cabinet/album'} data-cabinet-link="album">{t('行旅册','Travel')}</a>
+                    <a href={prefix+'/studio/#cabinet/piano'} data-cabinet-link="piano">{t('试琴','Piano')}</a>
+                    <a href={prefix+'/studio/#cabinet/study'} data-cabinet-link="study">{t('演算','Study')}</a>
+                    <a href={prefix+'/studio/#cabinet/letters'} data-cabinet-link="letters">{t('来客簿','Guestbook')}</a>
+                  </nav>
+                </div>
                 <div class="map-directory">{places.map(p => <div>
                   {p.section ? <a href={`${prefix}/${p.section}/`} data-section-link={p.section}><FolioGlyph name={p.glyph}/><span><strong>{p.name}</strong><small>{p.place}</small></span></a>
                     : <span class="map-bench"><FolioGlyph name={p.glyph}/><span><strong>{p.name}</strong><small>{p.place}</small></span></span>}
                   <button type="button" data-world-destination={p.id} aria-label={t('指路至','Guide me to ') + p.name}>{t('指路','Guide me')}</button>
-                </div>)}</div>
+                </div>)}
+                </div>
               </div>
             </section>
           </div>
@@ -131,4 +200,19 @@ const places = [
     </div>
     <div class="scroll-rod lower" aria-hidden="true"></div>
   </div>
+  <dialog class="folio-album" aria-label={t('行旅照片', 'Travel photographs')}>
+    <header>
+      <span data-album-title></span>
+      <button type="button" data-album-close autofocus>{t('放回书页', 'Back to page')} ×</button>
+    </header>
+    <figure>
+      <img data-album-photo alt=""/>
+      <figcaption data-album-caption></figcaption>
+    </figure>
+    <footer>
+      <button type="button" data-album-prev>{t('上一张', 'Previous')}</button>
+      <span data-album-count role="status"></span>
+      <button type="button" data-album-next>{t('下一张', 'Next')}</button>
+    </footer>
+  </dialog>
 </dialog>

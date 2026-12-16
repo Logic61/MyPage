@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { prepareSurfacePixels } from '../src/scripts/mountain-world/prepare-surfaces.ts';
+import { prepareSurfacePixels, prepareTerraces } from '../src/scripts/mountain-world/prepare-surfaces.ts';
 
 test('courtyard textures transfer once and release the worker on completion, failure or early exit', async t => {
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -63,6 +63,19 @@ test('courtyard textures transfer once and release the worker on completion, fai
   assert.equal(await abandoned, undefined);
   assert.deepEqual(workers.slice(-2).map(w => w.stops), [1, 1]);
 
+  const leaving = new AbortController();
+  const planting = prepareTerraces(leaving.signal, true);
+  assert.equal(worker.batch, true);
+  leaving.abort();
+  worker.onmessage({data:{beds:[],colliders:[]}});
+  assert.equal(await planting, undefined);
+  assert.equal(worker.stops, 1, 'Closing the courtyard during transfer terminates its worker exactly once.');
+  const planted = prepareTerraces(new AbortController().signal, false);
+  const value = {beds:[], colliders:[],coarse:false};
+  worker.onmessage({data:value});
+  assert.equal(await planted,value);
+  assert.equal(worker.stops,1);
   delete globalThis.Worker;
+  assert.equal(await prepareTerraces(new AbortController().signal,false), undefined);
   assert.equal(await prepareSurfacePixels(new AbortController().signal), undefined);
 });

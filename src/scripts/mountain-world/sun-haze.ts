@@ -14,6 +14,7 @@ export function addSunHaze(output: OutputPass, camera: THREE.PerspectiveCamera, 
     eyeMatrix: { value: camera.matrixWorld },
     toSun: { value: sun.shadow.matrix },
     sunDir: { value: sun.position.clone().sub(sun.target.position).normalize() },
+    beamColour: { value: sun.color.clone() },
     scatter: { value: 0 },
   };
   Object.assign(output.material.uniforms, u);
@@ -23,7 +24,7 @@ export function addSunHaze(output: OutputPass, camera: THREE.PerspectiveCamera, 
       /* glsl */ `
     uniform sampler2D courtDepth, sunMap;
     uniform mat4 fromClip, eyeMatrix, toSun;
-    uniform vec3 sunDir;
+    uniform vec3 sunDir, beamColour;
     uniform float scatter;
     vec3 lightInAir(vec3 linearRGB) {
       if(scatter<.5) return linearRGB;
@@ -46,8 +47,9 @@ export function addSunHaze(output: OutputPass, camera: THREE.PerspectiveCamera, 
       }
       float mu=max(0.,dot(ray,sunDir));
       float air=travel*(.00175+.004*pow(mu,4.));
-      float glare=(.21*pow(mu,16.)+2.8*pow(mu,550.))*smoothstep(17.,31.,travel);
-      vec3 beam=vec3(1.,.773,.448)*(air+glare)*visible/16.;
+      float daylight=smoothstep(.10,.46,beamColour.r);
+      float glare=daylight*(.21*pow(mu,16.)+2.8*pow(mu,550.))*smoothstep(17.,31.,travel);
+      vec3 beam=beamColour*(air+glare)*visible/16.;
       return linearRGB*exp(-.0022*travel)+beam;
     }
     void main() {
@@ -61,6 +63,8 @@ export function addSunHaze(output: OutputPass, camera: THREE.PerspectiveCamera, 
   `,
     );
   return (depth: THREE.Texture | null, detailed: boolean) => {
+    u.sunDir.value.subVectors(sun.position, sun.target.position).normalize();
+    u.beamColour.value.copy(sun.color).multiplyScalar(sun.intensity / 4.65);
     u.courtDepth.value = depth;
     u.sunMap.value = sun.shadow.map?.texture ?? null;
     u.scatter.value = detailed && depth && u.sunMap.value ? 1 : 0;

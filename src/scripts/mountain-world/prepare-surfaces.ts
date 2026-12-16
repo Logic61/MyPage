@@ -1,4 +1,5 @@
 import type { PreparedSurfaces } from './surface-pixels';
+import type { Garden } from './terrace-garden';
 
 export type SurfaceBatch = 'all' | 'stonework' | 'finishes';
 
@@ -13,17 +14,30 @@ export async function prepareSurfacePixels(signal: AbortSignal): Promise<Prepare
   return stone;
 }
 
-function generateBatch(signal: AbortSignal, batch: SurfaceBatch): Promise<PreparedSurfaces | undefined> {
+function generateBatch(signal: AbortSignal, batch: SurfaceBatch) {
+  return prepare<PreparedSurfaces>(signal, batch, () =>
+    new Worker(new URL('./surface-worker.ts', import.meta.url), { type: 'module' }));
+}
+
+export function prepareTerraces(signal: AbortSignal, coarse: boolean) {
+  return prepare<Garden>(signal, coarse, () =>
+    new Worker(new URL('./garden-worker.ts', import.meta.url), { type: 'module' }));
+}
+
+function prepare<T>(signal: AbortSignal, batch: SurfaceBatch | boolean, create: () => Worker): Promise<T | undefined> {
   return new Promise(resolve => {
     if (signal.aborted) { resolve(undefined); return; }
     let worker: Worker;
     try {
-      worker = new Worker(new URL('./surface-worker.ts', import.meta.url), { type: 'module' });
+      worker = create();
     } catch {
       resolve(undefined);
       return;
     }
-    function finish(maps?: PreparedSurfaces) {
+    let done = false;
+    function finish(maps?: T) {
+      if (done) return;
+      done = true;
       window.removeEventListener('pagehide', onHide);
       signal.removeEventListener('abort', cancel);
       worker.terminate();
@@ -33,7 +47,7 @@ function generateBatch(signal: AbortSignal, batch: SurfaceBatch): Promise<Prepar
     function onHide(event: PageTransitionEvent) {
       if (!event.persisted) finish();
     }
-    worker.onmessage = (event: MessageEvent<PreparedSurfaces>) => finish(event.data);
+    worker.onmessage = (event: MessageEvent<T>) => finish(event.data);
     worker.onerror = () => finish();
     worker.onmessageerror = () => finish();
     window.addEventListener('pagehide', onHide);

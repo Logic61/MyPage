@@ -9,6 +9,8 @@ interface Shoot {
   motion: { at: number; x: number; z: number; strength: number }[];
   parts: { mesh: THREE.InstancedMesh; index: number; rest: THREE.Matrix4 }[];
   tilted: boolean;
+  form?:'flower'|'pod'|'blade';
+  dormancy?:number;
 }
 
 function leafBlade(phase: number) {
@@ -93,6 +95,7 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
   planting.name = 'Lotus shoots rooted in the pool bed';
   if (!fallback) planting.userData.authoredDomain='lotus';
   planting.userData.dynamic = planting.userData.pondPlant = true;
+  const frost=planting.userData.frost={value:0};
   parent.add(planting);
   const shoots: Shoot[] = [];
   const models: { shoot: Shoot; group: THREE.Group }[] = [];
@@ -123,6 +126,7 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
   }
   function blossom(x: number, y: number, z: number, phase: number, bud: boolean) {
     stem(x,y+.006,z,.036);
+    shoots[shoots.length-1].form='flower';
     const specimen=organ(bud?'Lotus_Bud':'Lotus_Blossom',x,y,z);
     if (specimen) {
       specimen.rotation.set(0,phase,bud?.09*phase:0,'YXZ');
@@ -151,6 +155,7 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
   }
   function seedHead(x:number,y:number,z:number,heading:number) {
     stem(x,y+.008,z,.047);
+    shoots[shoots.length-1].form='pod';
     const specimen=organ('Lotus_Receptacle',x,y,z);
     if (specimen) {
       specimen.rotation.set(.41,heading,.12,'YXZ'); specimen.scale.setScalar(1.57);
@@ -220,11 +225,13 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
     }
   }
   function update(dt: number, reducedMotion = false) {
-    if (dt <= 0 && !reducedMotion) return;
+    if (dt <= 0 && !reducedMotion && (shoots[0]?.dormancy??0)===frost.value) return;
     elapsed += dt;
     for (const shoot of shoots) {
       if (reducedMotion) shoot.motion.length = 0;
-      if (!shoot.motion.length && !shoot.tilted) continue;
+      const winter=(shoot.dormancy??0)!==frost.value;
+      if (!shoot.motion.length && !shoot.tilted && !winter) continue;
+      shoot.dormancy=frost.value;
       let tiltX = 0, tiltZ = 0, lift = 0;
       const height = shoot.tip.y-shoot.root.y;
       for (let i = shoot.motion.length-1; i >= 0; i--) {
@@ -238,11 +245,19 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
       }
       const angle = Math.hypot(tiltX,tiltZ);
       const moved = angle > .0001 || Math.abs(lift) > .0001;
-      if (!moved && !shoot.tilted) continue;
+      if (!moved && !shoot.tilted && !winter) continue;
       shoot.tilted = moved;
       if (moved && angle > .0001) rotation.setFromAxisAngle(axis.set(tiltX/angle,0,tiltZ/angle),Math.min(.42,angle));
       else rotation.identity();
       scale.set(1,1 + (moved ? THREE.MathUtils.clamp(lift/height,-.19,.19) : 0),1);
+      // The flowers sink to the bed. Leave a little dry folded foliage and
+      // the two dark seed heads, all still hinged to their original roots.
+      if(frost.value>0 && shoot.form!=='pod') {
+        const standing=shoot.form==='blade'&&height>.19;
+        const width=1-frost.value*(shoot.form==='flower'?.99:standing?.17:.62);
+        scale.x=scale.z=width;
+        scale.y*=1-frost.value*(shoot.form==='flower'?.986:standing?.21:.46);
+      }
       bend.compose(shoot.root,rotation,scale);
       for (const part of shoot.parts) {
         part.mesh.setMatrixAt(part.index,instance.multiplyMatrices(bend,part.rest));
@@ -268,6 +283,7 @@ export function createLotusPlanting(parent: THREE.Group, geometries: Set<THREE.B
       patches.forEach(([dx,dz,r,h],j)=>{
         const px=side*dx,pz=dz;
         stem(px,h,pz,side*.027);
+        shoots[shoots.length-1].form='blade';
         const m=organ('Lotus_Dish_'+(1+j%3),px,h,pz) ?? place(fallback!.leaves[j%3],fallback!.blade,px,h,pz);
         const standing=h>.4;
         m.scale.set(r,r*(standing?1.7:.55),r); m.rotation.set(standing?.17:.026,j*2.39*side,(standing?.24:.045)*Math.cos(j),'YXZ');

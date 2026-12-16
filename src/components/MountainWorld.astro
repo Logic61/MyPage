@@ -5,14 +5,25 @@ import { tracks } from '../scripts/mountain-world/music';
 import CourtyardFolio from './CourtyardFolio.astro';
 import CourtyardWelcome from './CourtyardWelcome.astro';
 import CourtyardFall from './CourtyardFall.astro';
+import CourtyardCabinet from './CourtyardCabinet.astro';
+import CourtyardPostcard from './CourtyardPostcard.astro';
+import CloudrestCover from './CloudrestCover.astro';
+import { library } from '../utils/collection';
+import { handsetPrints, printRun } from '../utils/court-prints.mjs';
+import { courtPackIndex, gardenPrints } from '../utils/court-packs.mjs';
+import { gateVerses } from '../data/gate-verses';
 import '../styles/mountain-world.css';
 import '../styles/mountain-folio.css';
+import '../styles/ink-notes.css';
 
 interface Props { isEn?: boolean; }
 const { isEn = false } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const prefix = `${base}${isEn ? '/en' : ''}`;
-const config = JSON.stringify({ isEn, prefix, base }).replace(/</g, '\\u003c');
+const catalogue=await library(isEn);
+const verses=gateVerses(catalogue.posts,isEn);
+const shared = Object.fromEntries(gardenPrints.map(file=>[file,printRun.find(plate=>plate.file===file)?.width ?? 0]));
+const config = JSON.stringify({ isEn, prefix, base, prints:catalogue.prints, packs:courtPackIndex, gardenPrints:shared, handsetPrints }).replace(/</g, '\\u003c');
 const languageHref = `${base}${isEn ? '' : '/en'}/`;
 const marks = [
   {id:'books', icon:'book-open-page-variant-outline', label:isEn ? 'Writing' : '博客', primary:true},
@@ -26,45 +37,42 @@ const marks = [
 <Layout title={isEn ? 'Cloudrest Pavilion · Shane Lorien' : '留云阁 · Shane Lorien'} section="home" spatial>
   <div class="mountain-world" data-mountain-world data-state="poster" data-language={isEn ? 'en' : 'zh'}>
     <main inert id="main-content" class="mw-stage" tabindex="-1" aria-label={isEn ? 'Explore the cloud courtyard' : '探索留云阁'}>
-      <canvas id="mountain-canvas" tabindex="0" aria-label={isEn ? 'First-person cloud courtyard. WASD to walk, Shift to run. Space to jump, or vault when facing an open window nearby. Aim with the centre dot and press E or click to interact. Click the scene to lock the mouse again. Escape to pause. On touchscreens use the left stick to walk, drag to look, and tap Jump or Vault.' : '第一人称留云阁。WASD 行走，Shift 奔跑，空格跳跃。靠近打开的窗，面向窗洞按空格翻窗。用准心瞄准，按 E 或点击交互。鼠标脱离后点击画面重新锁定。Esc 暂停。触屏使用左侧摇杆行走，拖动环顾，点右侧按钮跳跃或翻窗。'}></canvas>
+      <canvas id="mountain-canvas" tabindex="0" aria-label={isEn ? 'First-person cloud courtyard. WASD to walk, Shift to run. Space to jump, or vault when facing an open window nearby. Aim with the centre dot and press E or click to interact. Click the scene to lock the mouse again. Z to zoom, I to hide controls. Escape to pause. On touchscreens use the left stick to walk, drag to look, and tap Jump or Vault.' : '第一人称留云阁。WASD 行走，Shift 奔跑，空格跳跃。靠近打开的窗，面向窗洞按空格翻窗。用准心瞄准，按 E 或点击交互。鼠标脱离后点击画面重新锁定。Z 远眺，I 隐藏界面，Esc 暂停。触屏使用左侧摇杆行走，拖动环顾，点右侧按钮跳跃或翻窗。'}></canvas>
       <div class="mw-vignette" aria-hidden="true"></div>
     </main>
 
-    <div class="mw-arrival" data-world-arrival>
-      <picture class="mw-cover-picture">
-        <source media="(orientation: portrait)" srcset={`${base}/world/courtyard-approach-portrait.webp`} width="936" height="2026" />
-        <img class="mw-cover" src={`${base}/world/courtyard-approach.webp`} width="1920" height="1200" fetchpriority="high" alt="" />
-      </picture>
-      <h1 class="mw-cover-title" lang="en">Shane Lorien's Page</h1>
-      <div class="mw-cover-actions">
-        <button type="button" class="mw-enter-button" data-world-load>{isEn ? 'Enter the courtyard' : '走进云庭'}</button>
-        <a class="mw-read-button" href={`${prefix}/static/`}>{isEn ? 'Static site' : '静态页面'}</a>
-      </div>
-    </div>
+    <CloudrestCover {isEn}/>
     <header class="mw-header">
       <a class="mw-brand" href={`${prefix}/`} aria-label={isEn ? 'Cloudrest Pavilion · home' : '留云阁 · 首页'}>
         <span class="mw-brand-type"><strong>{isEn ? 'Cloudrest Pavilion' : '留云阁'}</strong><span>SHANE LORIEN</span></span>
       </a>
       <nav class="mw-tools" aria-label={isEn ? 'Study controls' : '书斋操作'}>
         <button type="button" class="mw-lock-button" data-world-lock aria-label={isEn ? 'Lock the mouse and aim with the centre dot' : '锁定鼠标，使用中心准心环顾与交互'}><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="5" /><path d="M12 2v4m0 12v4M2 12h4m12 0h4" /></svg><span>{isEn ? 'Lock mouse' : '锁定鼠标'}</span></button>
-        <a href={`${prefix}/blog`} class="mw-directory-button" data-world-action="directory"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h14M5 12h14M5 19h14" /></svg><span>{isEn ? 'Directory' : '目录'}</span></a>
+        <a href={`${prefix}/blog`} class="mw-directory-button" data-world-action="directory" aria-label={isEn ? 'Directory' : '目录'}><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h14M5 12h14M5 19h14" /></svg><span>{isEn ? 'Directory' : '目录'}</span></a>
         <button type="button" class="mw-tool-button" data-world-action="sound" aria-pressed="false" disabled>
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path class="mw-sound-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /><path class="mw-sound-cross" d="m16 9 5 6m0-6-5 6" /></svg>
-          <span class="mw-sr-only" data-sound-label>{isEn ? 'Background music' : '背景音乐'}</span>
+          <span class="mw-sr-only" data-sound-label>{isEn ? 'Courtyard sound' : '山中声音'}</span>
         </button>
         <button type="button" data-world-settings-open aria-haspopup="dialog"><Icon name="mdi:cog-outline" /><span>{isEn ? 'Settings' : '设置'}</span></button>
         <button type="button" class="mw-tool-button" data-world-action="reset" aria-label={isEn ? 'Return to Cloudwatch Landing' : '回到候云台'} disabled><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6" /></svg></button>
-        <label class="mw-immersive-option"><input type="checkbox" data-world-immersive aria-label={isEn ? 'Immersive mode' : '沉浸体验'} />
+        <label class="mw-immersive-option"><input type="checkbox" data-world-immersive aria-keyshortcuts="I" aria-label={isEn ? 'Immersive mode' : '沉浸体验'} />
           <Icon name="mdi:image-filter-center-focus" /><span>{isEn ? 'Immersive mode' : '沉浸体验'}</span>
         </label>
         <a class="mw-language" href={languageHref} hreflang={isEn ? 'zh-CN' : 'en'} aria-label={isEn ? 'Switch to Chinese' : 'English version'}>{isEn ? 'ZH' : 'EN'}</a>
       </nav>
     </header>
 
-    <div class="mw-loading" data-world-loading role="status">
-      <span class="mw-loading-orbit" aria-hidden="true"></span>
-      <p>{isEn ? 'A courtyard above the clouds' : '云庭有光'}</p>
-      <span data-world-model-progress>{isEn ? 'Preparing the courtyard, pages, and mountain views…' : '正在铺开庭院、纸页与山色…'}</span>
+    <div class="mw-loading" data-world-loading>
+      <div data-gate-verses={JSON.stringify(verses)} class="gate-verse">
+        <blockquote></blockquote><cite></cite>
+      </div>
+      <div class="entry-steps">
+        <i aria-hidden="true"></i>
+        <span role="status" data-world-model-progress>{isEn ? 'Preparing the courtyard…' : '正在铺开庭院…'}</span>
+        <a href={prefix+'/static/'} data-loading-journal aria-keyshortcuts="R">
+          <kbd aria-hidden="true">R</kbd>{isEn ? 'Read the journal' : '直接阅读'} →
+        </a>
+      </div>
     </div>
 
     <section class="mw-entry" data-world-entry aria-labelledby="mw-entry-title" hidden>
@@ -79,16 +87,44 @@ const marks = [
       <div class="mw-settings-head"><h2 id="mw-settings-title">{isEn ? 'Settings' : '设置'}</h2>
         <button type="button" data-world-settings-close aria-label={isEn ? 'Close settings' : '关闭设置'}>×</button></div>
       <div class="mw-settings-fields">
+          <div class="mw-take-picture">
+            <button type="button" aria-keyshortcuts="P" data-impression-take><Icon name="mdi:camera-iris"/>{isEn?'Take a picture':'留一张山色'} <kbd>P</kbd></button>
+            <button type="button" data-impression-frame hidden>{isEn?'Your frame':'看相框'} →</button>
+          </div>
+          <button type="button" data-return-day hidden>{isEn?'16:37 · Return to my settings below':'暂借 16:37 的晴光　恢复下方设置'} ↗</button>
+          <label><span>{isEn ? 'Time of day' : '山中时辰'}</span>
+            <select data-world-hour>
+              <option value="auto">{isEn ? 'Local time' : '随本地时间'}</option>
+              <option value="6.4">{isEn ? 'Dawn' : '破晓'}</option>
+              <option value="12">{isEn ? 'Noon' : '正午'}</option>
+              <option value="17.9">{isEn ? 'Dusk' : '薄暮'}</option>
+              <option value="22">{isEn ? 'Night' : '夜深'}</option>
+            </select>
+          </label>
+          <label><span>{isEn ? 'Weather' : '山中天气'}</span>
+            <select data-world-weather>
+              <option value="auto">{isEn ? 'By season' : '随节候'}</option>
+              <option value="clear">{isEn ? 'Clear' : '晴明'}</option>
+              <option value="mist">{isEn ? 'Mist' : '山岚'}</option>
+              <option value="rain">{isEn ? 'Rain' : '檐雨'}</option>
+              <option value="snow">{isEn ? 'Snow' : '落雪'}</option>
+            </select>
+          </label>
           <label><span>{isEn ? 'Picture' : '画面'}</span><select data-world-quality><option value="detail">{isEn ? 'Detailed' : '细致'}</option><option value="smooth">{isEn ? 'Smooth' : '流畅'}</option></select></label>
           <label><span>{isEn ? 'Look sensitivity' : '视角灵敏度'}</span><input type="range" min="0.4" max="1.8" step="0.1" value="1" data-world-sensitivity /></label>
           <label class="mw-bob-option"><span>{isEn ? 'Gentle walking motion' : '轻微行走起伏'}</span><input type="checkbox" data-world-bob /></label>
           <label><span>{isEn ? 'Show guide labels' : '显示导览标签'}</span><input type="checkbox" data-world-guide-labels checked /></label>
-        <label><span>{isEn ? 'Background track' : '背景曲目'}</span>
+        <label><span>{isEn ? 'Courtyard sound' : '山中声音'}</span><input type="checkbox" data-world-audio /></label>
+        <label><span>{isEn ? 'Nature & steps' : '山声与脚步'}</span><input type="range" min="0" max="100" value="60" data-world-ambience /></label>
+        <label><span>{isEn ? 'Music' : '背景曲目'}</span>
           <select data-world-track>
+            <option value="quiet">{isEn ? 'Nature only' : '只听山声'}</option>
             <option value="shuffle">{isEn ? 'Shuffle' : '随机播放'}</option>
             {tracks.map(track => <option value={track.file}>{isEn ? track.nameEn : track.name}</option>)}
           </select>
         </label>
+        <label><span>{isEn ? 'Music volume' : '乐曲音量'}</span><input type="range" min="0" max="100" value="36" data-world-volume /></label>
+        <button type="button" data-guide-again>{isEn ? 'Map and controls' : '重看入山小引'} →</button>
       </div>
     </dialog>
     <nav class="mw-waymarks" data-world-marks aria-label={isEn ? 'Courtyard landmarks' : '庭中去处'}>
@@ -97,6 +133,8 @@ const marks = [
         <span class="mw-mark-symbol"><Icon name={'mdi:' + mark.icon} /></span><span class="mw-mark-label">{mark.label}</span>
       </button>)}
     </nav>
+    <button type="button" data-world-scope class="mw-scope" aria-pressed="false" aria-keyshortcuts="Z"
+      aria-label={isEn ? 'Telescope' : '望远镜'}><Icon name="mdi:telescope" /><Icon name="mdi:piano" /></button>
     <div class="mw-reticle" data-world-reticle aria-hidden="true"><span></span></div>
     <div class="mw-thumbstick" data-world-stick role="group" aria-label={isEn ? 'Drag to walk' : '拖动摇杆行走'}><span class="mw-thumbstick-ring"></span><span class="mw-thumbstick-knob" data-world-stick-thumb></span></div>
     <button type="button" class="mw-jump" data-world-jump aria-keyshortcuts="Space" aria-label={isEn ? 'Jump or vault' : '跳跃或翻窗'}>
@@ -111,15 +149,15 @@ const marks = [
         <p class="mw-eyebrow">{isEn ? 'Beyond the clouds' : '云深处，灯尚明'}</p>
         <h1 id="mw-fallback-title">{isEn ? 'Come in. Stay a while.' : '留云阁'}</h1>
         <p data-world-failure>{isEn ? 'The 3D scene is unavailable in this browser. The writing is still here.' : '此浏览器暂时无法展开三维场景，仍可直接翻阅这里的文字。'}</p>
-        <nav aria-label={isEn ? 'Read the site' : '直接阅读'}><a href={`${prefix}/static/`}>{isEn ? 'Static site' : '静态页面'}</a><a href={`${prefix}/blog`}>{isEn ? 'Read the blog' : '翻阅文章'}</a><a href={`${prefix}/projects`}>{isEn ? 'Projects' : '查看项目'}</a><a href={`${prefix}/cv`}>{isEn ? 'About & CV' : '关于我'}</a></nav>
+        <nav aria-label={isEn ? 'Read the site' : '直接阅读'}><a href={`${prefix}/static/`}>{isEn ? 'Static site' : '静态页面'}</a><a href={prefix+'/studio/'}>{isEn?'Collection':'阁中藏'}</a><a href={`${prefix}/blog/`} data-world-action="directory">{isEn ? 'Read the blog' : '翻阅文章'}</a><a href={`${prefix}/projects`}>{isEn ? 'Projects' : '查看项目'}</a><a href={`${prefix}/cv`}>{isEn ? 'About & CV' : '关于我'}</a></nav>
       </div>
     </section>
 
     <footer class="mw-hud">
       <div class="mw-place"><span class="mw-place-overline">{isEn ? 'YOU ARE HERE' : '此刻所在'}</span><strong data-world-location>{isEn ? 'Cloudwatch Landing' : '候云台'}</strong><span class="mw-place-note">{isEn ? 'Take your time.' : '此间无事，随意走走。'}</span></div>
       <div class="mw-hint" data-world-hint role="status" hidden>
-        <p class="mw-hint-desktop"><span><kbd>WASD</kbd> {isEn ? 'walk' : '行走'}</span><span class="mw-look-locked">{isEn ? 'Mouse to look' : '鼠标环顾'}</span><span class="mw-look-pointer">{isEn ? 'Drag or move to the edge to look' : '拖动或靠边环顾'}</span><span class="mw-look-pending">{isEn ? 'Locking the mouse…' : '正在锁定鼠标…'}</span><span><kbd>Shift</kbd> {isEn ? 'run' : '奔跑'}</span><span><kbd>{isEn ? 'Space' : '空格'}</kbd> {isEn ? 'jump / vault' : '跳跃／翻窗'}</span><span><kbd>Esc</kbd> {isEn ? 'pause' : '暂停'}</span></p>
-        <p class="mw-hint-touch">{isEn ? 'Left stick to walk · drag to look · tap Jump, Vault, or an object prompt' : '左侧行走 · 拖动环顾 · 轻触跳跃、翻窗或物件提示'}</p>
+        <p class="mw-hint-desktop"><span><kbd>WASD</kbd> {isEn ? 'walk' : '行走'}</span><span class="mw-look-locked">{isEn ? 'Mouse to look' : '鼠标环顾'}</span><span class="mw-look-pointer">{isEn ? 'Drag or move to the edge to look' : '拖动或靠边环顾'}</span><span class="mw-look-pending">{isEn ? 'Locking the mouse…' : '正在锁定鼠标…'}</span><span><kbd>Shift</kbd> {isEn ? 'run' : '奔跑'}</span><span><kbd>{isEn ? 'Space' : '空格'}</kbd> {isEn ? 'jump / vault' : '跳跃／翻窗'}</span><span><kbd>Z</kbd> {isEn ? 'zoom' : '远眺'}</span><span><kbd>I</kbd> {isEn ? 'hide controls' : '隐显界面'}</span><span><kbd>Esc</kbd> {isEn ? 'pause' : '暂停'}</span></p>
+        <p class="mw-hint-touch">{isEn ? 'Left stick to walk · drag to look · tap an object' : '左侧行走 · 拖动环顾 · 轻触物件'}</p>
         <button type="button" data-world-action="dismiss-hint" aria-keyshortcuts="H" title={isEn ? 'Dismiss (H)' : '收起提示（H）'} aria-label={isEn ? 'Dismiss movement guide' : '收起操作提示'}>×</button>
       </div>
       <button type="button" class="mw-map-button" data-world-action="map"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="m5 9 8-3 10 3 8-3v22l-8 3-10-3-8 3V9Zm8-3v22m10-19v22" /><path d="m9 20 9-6 9 7" stroke-dasharray="2 3" /></svg><span>{isEn ? 'Around here' : '山居小引'}</span></button>
@@ -129,35 +167,80 @@ const marks = [
     <button type="button" class="mw-stand" data-world-stand aria-keyshortcuts="E" aria-label={isEn ? 'Stand up' : '起身'} hidden><Icon name="mdi:arrow-up" /><kbd>E</kbd><span>{isEn ? 'Stand up' : '起身'}</span></button>
     <CourtyardFall {isEn}/>
     <CourtyardFolio {isEn}/>
+    <CourtyardCabinet {catalogue} {isEn}/>
+    <CourtyardPostcard {isEn}/>
     <CourtyardWelcome {isEn}/>
     <script is:inline type="application/json" id="mountain-world-config" set:html={config}></script>
   </div>
   <noscript><style is:inline>[data-world-load]{display:none!important}</style></noscript>
   <script>
-    import { prepareSurfacePixels } from '../scripts/mountain-world/prepare-surfaces';
+    import { prepareSurfacePixels, prepareTerraces } from '../scripts/mountain-world/prepare-surfaces';
     import { createAmbience } from '../scripts/mountain-world/music';
     import { createCourtyardMouseLock } from '../scripts/mountain-world/pointer-lock';
     import { hasSeenWelcome, loadWelcomeImages } from '../scripts/mountain-world/welcome-visit';
     import { prepareEntryArt } from '../scripts/mountain-world/entry-art';
     import { requestModelFiles } from '../scripts/mountain-world/model-downloads';
     const courtyard = document.querySelector<HTMLElement>('[data-mountain-world]');
+    // A copied fragment should still open on devices with no 3D support.
+    // This small, optional reader has no import of the Three.js runtime.
+    const shared=async()=>{
+      if(courtyard?.dataset.state!=='poster'||!/^#(folio|cabinet)\//.test(location.hash))return;
+      try{
+        const {openSharedPage}=await import('../scripts/mountain-world/ui');
+        openSharedPage(courtyard);
+        window.removeEventListener('hashchange',shared);
+      }catch{ /* The ordinary static and studio links remain available. */ }
+    };
+    window.addEventListener('hashchange',shared);
+    void shared();
     courtyard?.querySelector<HTMLButtonElement>('[data-world-load]')?.addEventListener('click', async event => {
+      window.removeEventListener('hashchange',shared);
       courtyard.dataset.state = 'loading';
+      const arrival = courtyard.querySelector<HTMLElement>('[data-world-arrival]')!;
+      const gate = courtyard.querySelector<HTMLElement>('[data-gate-verses]')!;
+      const lines: { title:string; text:string; key:string }[]=JSON.parse(gate.dataset.gateVerses!);
+      const plate=arrival.dataset.plate??'day';
+      const desired=plate.startsWith('snow')?'snow':plate==='night'?'moon':plate==='dusk'?'rose':
+        plate==='mist'?'sky':plate.startsWith('rain')?'seeds':['sky','seeds','brooks'][new Date().getDate()%3];
+      const quote=lines.find(v=>v.key===desired)??lines[0];
+      if (quote) {
+        gate.querySelector('blockquote')!.textContent=quote.text;
+        gate.querySelector('cite')!.textContent=document.documentElement.lang.startsWith('en')?quote.title:'《'+quote.title+'》';
+      }
+      courtyard.dataset.entryTone=arrival.dataset.tone;
       const canvas = courtyard.querySelector<HTMLCanvasElement>('#mountain-canvas')!;
+      // Acquire the *actual* canvas with the same attributes as the renderer.
+      // Unsupported devices can still open the reader without transferring
+      // the GLBs, texture bank, GPU shaders, or a second WebGL context.
+      let supported=false;
+      try{
+        supported=!!canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
+      }catch{}
+      if(!supported){
+        courtyard.dataset.state='failed';
+        courtyard.querySelector<HTMLElement>('[data-world-fallback]')!.hidden=false;
+        try{
+          const {openSharedPage}=await import('../scripts/mountain-world/ui');
+          openSharedPage(courtyard,'WebGL2 could not be initialized.');
+        }catch{ /* The fallback itself has only ordinary links. */ }
+        return;
+      }
       const mouseLock = createCourtyardMouseLock(courtyard, canvas);
       if (event.detail > 0) mouseLock.remember(event.clientX, event.clientY);
       const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       const ambience = createAmbience(base, () => courtyard.dispatchEvent(new Event('mountain-music-error')));
-      let sound = true;
+      let sound = false;
       try {
-        sound = localStorage.getItem('mountain-study:music') !== 'off';
-        ambience.select(localStorage.getItem('mountain-study:track') || 'shuffle');
+        sound = localStorage.getItem('mountain-study:music') === 'on';
+        ambience.select(localStorage.getItem('mountain-study:track') || 'quiet');
+        const levels = JSON.parse(localStorage.getItem('mountain-first-person:preferences') || '{}');
+        ambience.setLevels(levels?.nature, levels?.music);
       } catch {}
       if (sound) ambience.toggle();
       // Mouse lock and audio playback both use the original entrance gesture.
       // First-time visitors use their next click to leave the guide and capture the mouse.
       if (hasSeenWelcome()) {
-        if (!matchMedia('(pointer: coarse)').matches && canvas.requestPointerLock) mouseLock.start();
+        if (!courtyard.dataset.entryPath && !matchMedia('(pointer: coarse)').matches && canvas.requestPointerLock) mouseLock.start();
       } else {
         const guide = courtyard.querySelector<HTMLDialogElement>('[data-world-welcome]')!;
         loadWelcomeImages(guide, 'low');
@@ -165,14 +248,24 @@ const marks = [
       const releaseLock = () => { if (document.pointerLockElement === canvas) document.exitPointerLock(); };
       const pending = new AbortController();
       const surfaces = new AbortController();
+      // Returning visitors may have granted pointer lock on the gate.
+      // Keep a keyboard exit to the journal while the GPU is working.
+      document.addEventListener('keydown', event => {
+        if (courtyard.dataset.state !== 'loading' || event.defaultPrevented || event.repeat || event.isComposing ||
+          event.key.toLowerCase() !== 'r' || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+        event.preventDefault();
+        releaseLock();
+        courtyard.querySelector<HTMLAnchorElement>('[data-loading-journal]')?.click();
+      }, {signal:surfaces.signal});
       const surfacePixels = prepareSurfacePixels(surfaces.signal);
       const progress = courtyard.querySelector<HTMLElement>('[data-world-model-progress]');
       const english = document.documentElement.lang.startsWith('en');
+      const {packs}=JSON.parse(courtyard.querySelector('#mountain-world-config')?.textContent||'{}');
       const modelFiles = requestModelFiles(base, (finished, total) => {
-        if (progress) progress.textContent = finished === total
+        if (progress && !progress.hasAttribute('data-phase')) progress.textContent = finished === total
           ? (english ? 'Opening the courtyard…' : '正在展开庭院…')
           : (english ? 'Preparing the courtyard' : '正在铺开庭院') + ' · ' + finished + ' / ' + total;
-      });
+      },packs);
       document.addEventListener('visibilitychange', () => ambience.setHidden(document.hidden), { signal: pending.signal });
       window.addEventListener('pagehide', event => {
         if (!event.persisted) { pending.abort(); modelFiles.controller.abort(); mouseLock.dispose(); ambience.dispose(); releaseLock(); }
@@ -180,10 +273,11 @@ const marks = [
       try {
         const world = import('../scripts/mountain-world/main');
         const entryArt = prepareEntryArt(base);
+        const beds = prepareTerraces(surfaces.signal, matchMedia('(pointer: coarse)').matches);
         const { initializeWorld } = await world;
         if (pending.signal.aborted) return;
         pending.abort();
-        await initializeWorld(courtyard, ambience, mouseLock, surfacePixels, entryArt, modelFiles);
+        await initializeWorld(courtyard, ambience, mouseLock, surfacePixels, entryArt, modelFiles, beds);
       } catch {
         pending.abort(); mouseLock.dispose(); ambience.dispose(); releaseLock();
         courtyard.dataset.state = 'failed';

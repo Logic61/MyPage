@@ -162,3 +162,39 @@ dialog.mw-welcome {
   .mw-welcome .welcome-first { grid-template-columns: 1.3fr 1fr; }
   .mw-welcome .welcome-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+dialog.mw-welcome {background:#f7efdc var(--welcome-paper) 70% 75%/cover; color:#442e20}
+.mw-welcome .welcome-head h2 {font-size:clamp(1.38rem,3.2vw,2.04rem);letter-spacing:.14em;color:#492f20}
+.mw-welcome .first-walk{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.mw-welcome .first-walk img {background:transparent;outline:none;mix-blend-mode:multiply;max-height:48dvh}
+.mw-welcome .first-walk p+p{margin-top:.86rem}
+.mw-welcome[data-opening="true"] :is(.welcome-progress,[data-welcome-next] span[aria-hidden]){display:none}
+.mw-welcome:not([data-opening="true"]) .welcome-waymarks{display:none}
+.mw-welcome .welcome-waymarks{display:flex;align-items:center;gap:.58rem;cursor:pointer;min-height:44px;color:#374940;font-size:.96rem}
+.mw-welcome .welcome-waymarks input {width:16px;height:16px;accent-color:#364938}
+.mw-welcome[data-opening="true"] [data-welcome-next]{color:#78432c;background:transparent;text-decoration:underline;text-underline-offset:.34em}
+.mw-welcome[data-opening="true"] [data-welcome-done]{min-width:7rem}
+.mw-welcome .welcome-controls{gap:.38rem}
+.mw-settings [data-guide-again]{display:block;width:100%;margin-top:.63rem;border-top:1px solid #ffffff36;padding-top:.79rem}
+@media(max-width:660px) and (orientation:portrait) {
+  .mw-welcome .first-walk {grid-template-columns:1fr;gap:.94rem}
+  .mw-welcome .first-walk img{max-height:30dvh}
+  .mw-welcome .first-walk p{font-size:.97rem}
+  .mw-welcome .first-walk p+p{margin-top:.56rem}
+  .mw-welcome .first-walk h3{font-size:1.16rem}
+  .mw-welcome .welcome-foot{gap:.18rem}
+  .mw-welcome .welcome-waymarks {font-size:.85rem;gap:.29rem}
+  .mw-welcome .welcome-controls {gap:.17rem}
+  .mw-welcome .welcome-forward,.mw-welcome .welcome-back {padding:.31rem .48rem;font-size:.9rem}
+  .mw-welcome[data-opening="true"] [data-welcome-done]{min-width:0}
+}
+@media(max-width:360px){
+  .mw-welcome .welcome-foot {padding:.36rem 0}
+  .mw-welcome .welcome-waymarks {font-size:.81rem;gap:.25rem}
+  .mw-welcome .welcome-forward{font-size:.87rem;padding:.23rem .33rem}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .mw-welcome .first-walk{grid-template-columns:minmax(0,.95fr) minmax(0,1fr);gap:1rem}
+  .mw-welcome .first-walk p{font-size:.9rem;line-height:1.5}
+  .mw-welcome .first-walk p+p {margin-top:.45rem}
+}

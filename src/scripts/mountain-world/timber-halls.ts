@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { SurfaceLibrary } from './materials';
 import { neutralSurfaceMap } from './environment-geometry';
 import { stoneBalustrade } from './stone-balustrade';
 import { hexagonalRing, rectangularRing, tiledRoof } from './tiled-roof';
@@ -20,7 +21,7 @@ type Obstacle = (x: number, z: number, halfX: number, halfZ: number) => void;
 const assetRoot = ((import.meta.env?.BASE_URL ?? '/MyPage/').replace(/\/$/, '')) + '/world/';
 
 /** Roofs, posts and architectural decoration above the study's continuous walking plane. */
-export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle: Obstacle, en: boolean,
+export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle: Obstacle, en: boolean, library: SurfaceLibrary,
   blenderHall = false, blenderGo?: THREE.Object3D, blenderArchitecture = false, blenderChairs = false) {
   const group = new THREE.Group();
   group.name = 'Cloud Court timber halls'; parent.add(group);
@@ -125,7 +126,7 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
       for (const material of empty) material[channel] = neutral;
     }
     try {
-      const tex = await new THREE.TextureLoader().loadAsync(assetRoot+name);
+      const tex = await library.print(assetRoot+name);
       if (disposed) { tex.dispose(); return; }
       tex.colorSpace = channel === 'map' || channel === 'emissiveMap' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       if (channel === 'emissiveMap') tex.channel = 1;
@@ -171,7 +172,7 @@ export function buildTimberHalls(parent: THREE.Group, m: Materials, addObstacle:
     const plate = drawCanvas(768, 224), ctx = plate.ctx;
     ctx.fillStyle = '#20322e'; ctx.fillRect(0, 0, 768, 224);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#dfc286';
-    ctx.font = en ? '72px Georgia, serif' : '154px KaiTi, STKaiti, serif';
+    ctx.font = en ? '72px Georgia, serif' : '154px "Cloudrest Inscription", KaiTi, STKaiti, serif';
     ctx.fillText(en ? translation : title, 384, 112, 665);
     const face = new THREE.MeshStandardMaterial({ map: plate.texture, roughness: .74 });
     part(geometry, face, title, x, y, z);

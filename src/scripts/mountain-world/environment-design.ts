@@ -441,7 +441,7 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
     box(.19,.19,span,sign*GALLERY.outerPost,3.06,midZ,joinery,'Outer gallery plate');
   }
   const halls = buildTimberHalls(group, { timber: joinery, stone: limestone, sideStone: sidePaving, plaster, archivePlaster, soffit },
-    obstacle, en, Boolean(models.hall), models.go, Boolean(models.architecture), Boolean(models.interiors));
+    obstacle, en, library, Boolean(models.hall), models.go, Boolean(models.architecture), Boolean(models.interiors));
   const gallery = buildCloudGallery(group,library,geometries,materials,colliders,Boolean(models.garden));
   const understory = gallery.fern && gallery.ornamentalStone
     ? buildPineUnderstory(group,library,geometries,materials,{...gallery, fern:gallery.fern, ornamentalStone:gallery.ornamentalStone},soil)

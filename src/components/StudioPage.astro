@@ -1,0 +1,21 @@
+---
+import Layout from '../layouts/Layout.astro';
+import CourtyardCabinet from './CourtyardCabinet.astro';
+import { library } from '../utils/collection';
+interface Props { isEn:boolean }
+const {isEn}=Astro.props;
+const catalogue=await library(isEn);
+---
+<Layout spatial title={isEn?'Inside Cloudrest · Shane Lorien':'阁中藏 · 留云阁'}
+  description={isEn?'Music, recordings and travel journals from Cloudrest Pavilion.':'留云阁藏的影像、琴谱和行旅相片。'}>
+  <CourtyardCabinet {catalogue} {isEn} standalone/>
+  <script>
+    import { createCabinet } from '../scripts/mountain-world/cabinet';
+    const standalone=document.querySelector<HTMLElement>('[data-cabinet][data-standalone=true]');
+    if(standalone){
+      const controller=new AbortController();
+      createCabinet(standalone,{signal:controller.signal,change(){}});
+      window.addEventListener('pagehide',event=>{if(!event.persisted)controller.abort();});
+    }
+  </script>
+</Layout>

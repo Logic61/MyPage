@@ -120,12 +120,12 @@ export function buildPineUnderstory(parent:THREE.Group, library:SurfaceLibrary, 
   };
   limestone.customProgramCacheKey=()=>'pitted-pine-limestone';
   const assetRoot=(import.meta.env?.BASE_URL ?? '/MyPage/').replace(/\/$/,'');
-  const loader=new THREE.TextureLoader(), textures:THREE.Texture[]=[];
+  const textures:THREE.Texture[]=[];
   let released=false;
   soil.addEventListener('dispose',()=>{released=true;for(const map of textures) map.dispose();textures.length=0;});
   async function loadFinish(file:string, material:THREE.MeshStandardMaterial, detail:{value:THREE.Texture|null}) {
     try {
-      const map=await loader.loadAsync(assetRoot+'/world/'+file);
+      const map=await library.print(assetRoot+'/world/'+file);
       if(released) {map.dispose();return;}
       map.wrapS=map.wrapT=THREE.RepeatWrapping;map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
       textures.push(map);material.map=detail.value=map;

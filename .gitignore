@@ -3,6 +3,7 @@ dist/
 
 # generated types
 .astro/
+.review/
 
 # dependencies
 node_modules/

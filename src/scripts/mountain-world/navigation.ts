@@ -6,33 +6,50 @@ export interface Vault { landing: Point; sillTop: number; }
 /** Small static floor navigation. The rendered world remains fully three-dimensional. */
 export function createNavigation(areas: WalkArea[], obstacles: Collider[], radius = 0.32, outline: number[][] = [], overheads: Overhead[] = []) {
   const windows = obstacles.filter(sill => sill.window);
+  // Bin the immutable plan once. A step near the desk should not test the
+  // post bases on both distant cliffs. These are broad-phase lookups only.
+  const tile=(n:number)=>Math.floor(n/2.25);
+  function index<T extends WalkArea>(items:T[],padded:number) {
+    const map=new Map<number,T[]>();
+    for(const item of items){
+      const lastX=tile(item.x+item.halfX+padded),lastZ=tile(item.z+item.halfZ+padded);
+      for(let i=tile(item.x-item.halfX-padded);i<=lastX;i++) for(let j=tile(item.z-item.halfZ-padded);j<=lastZ;j++){
+        const key=i+4096*j, bucket=map.get(key);
+        if(bucket)bucket.push(item);else map.set(key,[item]);
+      }
+    }
+    const empty:T[]=[];
+    return (x:number,z:number)=>map.get(tile(x)+4096*tile(z))??empty;
+  }
+  const localAreas=index(areas,0),localSolids=index(obstacles,radius),localBeams=index(overheads,.16);
+  const rim=Float64Array.from(outline.flat());
+  const probes=Array.from({length:8},(_,a)=>[Math.cos(a*Math.PI/4)*radius,Math.sin(a*Math.PI/4)*radius]);
   function inside(x: number, z: number) {
-    if (areas.some(a => {
+    for (const a of localAreas(x,z)){
       const dx = Math.abs(x - a.x), dz = Math.abs(z - a.z);
-      if (dx > a.halfX || dz > a.halfZ) return false;
-      return a.shape !== 'ellipse' || (dx / a.halfX) ** 2 + (dz / a.halfZ) ** 2 <= 1;
-    })) return true;
+      if (dx > a.halfX || dz > a.halfZ) continue;
+      if (a.shape !== 'ellipse' || (dx / a.halfX) ** 2 + (dz / a.halfZ) ** 2 <= 1) return true;
+    }
     let enclosed = false;
-    for (let i=0, j=outline.length-1; i<outline.length; j=i++) {
-      const [ax,az] = outline[i], [bx,bz] = outline[j];
+    for (let i=0, j=rim.length-2; i<rim.length; j=i,i+=2) {
+      const ax=rim[i],az=rim[i+1],bx=rim[j],bz=rim[j+1];
       if ((az>z) !== (bz>z) && x < ax+(z-az)*(bx-ax)/(bz-az)) enclosed = !enclosed;
     }
     return enclosed;
   }
   function canWalk(x: number, z: number) {
     if (!Number.isFinite(x + z) || !inside(x, z)) return false;
-    for (let a = 0; a < 8; a++) {
-      const angle = a * Math.PI / 4;
-      if (!inside(x + Math.cos(angle) * radius, z + Math.sin(angle) * radius)) return false;
-    }
-    return clearOfSolids(x,z);
+    if (!clearOfSolids(x,z)) return false;
+    for (const p of probes) if (!inside(x + p[0], z + p[1])) return false;
+    return true;
   }
   function clearOfSolids(x: number,z: number) {
-    return !obstacles.some(o => {
+    for(const o of localSolids(x,z)){
       const dx = Math.max(Math.abs(x - o.x) - o.halfX, 0);
       const dz = Math.max(Math.abs(z - o.z) - o.halfZ, 0);
-      return dx * dx + dz * dz < radius * radius;
-    });
+      if(dx * dx + dz * dz < radius * radius)return false;
+    }
+    return true;
   }
   /** Test a straight, body-width crossing through the open centre of the visible joinery. */
   function findVault(start: Point, yaw: number): Vault | null {
@@ -68,7 +85,7 @@ export function createNavigation(areas: WalkArea[], obstacles: Collider[], radiu
   }
   function ceilingAt(x: number, z: number) {
     let ceiling = Infinity;
-    for (const beam of overheads) {
+    for (const beam of localBeams(x,z)) {
       if (Math.abs(x - beam.x) < beam.halfX + .16 && Math.abs(z - beam.z) < beam.halfZ + .16)
         ceiling = Math.min(ceiling, beam.bottom);
     }
@@ -95,6 +112,9 @@ export function createNavigation(areas: WalkArea[], obstacles: Collider[], radiu
   const width = Math.ceil((Math.max(...areas.map(a => a.x + a.halfX), ...outline.map(p=>p[0])) - minX) / step) + 1;
   const height = Math.ceil((Math.max(...areas.map(a => a.z + a.halfZ), ...outline.map(p=>p[1])) - minZ) / step) + 1;
   const allowed = new Uint8Array(width * height);
+  // Cache the body-width clearance of a grid edge in both directions. Each
+  // route still evaluates its own ground preference, including at the pond.
+  const edges = new Int8Array(allowed.length*9);
   const point = (id: number): Point => ({ x: minX + (id % width) * step, z: minZ + Math.floor(id / width) * step });
   for (let id = 0; id < allowed.length; id++) { const p = point(id); allowed[id] = +canWalk(p.x, p.z); }
   function nearest(p: Point, maxDistance = 2): Point | null {
@@ -108,11 +128,22 @@ export function createNavigation(areas: WalkArea[], obstacles: Collider[], radiu
     return best;
   }
   function nearestId(p: Point, visible: (a: Point, b: Point) => boolean) {
+    // Check the closest grid neighbours first. A scan from the north-west
+    // corner used to trace thousands of long, blocked rays before finding
+    // any visible point when setting out from the landing.
+    const column = Math.round((p.x - minX) / step), row = Math.round((p.z - minZ) / step);
     let best = -1, distance = Infinity;
-    for (let id = 0; id < allowed.length; id++) {
-      if (!allowed[id]) continue;
-      const q = point(id), d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
-      if (d < distance && visible(p, q)) { best = id; distance = d; }
+    for (let ring = 0; ring <= Math.max(width, height); ring++) {
+      for (let dz=-ring; dz<=ring; dz++) for (let dx=-ring; dx<=ring; dx++) {
+        if (Math.max(Math.abs(dx),Math.abs(dz)) !== ring) continue;
+        const x=column+dx, z=row+dz;
+        if (x<0 || x>=width || z<0 || z>=height) continue;
+        const id=z*width+x;
+        if (!allowed[id]) continue;
+        const q = point(id), d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+        if ((d < distance || (d === distance && id < best)) && visible(p,q)) { best=id; distance=d; }
+      }
+      if (distance < ((ring + .5) * step) ** 2) break;
     }
     return best;
   }
@@ -140,7 +171,11 @@ export function createNavigation(areas: WalkArea[], obstacles: Collider[], radiu
     const open = new Set<number>([first]);
     cost[first] = 0;
     const goal = point(last);
-    const heuristic = (id: number) => { const p = point(id); return Math.hypot(p.x - goal.x, p.z - goal.z) / step; };
+    const distance=new Float64Array(allowed.length);
+    const heuristic = (id: number) => {
+      if(distance[id])return distance[id];
+      const p = point(id);return distance[id]=Math.hypot(p.x - goal.x, p.z - goal.z) / step;
+    };
     let reached = false;
     while (open.size) {
       let current = -1, lowest = Infinity;
@@ -151,9 +186,14 @@ export function createNavigation(areas: WalkArea[], obstacles: Collider[], radiu
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
         if ((!dx && !dz) || x + dx < 0 || x + dx >= width || z + dz < 0 || z + dz >= height) continue;
         const id = current + dx + dz * width;
-        if (!allowed[id] || closed[id] || !visible(point(current), point(id))) continue;
-        const next = cost[current] + Math.hypot(dx, dz);
-        if (next < cost[id]) { previous[id] = current; cost[id] = next; open.add(id); }
+        if (!allowed[id] || closed[id]) continue;
+        const next = cost[current] + (dx&&dz?Math.SQRT2:1);
+        if(next>=cost[id])continue;
+        const from=point(current),to=point(id),dir=dx+3*dz;
+        const slot=current*9+4+dir;
+        if(!edges[slot])edges[slot]=edges[id*9+4-dir]=clearLine(from,to)?1:-1;
+        if(edges[slot]<0||(dry&&!clearLine(from,to,preferGround)))continue;
+        previous[id] = current; cost[id] = next; open.add(id);
       }
     }
     if (!reached) return dry ? findPath(start,end) : [];

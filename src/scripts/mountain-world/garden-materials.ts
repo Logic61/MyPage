@@ -7,7 +7,9 @@ export function fadeStoneIntoClouds(material: THREE.MeshStandardMaterial) {
       '#include <begin_vertex>\nvCloudStone=(modelMatrix*vec4(transformed,1.)).xyz;');
     shader.fragmentShader='varying vec3 vCloudStone;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
       float depth=-vCloudStone.y+1.4*sin(vCloudStone.x*.51)+.8*cos(vCloudStone.z*.76);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.84,.87,.87),.92*smoothstep(3.6,17.5,depth));
+      #ifdef USE_FOG
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.92*smoothstep(3.6,17.5,depth));
+      #endif
       float coverage=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       if(smoothstep(13.,23.,depth)>coverage) discard;`);
   };
@@ -16,6 +18,13 @@ export function fadeStoneIntoClouds(material: THREE.MeshStandardMaterial) {
 
 /** Wind and cloud depth are measured in world metres, including for quantized GLB vertices. */
 export function prepareGarden(model: THREE.Group, clock: {value:number}) {
+  // The exported west pine is at (-13.96,4.22). Move the two authored
+  // assemblies together to the soil shoulder beside the new turning bay.
+  for (const part of ['bark','sprays']) {
+    const tree=model.getObjectByName('Garden_pine_02_'+part);
+    if(tree) { tree.position.set(-.5,0,-.46); tree.updateMatrix(); }
+  }
+  model.updateWorldMatrix(true,true);
   const configured=new Set<THREE.Material>();
   model.traverse(node=>{
     if (!(node instanceof THREE.Mesh) || !(node.material instanceof THREE.MeshStandardMaterial)) return;

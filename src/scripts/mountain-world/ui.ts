@@ -1,4 +1,6 @@
 import { createFolio } from './folio';
+import { walkFromPage } from './walk-history';
+import { createCabinet } from './cabinet';
 import { createWaymarks } from './waymarks';
 import type { Interaction, InteractionKind, WorldConfig, WorldUI } from './types';
 
@@ -9,9 +11,18 @@ interface UIActions {
   onNavigate: (id: string) => void;
   getPose: () => { x: number; z: number; yaw: number } | null;
   onReadingChange?: (open: boolean) => void;
+  onCabinetChange?: (open:boolean) => void;
+  onEcho?: (playing:boolean) => void;
+  onStudy?: (state:import('./cabinet-maths').Study)=>void;
+  onProjection?: (print:import('./print-cabinet').TravelPrint,image:HTMLImageElement)=>void;
 }
 
+// A shared link may open the reader without a WebGL context. If its visitor
+// then walks in, keep the same history, reading marks and unsaved score.
+const mounted=new WeakMap<HTMLElement,(actions:UIActions)=>WorldUI>();
 export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: UIActions): WorldUI {
+  const resume=mounted.get(root);
+  if(resume)return resume(actions);
   const one = <T extends Element>(selector: string) => {
     const element = root.querySelector<T>(selector);
     if (!element) throw new Error(`Missing mountain study interface: ${selector}`);
@@ -22,12 +33,30 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
   const controller = new AbortController();
   const { signal } = controller;
   const dialog = one<HTMLDialogElement>('[data-world-reader]');
+  const cabinetView=one<HTMLDialogElement>('[data-cabinet]');
+  function syncReading(open:boolean){
+    root.classList.toggle('mw-reading',open);
+    actions.onReadingChange?.(open);
+  }
   const folio = createFolio(dialog, {
-    isEn: en, prefix: config.prefix, signal, getPose: actions.getPose,
+    isEn: en, prefix: config.prefix, signal, getPose: ()=>actions.getPose(),
     onReadingChange(open) {
-      root.classList.toggle('mw-reading', open);
-      actions.onReadingChange?.(open);
+      syncReading(open||cabinetView.open);
     },
+  });
+  const cabinet=createCabinet(cabinetView,{
+    signal,openPost:folio.openPost,inscribe:state=>actions.onStudy?.(state),onEcho:open=>actions.onEcho?.(open),
+    project:(print,image)=>actions.onProjection?.(print,image),
+    toPond:()=>actions.onNavigate('garden-light'),
+    toKeyboard:()=>actions.onNavigate('piano-seat'),
+    toTray:()=>actions.onNavigate('tiles'),
+    change(open){
+      // Keep a single modal in the top layer. Opening the cabinet from the
+      // reader saves the page and gives the next manuscript its own Back step.
+      if(open && dialog.open) folio.close();
+      actions.onCabinetChange?.(open);
+      syncReading(open||dialog.open);
+    }
   });
   const prompt = one<HTMLButtonElement>('[data-world-interaction]');
   const promptLabel = one<HTMLElement>('[data-world-interaction-label]');
@@ -39,7 +68,7 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
   let toastTimer = 0;
   let failed = false;
 
-  function showToast(message: string, kind: 'message' | 'achievement' = 'message') {
+  function showToast(message: string, kind: 'message' | 'achievement' | 'arrival' = 'message') {
     window.clearTimeout(toastTimer);
     toast.dataset.kind = kind;
     toastMessage.textContent = message;
@@ -51,7 +80,9 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
 
   function setSound(playing: boolean) {
     soundButton.setAttribute('aria-pressed', String(playing));
-    soundButton.setAttribute('aria-label', playing ? (en ? 'Turn background music off' : '关闭背景音乐') : (en ? 'Turn background music on' : '开启背景音乐'));
+    soundButton.setAttribute('aria-label', playing ? (en ? 'Mute courtyard sound' : '关闭山中声音') : (en ? 'Enable courtyard sound' : '开启山中声音'));
+    const audio=root.querySelector<HTMLInputElement>('[data-world-audio]');
+    if (audio) audio.checked=playing;
     one<HTMLElement>('[data-sound-label]').textContent = playing ? (en ? 'Music on' : '音乐开启') : (en ? 'Music off' : '音乐关闭');
   }
 
@@ -76,12 +107,14 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
     }
     const destination = element.closest<HTMLElement>('[data-world-destination]');
     if (destination) {
+      if(destination instanceof HTMLAnchorElement&&(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0))return;
       event.preventDefault();
       const id = destination.dataset.worldDestination!;
       if (failed) {
         if (id === 'books' || id === 'projects' || id === 'about') openContent(id);
         else showToast(en ? 'The path needs a browser with 3D support.' : '山间行走需要浏览器支持三维场景。');
       } else {
+        if(dialog.open)walkFromPage();
         folio.close();
         actions.onNavigate(id);
       }
@@ -100,7 +133,7 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
       else if (action === 'sound') {
         const playing = actions.onSound();
         setSound(playing);
-        showToast(playing ? (en ? 'Background music on.' : '背景音乐已开启。') : (en ? 'Background music off.' : '背景音乐已关闭。'));
+        showToast(playing ? (en ? 'Courtyard sound on.' : '山声已开。') : (en ? 'Sound off.' : '山声已关。'));
       } else if (action === 'dismiss-hint') {
         one<HTMLElement>('[data-world-hint]').hidden = true;
       }
@@ -108,7 +141,7 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
     }
   }, { signal });
 
-  return {
+  const ui:WorldUI={
     setSound,
     setWaymarksVisible: waymarks.setVisible,
     updateWaymarks: waymarks.update,
@@ -138,8 +171,10 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
     },
     setInteraction(interaction: Pick<Interaction, 'id' | 'label' | 'labelEn'> | null, screen) {
       if (!interaction || failed) { prompt.hidden = true; currentInteraction = null; return; }
-      if (currentInteraction !== interaction.id) {
+      if (toast.dataset.kind==='arrival') toast.hidden=true;
+      if (currentInteraction !== interaction.id || promptLabel.textContent !== (en ? interaction.labelEn : interaction.label)) {
         currentInteraction = interaction.id;
+        prompt.dataset.object=interaction.id;
         promptLabel.textContent = en ? interaction.labelEn : interaction.label;
         prompt.setAttribute('aria-label', promptLabel.textContent);
       }
@@ -148,16 +183,49 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
         const margin = Math.min(root.clientWidth / 2, Math.max(100, prompt.offsetWidth / 2 + 12));
         prompt.style.left = `${Math.max(margin, Math.min(root.clientWidth - margin, screen.x))}px`;
         prompt.style.top = `${Math.max(110, Math.min(root.clientHeight - 145, screen.y + 24))}px`;
-      } else { prompt.style.left = '50%'; prompt.style.top = 'calc(50% + 42px)'; }
+      } else {
+        prompt.style.left = '50%';
+        // Only the free desktop cursor carries its label. Other input modes
+        // use CSS to reserve room for the on-screen controls around the reticle.
+        prompt.style.removeProperty('top');
+      }
     },
     showToast,
-    openContent,
-    isOpen: () => dialog.open,
+    openContent, openPost: folio.openPost,
+    openCabinet:cabinet.open,
+    upright:cabinet.upright,
+    isOpen: () => dialog.open||cabinet.isOpen(),
     dispose() {
+      mounted.delete(root);
       window.clearTimeout(toastTimer);
       controller.abort();
       folio.dispose();
       root.classList.remove('mw-reading');
     },
   };
+  mounted.set(root,next=>{
+    actions=next;
+    actions.onCabinetChange?.(cabinet.isOpen());
+    return ui;
+  });
+  return ui;
+}
+
+export function openSharedPage(root:HTMLElement,failure?:string){
+  if(!failure&&(root.dataset.state!=='poster'||mounted.has(root)))return;
+  const config=JSON.parse(root.querySelector('#mountain-world-config')!.textContent!);
+  const ui=createWorldUI(root,config,{
+    onInteract(){},onReset(){},onSound:()=>false,getPose:()=>null,
+    onNavigate(id){
+      root.dataset.entryPath=id;
+      root.querySelector<HTMLButtonElement>('[data-world-load]')!.click();
+    },
+  });
+  if(failure)ui.setFailed(failure);
+  const release=(event:PageTransitionEvent)=>{
+    if(event.persisted)return;
+    window.removeEventListener('pagehide',release);
+    if(root.dataset.state==='poster'||failure)ui.dispose();
+  };
+  window.addEventListener('pagehide',release);
 }

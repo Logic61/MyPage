@@ -1,0 +1,39 @@
+---
+import { atlasBox, depth } from '../data/map-scale';
+import { LANTERN_HOUSE as house, CHESS_PAVILION, RIDGE, SUN_DAIS, TEA_PAVILION, WING } from '../scripts/mountain-world/hall-terrace';
+interface Props { isEn:boolean }
+const {isEn}=Astro.props;
+const t=(zh:string,en:string)=>isEn?en:zh;
+const base=import.meta.env.BASE_URL.replace(/\/$/,'');
+const wing=(WING.inner+WING.outer)/2;
+const sites=[
+  {id:'instrument',x:RIDGE.x,y:RIDGE.z*depth-6.71,label:t('听山亭','Listening')},
+  {id:'manuscript',x:0,y:-16.94,label:t('留云阁','Study')},
+  {id:'projector',x:house.x,y:house.z*depth-6.91,label:t('照影轩','Lantern')},
+  {id:'books',x:-wing,y:.75,label:t('藏书','Library')},
+  {id:'chart',x:wing,y:.75,label:t('演算','Study board')},
+  {id:'sunwheel',x:SUN_DAIS.x,y:SUN_DAIS.z*depth+6.43,label:t('日轮台','Sunwheel')},
+  {id:'tiles',x:CHESS_PAVILION.x-2,y:CHESS_PAVILION.z*depth+6.2,label:t('棋亭','Go')},
+  {id:'bench',x:TEA_PAVILION.x,y:TEA_PAVILION.z*depth+6.21,label:t('茶榭','Tea')},
+] as const;
+---
+<div class="court-atlas" data-atlas>
+  <svg viewBox={atlasBox.join(' ')} aria-label={t('游图，点选地名即可指路。朱色标记为当前位置。','Select any named room for directions. The vermilion mark shows your position.')}>
+    <image data-ink-plate={base+'/world/cloud-court-atlas.webp'} x={atlasBox[0]} y={atlasBox[1]} width={atlasBox[2]} height={atlasBox[3]} />
+    <g transform="translate(-33.4 25)" class="atlas-north" aria-hidden="true">
+      <circle r="2.26"/><path d="M0 -3.25V3.25M-2.95 0H2.95"/><path d="M0 -3.8L-.8 .24L0 -.23L.8 .24Z"/>
+      <text y="-4.95">{t('北','N')}</text>
+    </g>
+    {sites.map(site=><a href={'#'+site.id} data-world-destination={site.id}
+      aria-label={t('指路至','Guide me to ')+site.label} transform={'translate('+site.x+' '+site.y+')'}>
+      <rect x="-7.35" y="-4" width="14.7" height="8" fill="transparent"/>
+      <text y=".92">{site.label}</text>
+    </a>)}
+    <text x="-10.6" y="28.52" class="landing-label">{t('候云台','Landing')}</text>
+    <g data-atlas-player visibility="hidden" aria-hidden="true">
+      <circle r="1.43" fill="#ffefd9" stroke="#853820" stroke-width=".135"/>
+      <circle r="1.04" fill="#b2311c"/>
+      <path d="M0 -3.59L-1.1 -1.53L0 -1.91L1.1 -1.53Z" fill="#b2311c" stroke="#ffefd9" stroke-width=".16"/>
+    </g>
+  </svg>
+</div>

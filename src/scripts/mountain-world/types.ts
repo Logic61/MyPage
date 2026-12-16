@@ -11,7 +11,7 @@ export interface Collider {
 }
 export interface WalkArea { x: number; z: number; halfX: number; halfZ: number; shape?: 'ellipse'; }
 export interface Overhead { x: number; z: number; halfX: number; halfZ: number; bottom: number; }
-export type InteractionKind = 'books' | 'projects' | 'about' | 'lantern' | 'bench';
+export type InteractionKind = 'books' | 'projects' | 'about' | 'lantern' | 'bench' | 'instrument' | 'print';
 export interface Interaction {
   id: string;
   kind: InteractionKind;
@@ -24,6 +24,7 @@ export interface Interaction {
   activate?: () => void;
   sitPosition?: THREE.Vector3;
   sitYaw?: number;
+  sitPitch?: number;
 }
 export interface Environment {
   outline: number[][];
@@ -47,21 +48,27 @@ export interface Furnishings {
   dispose: () => void;
 }
 export interface WorldConfig {
+  handsetPrints?: Record<string,string>;
+  gardenPrints?: Record<string,number>;
+  prints?:import('./print-cabinet').TravelPrint[];
   isEn: boolean;
   prefix: string;
   base: string;
 }
 export interface WorldUI {
   setWaymarksVisible: (visible: boolean) => void;
-  updateWaymarks: (camera: THREE.PerspectiveCamera, items: Interaction[], aimed?: string) => void;
+  updateWaymarks: (camera: THREE.PerspectiveCamera, items: Interaction[], aimed?: string, beyondCourt?: boolean) => void;
   useCentredWaymark: () => void;
   setSound: (enabled: boolean) => void;
   setReady: () => void;
   setFailed: (reason: string) => void;
   setLocation: (name: string, nameEn: string) => void;
   setInteraction: (interaction: Pick<Interaction, 'id' | 'label' | 'labelEn'> | null, screen?: { x: number; y: number }) => void;
-  showToast: (text: string, kind?: 'message' | 'achievement') => void;
+  showToast: (text: string, kind?: 'message' | 'achievement' | 'arrival') => void;
   openContent: (kind: InteractionKind, catalogue?: boolean) => void;
+  openPost: (id: string) => void;
+  openCabinet: import('./piano-case').OpenCabinet;
+  upright?:import('./roll-desk').UprightRoll;
   isOpen: () => boolean;
   dispose: () => void;
 }

@@ -58,7 +58,34 @@ export function hallRiseAt(x: number, z: number) {
   return Math.max(0, Math.min(NORTH_HALL_RISE, (count - .5 - outward / tread) * riser));
 }
 
+// Two runs of the outer cliff stair. The sight line eases across each physical riser.
+export const RIDGE = { x:-23, z:-7.9, half:3.72, bridgeZ:5.47, start:-12.94, halfWidth:.87,
+  riser:.15, tread:.38, flights:[{ toe:3.80, count:5 }, { toe:.42, count:8 }] } as const;
+export const RIDGE_FLOOR = .30 + RIDGE.riser * RIDGE.flights.reduce((sum, flight)=>sum+flight.count,0);
+
+export function ridgeRiseAt(z:number) {
+  let height=0;
+  for(const {toe,count} of RIDGE.flights) {
+    height += RIDGE.riser * Math.min(count,Math.max(0,(toe-z)/RIDGE.tread+.5));
+  }
+  return height;
+}
+
+// The new north stair begins on the rim of the east island, below the last
+// concentric step. Its bottom landing and the gallery are a single threshold.
+export const LANTERN_HOUSE = {
+  x:26, z:-12.15, halfX:6.18, halfZ:4.35, landing:1.26, halfWidth:1.12,
+  riser:.15, tread:.36, flights:[{ edge:0, count:6 },{ edge:-3.60, count:6 }],
+} as const;
+export const LANTERN_FLOOR = .30 - LANTERN_HOUSE.riser * LANTERN_HOUSE.flights.reduce((a,b) => a + b.count, 0);
+export function galleryRiseAt(z:number) {
+  const { flights, riser, tread } = LANTERN_HOUSE;
+  return -flights.reduce((drop,{edge,count}) => drop + riser*Math.min(count, Math.max(0,(edge-z)/tread + .5)), 0);
+}
+
 export function walkRiseAt(x:number,z:number) {
+  if (x > 18 && z < LANTERN_HOUSE.landing) return galleryRiseAt(z);
+  if(x < -19) return ridgeRiseAt(z);
   const distance=Math.hypot(x-SUN_DAIS.x,z-SUN_DAIS.z);
   if(distance>SUN_DAIS.steps[0].radius+.15) return Math.max(hallRiseAt(x,z),chessRiseAt(x,z));
   let previous=.3,rise=0;

@@ -17,7 +17,7 @@ function setup(width, height) {
   const camera = new PerspectiveCamera(60, width / height, .05, 230);
   camera.position.set(0, 1.98, 0);
   camera.updateMatrixWorld();
-  return { buttons, camera, hud: createWaymarks(root) };
+  return { root, buttons, camera, hud: createWaymarks(root) };
 }
 const target = (kind, x, y, z, id = kind) => ({ id, kind, position: new Vector3(x, y, z) });
 const centre = el => el.style.transform.match(/translate3d\((-?\d+)px,(-?\d+)px/).slice(1).map(Number);
@@ -78,4 +78,21 @@ test('a physical aim supersedes the reticle shortcut, and the local lantern sign
     assert.ok(!lamp.hidden);
     assert.equal(lamp.dataset.destinationId, light.id);
   }
+});
+
+test('a guided path or a room beyond the bridge leaves no hidden reticle shortcut', () => {
+  const { root, buttons, camera, hud } = setup(1200, 800);
+  const focal = 400 / Math.tan(Math.PI / 6);
+  const book = target('books', 0, 1.98 - .67 - 16 * 5 / focal, -5);
+  for (const path of [true,false]) {
+    hud.update(camera,[book]);
+    assert.equal(hud.atCentre(),book);
+    if (path) root.dataset.guided='true';
+    hud.update(camera,[book],undefined,!path);
+    assert.ok(buttons.every(el=>el.hidden&&!el.hasAttribute('data-centred')));
+    assert.equal(hud.atCentre(),undefined);
+    delete root.dataset.guided;
+  }
+  hud.update(camera,[book]);
+  assert.equal(hud.atCentre(),book);
 });

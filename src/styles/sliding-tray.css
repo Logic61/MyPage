@@ -1,0 +1,124 @@
+/* The thin sheet under the block tray is a complete second print. The
+   space simply reveals it. No copying or redrawing on each movement. */
+.tray-face{
+  position:relative;align-self:center;width:min(100%,68dvh,650px);margin:0 auto;
+  padding-bottom:42px;container-type:inline-size;
+}
+.tray-case{
+  position:relative;margin:0 auto;aspect-ratio:1;isolation:isolate;
+  background:#213438 var(--night-plate) center/100% 100%;border-radius:1%;
+  box-shadow:0 2px 0 #9b5e36,0 5px 0 #754123,0 8px 0 #61351e,0 14px 14px #51321f40,0 25px 52px -12px #6141214a;
+}
+.tray-field{
+  position:absolute;inset:6.0546875%;touch-action:pan-y;user-select:none;isolation:isolate;
+  box-shadow:inset 1px 4px 8px #150d04b3;transform-origin:50% 0;
+  transition:opacity .36s ease-out, transform .37s cubic-bezier(.19,.57,.26,1);
+}
+.tray-field::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 2px 7px #3928139c}
+[data-lifted] .tray-field{opacity:0;transform:perspective(1240px) translateY(-4.5%) rotateX(12deg);pointer-events:none}
+.tray-field .tray-slip{
+  position:absolute;top:0;left:0;width:calc(100% / 3);height:calc(100% / 3);border-radius:5%;
+  transform:translate(calc(var(--x) + var(--pull-x,0%)),calc(var(--y) + var(--pull-y,0%)));
+  color:#3b2a1d;cursor:default;overflow:visible;
+  font:italic 500 18cqw/1 "EB Garamond Variable",Georgia,serif;
+  transition:transform .21s cubic-bezier(.19,.67,.18,1);
+}
+.tray-slip span{position:absolute;inset:1.2%;display:grid;place-items:center;border-radius:4%;background:#d6aa70}
+.tray-slip::before{
+  content:'';position:absolute;z-index:1;inset:1%;border-radius:4%;pointer-events:none;
+  box-shadow:0 1px 0 #894623,0 2px 0 #5a3117,1px 3px 5px #110b08b0,inset 0 1px #f8da95;
+  background:var(--day-plate) var(--ink-x) var(--ink-y)/300% 300%;
+  transition:filter .16s ease,box-shadow .16s ease;
+}
+.tray-slip[data-tile][aria-disabled=false]{cursor:grab;touch-action:none}
+.tray-field .tray-slip[data-dragging]{cursor:grabbing;transition:none;z-index:3}
+.tray-field .tray-slip[aria-disabled=false]:active::before{filter:brightness(1.045);box-shadow:0 1px 0 #80462e,1px 2px 3px #21120b92}
+@media(hover:hover){
+  .tray-field .tray-slip[aria-disabled=false]:hover::before{filter:brightness(1.085)}
+}
+.tray-case .tray-slip[data-tile]:focus-visible{outline:0}
+.tray-case .tray-slip[data-tile]:focus-visible::before{
+  outline:3px solid #173832;outline-offset:-5px;
+}
+.tray-case .tray-silk{
+  position:absolute;bottom:-39px;left:calc(50% - 27px);width:54px;height:65px;touch-action:manipulation;
+  filter:drop-shadow(1px 2px 1px #34180284);transform-origin:50% 32%;transition:transform .29s ease;
+}
+.tray-silk:hover,.tray-silk:focus-visible{transform:rotate(9deg)}
+.tray-silk[aria-pressed=true]{transform:rotate(-14deg)}
+.ink-workshop .tray-question,.ink-workshop .tray-lesson{line-height:1.86;max-width:32em}
+.ink-workshop .tray-lesson{color:#5f5343;font-size:.97rem}
+.tray-options,.tray-row,.tray-controls,.tray-move{display:flex;align-items:center;gap:1.12rem;flex-wrap:wrap}
+.tray-options{margin:.9rem 0 .88rem;gap:clamp(1.2rem,3vw,3.42rem)}
+.tray-options button{
+  gap:1rem;min-height:44px;border-bottom:2px solid transparent;font-weight:600;color:#695c4f;
+}
+.tray-options i{font:italic 500 1.33rem/1 Georgia,serif;letter-spacing:.08em}
+.tray-options button[aria-pressed=true]{color:#973e29;border-color:currentColor}
+.tray-result{padding-block:.81rem .37rem;border-block:1px solid var(--cab-line)}
+.tray-row{justify-content:space-between;gap:.43rem 1rem;color:#523824;font-size:.95rem}
+.tray-row strong,.tray-row [data-tray-parity]{margin-left:.48rem;color:#8b321f}
+.tray-row strong{font:500 1.78rem/1 "EB Garamond Variable",Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+.tray-string{display:inline-flex;gap:clamp(.22rem,.55vw,.5rem);font:italic 500 clamp(1.21rem,1.8vw,1.75rem)/1.5 Georgia,serif}
+.tray-string i{display:inline-block;min-width:.56em;text-align:center;position:relative}
+.tray-string i[data-passed]::before{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:#497065}
+.tray-string i[data-moved]{color:#a34021}
+.tray-string i[data-moved]::before{content:'';position:absolute;bottom:-.08rem;left:50%;width:5px;height:5px;border-radius:50%;background:#a34021}
+.ink-workshop .tray-move{
+  flex-wrap:nowrap;justify-content:space-between;gap:.6rem;padding:.39rem 0 .3rem;min-height:4.25rem;line-height:1.68;
+}
+.tray-move b{white-space:nowrap;font:400 1.39rem "EB Garamond Variable",Georgia,serif;color:#2b564f;font-variant-numeric:lining-nums}
+.tray-move small{display:block;color:#4b5949;font:400 1rem/1.55 Georgia,serif}
+.tray-controls{margin:0 0 .42rem;gap:2.1rem;color:#713724}
+.tray-controls button,.tray-verse button{min-height:44px}
+.tray-controls button:disabled{cursor:default}
+.ink-workshop .tray-verse blockquote{font-size:clamp(23px,2.42vw,36px);line-height:2.31;letter-spacing:.11em;margin:2.26rem 0 1.4rem}
+.ink-workshop .tray-verse blockquote:lang(en){font:italic clamp(22px,2.03vw,35px)/1.59 var(--cab-serif);letter-spacing:0}
+.ink-workshop .tray-verse a{color:#8e3726;display:inline-block;min-height:44px}
+.tray-verse div{margin:2rem 0;color:#475a4c;font-size:.99rem}
+.tray-controls button:not(:disabled):hover,.tray-verse :is(button,a):hover{text-decoration:underline;text-underline-offset:.27rem}
+@media (min-width:721px) and (orientation:landscape) and (max-height:680px){
+  .ink-workshop .tray-face{align-self:start;position:sticky;top:1rem;width:min(100%,calc(100dvh - 134px));min-width:min(100%,200px)}
+  .ink-workshop[data-at-tray]{align-items:start}
+  .ink-workshop[data-at-tray] h2{font-size:1.87rem;margin:0 0 .34rem}
+  .tray-options{margin:.23rem 0 .62rem}
+}
+@media(max-width:720px),(max-width:920px) and (orientation:portrait){
+  .ink-workshop[data-at-tray]{gap:.62rem;padding-top:.52rem}
+  .ink-workshop .tray-face{order:4;padding-bottom:32px;width:min(100%,44dvh);min-width:min(100%,252px)}
+  .tray-case .tray-silk{bottom:-37px}
+  .ink-workshop .tray-question{order:2;font-size:.93rem;line-height:1.55}
+  .ink-workshop[data-at-tray] h2{font-size:1.59rem}
+  .ink-workshop .tray-options{order:3;margin:0;gap:2rem}
+  .tray-options button{min-height:36px;gap:.6rem}
+  .ink-workshop .tray-result{order:5;padding:.33rem 0 .15rem}
+  .ink-workshop .tray-move{min-height:3.34rem;font-size:.89rem;padding:.22rem 0;line-height:1.5}
+  .tray-row{font-size:.86rem;gap:.32rem}
+  .tray-row strong{font-size:1.34rem;margin-left:.14rem}
+  .tray-row [data-tray-parity]{margin-left:.26rem}
+  .tray-string{font-size:1.15rem}
+  .ink-workshop .tray-controls{order:6;margin:-.32rem 0 -.43rem}
+  .ink-workshop .tray-lesson{order:7;line-height:1.7;font-size:.94rem}
+  .ink-workshop .tray-verse{order:5;text-align:center}
+  .ink-workshop .tray-verse blockquote{margin:.25rem 0 .84rem;font-size:1.24rem;line-height:1.88}
+  .ink-workshop .tray-verse blockquote:lang(en){font-size:1.29rem}
+  .tray-verse div{margin:.6rem 0 0}
+}
+@media (min-width:721px) and (orientation:landscape) and (max-height:465px){
+  .ink-workshop[data-at-tray]{grid-template-columns:1fr 1.29fr;padding-block:.53rem}
+  .ink-workshop[data-at-tray] h2{font-size:1.61rem;margin:.06rem 0 .22rem}
+  .ink-workshop[data-at-tray] .lab-tabs button{height:36px}
+  .ink-workshop .tray-question,.ink-workshop .tray-lesson{font-size:.92rem;line-height:1.53}
+  .tray-options{margin:.16rem 0 .33rem}
+  .tray-options button{min-height:36px}
+  .tray-result{padding:.12rem 0}
+  .ink-workshop .tray-move{font-size:.93rem;min-height:3.4rem;padding:.12rem 0;line-height:1.48}
+  .tray-controls{margin:0 0 .16rem}
+  .tray-controls button{min-height:38px}
+  .ink-workshop .tray-verse blockquote{font-size:1.28rem;line-height:1.8;margin:1.1rem 0 .55rem}
+  .tray-verse div{margin:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .tray-field,.tray-field .tray-slip,.tray-field .tray-slip::before,.tray-case .tray-silk{transition:none}
+  [data-lifted] .tray-field{transform:none}
+}

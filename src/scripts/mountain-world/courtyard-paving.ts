@@ -95,7 +95,7 @@ export function createFloorFinishes(library: SurfaceLibrary, keep: Owner, own: <
   const base = (import.meta.env?.BASE_URL ?? '/MyPage/').replace(/\/$/,'')+'/world/';
   async function load(material: THREE.MeshStandardMaterial, file: string) {
     try {
-      const texture = await new THREE.TextureLoader().loadAsync(base+file);
+      const texture = await library.print(base+file);
       if (released) { texture.dispose(); return; }
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.colorSpace=THREE.SRGBColorSpace; texture.anisotropy=8;
       textures.push(texture); material.map=texture; material.needsUpdate=true;

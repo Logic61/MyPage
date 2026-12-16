@@ -1,0 +1,88 @@
+---
+import {getBlogPosts,postSlug} from '../utils/posts';
+import {discussions} from '../scripts/mountain-world/folio-discussions';
+interface Props { isEn:boolean; }
+const {isEn}=Astro.props;
+const base=import.meta.env.BASE_URL.replace(/\/$/,'');
+const prefix=base+(isEn?'/en':'');
+const t=(zh:string,en:string)=>isEn?en:zh;
+const posts=(await getBlogPosts(isEn)).map(post=>{
+  const legacy=discussions[post.id];
+  const pathname=new URL(legacy || base+'/blog/'+post.id+'/',Astro.site).pathname;
+  // Same key as the Hexo site's pathname mapping, including escaped punctuation
+  // and the trailing slash. New articles use their original Chinese URL in both languages.
+  return [post.id,pathname.slice(1),legacy?'0':'1',prefix+'/blog/'+postSlug(post)+'/',post.data.title];
+});
+const ledger=[['',base.slice(1)+'/guestbook/','1',prefix+'/studio/#cabinet/letters',t('来客簿','Guestbook')],...posts];
+---
+<!doctype html>
+<html lang={isEn?'en':'zh-CN'}>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta name="giscus:backlink"/>
+  <meta name="referrer" content="strict-origin-when-cross-origin"/>
+  <title>{t('留云阁 · 留言','Cloudrest · Letters')}</title>
+</head>
+<body>
+  <main data-entries={JSON.stringify(ledger)}>
+    <header><a data-origin>↖ <span></span></a></header>
+    <p role="status" data-waiting>{t('正在展笺…','Opening letters…')}</p>
+    <p data-fallback hidden>{t('未能打开这则留言。可前往','Unable to open this discussion. Visit ')}
+      <a target="_blank" rel="noopener noreferrer" href="https://github.com/Logic61/Logic61.github.io/discussions">GitHub Discussions ↗</a>
+    </p>
+    <noscript><a href="https://github.com/Logic61/Logic61.github.io/discussions">GitHub Discussions ↗</a></noscript>
+    <div class="giscus"></div>
+  </main>
+  <script>
+    const main=document.querySelector('main')!;
+    const key=new URL(location.href).searchParams.get('entry')??'';
+    const ledger:string[][]=JSON.parse(main.dataset.entries!);
+    const entry=ledger.find(([id])=>id===key);
+    const loading=document.querySelector<HTMLElement>('[data-waiting]')!;
+    const failure=document.querySelector<HTMLElement>('[data-fallback]')!;
+    function failed(){loading.hidden=true;failure.hidden=false;}
+    if(!entry)failed();
+    else {
+      const [,term,strict,href,title]=entry;
+      document.title=title+' · '+document.title;
+      const back=document.querySelector<HTMLAnchorElement>('[data-origin]')!;
+      back.href=href;back.querySelector('span')!.textContent=title;
+      document.querySelector<HTMLMetaElement>('meta[name="giscus:backlink"]')!.content=back.href;
+      if(window.parent!==window){
+        document.body.classList.add('embedded');
+        new ResizeObserver(()=>parent.postMessage({type:'letter-height',height:main.getBoundingClientRect().height+3},location.origin)).observe(main);
+      }
+      const app=document.createElement('script');
+      // The official widget owns sign-in and moderation. No tokens pass to the
+      // containing reader. The only message leaving this page is its height.
+      app.src='https://giscus.app/client.js';app.async=true;app.crossOrigin='anonymous';
+      Object.assign(app.dataset,{
+        repo:'Logic61/Logic61.github.io',repoId:'R_kgDOQVax3w',category:'Announcements',categoryId:'DIC_kwDOQVax384CxyHP',
+        mapping:'specific',term,strict,reactionsEnabled:'1',inputPosition:'top',emitMetadata:'0',theme:'light',
+        lang:document.documentElement.lang,
+      });
+      const timer=setTimeout(failed,12500);
+      window.addEventListener('message',e=>{
+        const frame=main.querySelector('iframe');
+        if(e.origin!=='https://giscus.app'||!frame||e.source!==frame.contentWindow)return;
+        if(e.data?.giscus?.resizeHeight>0){
+          clearTimeout(timer);loading.hidden=true;failure.hidden=true;
+        }
+      });
+      app.addEventListener('error',()=>{clearTimeout(timer);failed();});
+      main.appendChild(app);
+    }
+  </script>
+</body>
+</html>
+<style>
+  html,body{margin:0;color:#343d37;font:16px/1.8 Cambria,'Songti SC',serif}
+  body:not(.embedded){background:#f7f4e9;padding:3vw}
+  main{max-width:48rem;margin:0 auto;display:flow-root}
+  header{margin-bottom:2rem}
+  .embedded header{display:none}
+  a{color:inherit;text-decoration:underline;text-underline-offset:.28em}
+  p{padding:1rem 0;margin:0}
+</style>

@@ -11,6 +11,7 @@ import { createNavigation } from '../src/scripts/mountain-world/navigation.ts';
 import { AerialMotion, STANDING_HEAD } from '../src/scripts/mountain-world/aerial-motion.ts';
 import { createInteractionPicker } from '../src/scripts/mountain-world/first-person.ts';
 import * as terrace from '../src/scripts/mountain-world/hall-terrace.ts';
+import { lightAt } from '../src/scripts/mountain-world/celestial-cycle.ts';
 import { prepareCourtyardModels } from '../src/scripts/mountain-world/blender-assets.ts';
 
 // Exercise the production geometry without a GPU. Only lettering and optional images need a DOM.
@@ -89,6 +90,7 @@ test('the authored room targets, moving pivots and localized paper survive glTF 
 test('walking across the island barely changes the painted peaks; the cloud sea remains below the cliffs', async () => {
   const { createLandscapeBackdrop } = loadModule('landscape-backdrop',{
     three,'../../assets/mountain-panorama-preview.webp?inline':{default:'preview'},
+    './sky-effects':loadModule('sky-effects',{three}),
     './entry-art':{decodePainting:async()=>null},
   },{createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})});
   const scene=new THREE.Scene(), backdrop=createLandscapeBackdrop(scene);
@@ -126,7 +128,7 @@ test('walking across the island barely changes the painted peaks; the cloud sea 
 
 const roof = loadModule('tiled-roof',{three,'./environment-geometry':shapes});
 const stoneRail = loadModule('stone-balustrade',{three});
-const { buildCliffCrossings } = loadModule('cliff-crossings',{three,'./environment-geometry':shapes,'./stone-balustrade':stoneRail,
+const { buildCliffCrossings, openNorthArc } = loadModule('cliff-crossings',{three,'./environment-geometry':shapes,'./stone-balustrade':stoneRail,
   './court-beacon':loadModule('court-beacon',{three}),'./hall-terrace':terrace});
 const goSetting = loadModule('go-pavilion',{three,'./environment-geometry':shapes,'./hall-terrace':terrace});
 const gateData = JSON.parse(fs.readFileSync(new URL('../src/assets/gate-posts.json',import.meta.url),'utf8'));
@@ -135,6 +137,7 @@ const tabletProfile = JSON.parse(fs.readFileSync(new URL('../src/assets/cloudres
 const lanterns = loadModule('forecourt-lantern',{three,'./environment-geometry':shapes});
 const halls = loadModule('timber-halls',{three,'./environment-geometry':shapes,'./tiled-roof':roof,'./stone-balustrade':stoneRail,'./hall-terrace':terrace,'./go-pavilion':goSetting,'./inscribed-post':gatePost,'./forecourt-lantern':lanterns,'../../assets/cloudrest-nameboard-profile.json':{default:tabletProfile}});
 const waterCourt = loadModule('water-court',{});
+const vapour=loadModule('pool-vapour',{three,'./water-court':waterCourt});
 const borders = loadModule('garden-border',{three,'./environment-geometry':shapes,'./water-court':waterCourt,'./hall-terrace':terrace});
 const lotus = loadModule('lotus-pond',{three,'./environment-geometry':shapes,'./water-court':waterCourt});
 const paving = loadModule('courtyard-paving',{three,'./environment-geometry':shapes});
@@ -229,7 +232,7 @@ test('the furnished wings and terraces preserve clear sightlines, solid walls an
   const design = loadModule('furnishing-design',{three});
   const { createFurnishings } = loadModule('furnishings',{three,'./scholar-rooms':loadModule('scholar-rooms',{three,'./water-court':waterCourt}),'./furnishing-ink':ink,'./furnishing-design':design,'./court-beacon':loadModule('court-beacon',{three}),
     './water-court':waterCourt,'./hall-terrace':terrace,'./materials':{},'three/addons/utils/BufferGeometryUtils.js':{mergeGeometries}});
-  const scene = new THREE.Scene(), library = { material:()=>new THREE.MeshStandardMaterial() };
+  const scene = new THREE.Scene(), library = { material:()=>new THREE.MeshStandardMaterial(), print:async()=>new THREE.Texture() };
   const site = createStudyArchitecture(scene,library,false), furnishings = createFurnishings(scene,false,library);
   try {
     const cedar = scene.getObjectByName('Lacquered timber pillar').material;
@@ -414,6 +417,17 @@ test('the furnished wings and terraces preserve clear sightlines, solid walls an
         const ray=new THREE.Raycaster(seated,sight.clone().normalize(),.035,sight.length()-.35);
         assert.equal(ray.intersectObjects([scene,grove],true).length,0,
           'Both edges and the centre of the bronze disc remain visible between the tea columns and pines');
+      }
+      const { moonAzimuth, moonAltitude } = lightAt(22);
+      const moon = new THREE.Vector3(Math.cos(moonAzimuth), Math.tan(moonAltitude), Math.sin(moonAzimuth)).normalize();
+      const right = moon.clone().cross(new THREE.Vector3(0,1,0)).normalize();
+      const up = right.clone().cross(moon);
+      for (let i = 0; i <= 8; i++) {
+        const angle = Math.PI * i / 4, r = i === 8 ? 0 : .041;
+        const direction = moon.clone().addScaledVector(right, r*Math.cos(angle)).addScaledVector(up, r*Math.sin(angle));
+        const ray = new THREE.Raycaster(seated, direction.normalize(), .035, 40);
+        assert.equal(ray.intersectObjects([scene,grove],true).length, 0,
+          'At 22:00 the whole moon clears the eave for someone sitting at the tea table');
       }
     } finally {
       trees.dispose();pineTextures.forEach(t=>t.dispose());
@@ -684,7 +698,7 @@ test('entrance, hall and mirror-paired roofs share the built courtyard axis',asy
     const keep = geometry => { site.geometries.add(geometry); return geometry; };
     const own = material => { site.materials.add(material); return material; };
     const bridgeStone = own(new THREE.MeshStandardMaterial());
-    buildCliffCrossings(bridges,{material:()=>new THREE.MeshStandardMaterial()},{stone:bridgeStone,darkStone:bridgeStone},
+    buildCliffCrossings(bridges,{material:()=>new THREE.MeshStandardMaterial(),print:async()=>new THREE.Texture()},{stone:bridgeStone,darkStone:bridgeStone},
       site.colliders,keep,own,site.floors);
     bridges.updateMatrixWorld(true);
     const nav=createNavigation(site.walkAreas,site.colliders,.32,terrace.COURT_OUTLINE,site.overheads);
@@ -832,10 +846,26 @@ test('chrysanthemums stay put across quality settings and keep their outer petal
 });
 
 test('maple blades, woody branches and flowers clear roofs, window returns and the tea paving in full gusts', () => {
-  const {plantTerraces}=loadModule('terrace-garden',{three,'./garden-border':borders,'./environment-geometry':shapes,'./hall-terrace':terrace});
+  const garden=loadModule('terrace-garden',{three,'./garden-border':borders,'./environment-geometry':shapes,'./hall-terrace':terrace});
+  const code=ts.transpileModule(fs.readFileSync(new URL('../src/scripts/mountain-world/garden-worker.ts', import.meta.url),'utf8'),
+    {compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
   for (const coarse of [false,true]) {
-    const root=new THREE.Group();
-    const release=plantTerraces(root,[],{value:0},coarse);
+    const root=new THREE.Group(),trunks=[];
+    let transfer;
+    const self={postMessage(data,options){
+      transfer=structuredClone(data,options);
+      for(const g of data.beds){
+        assert.equal(g.indices.byteLength,0);
+        for(const [,attr] of g.vertices)assert.equal(attr.byteLength,0);
+        if(g.canopy)assert.equal(g.canopy.rim.byteLength,0);
+      }
+    }};
+    vm.runInNewContext(code,{self,exports:{},require(id){assert.equal(id,'./terrace-garden');return garden;}});
+    self.onmessage({data:coarse});
+    const release=garden.plantTerraces(root,trunks,{value:0},coarse,transfer);
+    assert.deepEqual(trunks,transfer.colliders);
+    assert.equal(trunks.length,8);
+    assert.equal(root.children[0].geometry.attributes.position.array.buffer,transfer.beds[0].vertices.find(([k])=>k==='position')[1].buffer);
     try {
       const {apron}=terrace.TEA_PAVILION, planter=waterCourt.FORECOURT_PLANTER;
       const plantMeshes=root.children.filter(m=>/Botanical autumn|Bank grasses|Mossy granite/.test(m.material.name));
@@ -966,6 +996,35 @@ test('cast bronze and moving tassels batch into two complete, finite meshes', ()
   release();
 });
 
+test('the garden light follows the clock, stays inside the coping and clears in rain, snow and at a distance',()=>{
+  const {GARDEN_HOUR:hour,poolHaze,makePoolVapour}=vapour;
+  const clear={rain:0,snow:0,fog:0,overcast:0};
+  assert.equal(Math.round(hour*60),16*60+37);
+  assert.equal(poolHaze(hour,clear),1);
+  assert.ok(poolHaze(7,clear)>0&&poolHaze(7,clear)<1);
+  for(const t of [0,4,12,15,18,23])assert.equal(poolHaze(t,clear),0);
+  for(const precipitation of ['snow','rain'])assert.equal(poolHaze(hour,{...clear,[precipitation]:1}),0);
+  const scene=new THREE.Scene(),sun=new THREE.DirectionalLight(0xf4e8ca,3),eye=new THREE.Vector3(3.6,1.98,4.1);
+  sun.position.set(-12,15,22);
+  for(const coarse of [false,true]){
+    const haze=makePoolVapour(scene,sun,coarse),bank=scene.children[0];
+    assert.equal(bank.visible,false);
+    haze.update(1,hour,clear,eye);
+    assert.ok(bank.visible&&!bank.material.depthWrite&&bank.material.depthTest);
+    const {geometry:g,material:{uniforms:u}}=bank;
+    const {x0,x1,z0,z1}=waterCourt.COURTYARD_POOL;
+    g.computeBoundingBox();
+    const {min,max}=g.boundingBox;
+    assert.ok(Math.abs(min.x-x0)+Math.abs(max.x-x1)+Math.abs(min.z-z0)+Math.abs(max.z-z1)<1e-5);
+    assert.ok(min.y+g.instanceCount*u.stepY.value<waterCourt.POOL_BED_Y+1.68,'the eye stays above the entire column');
+    assert.equal(u.sunMatrix.value,sun.shadow.matrix);
+    haze.update(2,hour,clear,new THREE.Vector3(0,1.98,34));
+    assert.equal(bank.visible,false);
+    haze.dispose();
+    assert.equal(scene.children.length,0);
+  }
+});
+
 test('a local ripple bends connected lotus shoots, leaves distant flowers still and settles exactly', async () => {
   const parent = new THREE.Group(), geometries = new Set(), materials = new Set();
   const bed = lotus.createLotusPlanting(parent,geometries,materials);
@@ -1009,4 +1068,383 @@ test('a local ripple bends connected lotus shoots, leaves distant flowers still 
   } finally {
     bed.dispose(); geometries.forEach(g=>g.dispose()); materials.forEach(m=>m.dispose());
   }
+});
+
+test('west steps meet the chess approach and the instrument has a dry route home', async () => {
+  const scene=new THREE.Scene(), root=new THREE.Group(), surfaces={material:()=>new THREE.MeshStandardMaterial(),print:async()=>new THREE.Texture()};
+  scene.add(root);
+  const site=createStudyArchitecture(root,surfaces,false);
+  const colliders=site.colliders;
+  const pine=loadModule('pine-grove',{three,'./water-court':waterCourt,'./environment-geometry':shapes});
+  pine.registerPineColliders(colliders);
+  const palette={stone:surfaces.material(),darkStone:surfaces.material(),hasBlenderCrags:true};
+  buildCliffCrossings(root,surfaces,palette,colliders,g=>g,m=>m,site.floors,true);
+  const {buildListeningPavilion}=loadModule('listening-pavilion',{
+    './joinery':loadModule('joinery',{three,'./environment-geometry':shapes,'three/addons/utils/BufferGeometryUtils.js':{mergeGeometries}}),
+    three:{...three,TextureLoader:class {load(){}}},
+    './environment-geometry':shapes, './hall-terrace':terrace, './tiled-roof':roof,
+    'three/addons/utils/BufferGeometryUtils.js':{mergeGeometries},
+    './listening-rock':loadModule('listening-rock',{'three/addons/utils/BufferGeometryUtils.js':{mergeGeometries},three:{...three,TextureLoader:class{load(){}}},
+      './environment-geometry':shapes,'./pine-grove':pine}),
+    './instrument':{createInstrument:()=>({root:new THREE.Group(),update(){},dispose(){}})}
+  });
+  const furniture={interactions:[]};
+  const room=buildListeningPavilion({scene,surfaces,environment:{...site,root},furniture,base:'',coarse:true});
+  scene.updateMatrixWorld(true);
+  const n=createNavigation(site.walkAreas,colliders,.32,terrace.COURT_OUTLINE,site.overheads);
+  try {
+    for(const {id,approach:p} of furniture.interactions){
+      assert.ok(n.canWalk(p.x,p.z),id);
+      for(const [a,b] of [[origin,p],[p,origin]]){
+        const path=n.findPath(a,b,(x,z)=>waterCourt.poolFloorAt(x,z)===null);
+        assert.ok(path.length,id+' has a route');
+        assert.equal(path.at(-1).x,b.x);assert.equal(path.at(-1).z,b.z);
+        for(const [i,q] of path.entries())assert.ok(n.clearLine(i?path[i-1]:a,q),id);
+      }
+    }
+    const down=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,1.1);
+    for(const {toe,count} of terrace.RIDGE.flights)for(let i=0;i<count;i++){
+      const z=toe-(i+.5)*terrace.RIDGE.tread;
+      for(const x of [-23.36,-23,-22.64]){
+        assert.ok(n.canWalk(x,z));
+        const y=.30+terrace.walkRiseAt(x,z);
+        down.ray.origin.set(x,y+.85,z);
+        const [hit]=down.intersectObject(root,true);
+        assert.ok(hit && Math.abs(hit.point.y-y)<.006,'tread at '+[x,z]+' aligns with floor');
+      }
+    }
+    assert.equal(n.canWalk(-22.22,1),false);
+    assert.equal(n.canWalk(-23,-8.70),false);
+    for (const {bottom,x,z} of site.overheads.filter(o=>o.x < -19 && o.z < -4)) {
+      assert.ok(bottom >= terrace.RIDGE_FLOOR+2, 'under the west lamps at '+[x,z]);
+    }
+    const pineSprays=root.getObjectByName('Outer cliff pine sprays');
+    const needles=pineSprays.geometry.getAttribute('position');
+    const vertex=new THREE.Vector3(), pose=new THREE.Matrix4();
+    let lowTips=0;
+    for(let i=0;i<pineSprays.count;i++){
+      pineSprays.getMatrixAt(i,pose);
+      for(let j=0;j<needles.count;j++){
+        vertex.fromBufferAttribute(needles,j).applyMatrix4(pose);
+        if(vertex.z < -6 && vertex.y > 2.25 && vertex.y < 4.45 && vertex.x > -24) {
+          lowTips++;
+          assert.ok(vertex.x > terrace.RIDGE.x + terrace.RIDGE.half + .061,'needles stay outside the walk even in wind');
+        }
+      }
+    }
+    assert.ok(lowTips>0,'the pine retains its low canopy');
+    // Check an entire lap at visitor radius, including the column bases
+    // and the bench back. A floor that only accommodates a point is unusable.
+    for (const offset of [-.055,.055]) {
+      const r=3.15+offset;
+      const lap=[[-r,r],[r,r],[r,-r],[-r,-r],[-r,r]].map(([x,z])=>({x:-23+x,z:-7.9+z}));
+      for(let i=1;i<lap.length;i++) assert.ok(n.clearLine(lap[i-1],lap[i]),'walk behind round window, side '+i);
+      const z=-9.66+offset;
+      assert.ok(n.clearLine({x:-24.8,z},{x:-21.2,z}),'inside aisle behind the desk');
+    }
+  } finally {room.dispose();site.dispose();}
+});
+
+test('east descent, front doorway, slide, album, seat, score and keys all agree with the walking camera',()=>{
+  const scene=new THREE.Scene(),root=new THREE.Group(),surfaces={material:()=>new THREE.MeshStandardMaterial(),print:async()=>new THREE.Texture()};
+  scene.add(root);
+  const site=createStudyArchitecture(root,surfaces,false);
+  const pine=loadModule('pine-grove',{three,'./water-court':waterCourt,'./environment-geometry':shapes});
+  pine.registerPineColliders(site.colliders);
+  const palette={stone:surfaces.material(),darkStone:surfaces.material(),hasBlenderCrags:true};
+  buildCliffCrossings(root,surfaces,palette,site.colliders,g=>g,m=>m,site.floors,true);
+  const base={three:{...three,TextureLoader:class{load(){}}},'./hall-terrace':terrace,'./environment-geometry':shapes,
+    'three/addons/utils/BufferGeometryUtils.js':{mergeGeometries}};
+  const parts={...base,'./joinery':loadModule('joinery',base)};
+  const {buildLanternHouse}=loadModule('lantern-house',{
+    ...parts,'./tiled-roof':roof,'./lantern-finishes':loadModule('lantern-finishes',parts),
+    './listening-rock':loadModule('listening-rock',{...parts,'./pine-grove':pine}),
+    './piano-case':loadModule('piano-case',{...parts,'./piano-flowers':loadModule('piano-flowers',parts),
+      './manual':loadModule('manual',parts),'./virginal':loadModule('virginal',{...parts,'./manual':loadModule('manual',parts)})}),
+    './print-cabinet':loadModule('print-cabinet',parts),'./magic-lantern':loadModule('magic-lantern',parts)
+  });
+  const interactions=[],calls=[];
+  const prints=['sea','garden','yuyao','hangzhou'].map((key,index)=>({key,index,title:key,date:'2026',src:key}));
+  const fingers=new Map();
+  const roll={present:false,playing:false,cuts:[],pressed:new Float32Array(109),position:.5,virginal:false,
+    bench:{prepare(){},release(){fingers.clear()},heights(){},play(f,n){if(n==null)fingers.delete(f);else fingers.set(f,n)}},
+    recital(){this.playing=!this.playing;},
+    prepare(){},listen(){this.playing=!this.playing;},stop(){this.playing=false;}};
+  const house=buildLanternHouse({scene,surfaces,environment:{...site,root},furniture:{interactions},roll,
+    base:'',coarse:true,prints,open:(...args)=>calls.push(args)});
+  const {x:X,flights,tread}=terrace.LANTERN_HOUSE;
+  const floor=terrace.LANTERN_FLOOR;
+  const nav=createNavigation(site.walkAreas,site.colliders,.32,terrace.COURT_OUTLINE,site.overheads);
+  const camera=new THREE.PerspectiveCamera(67,1,.055,230);
+  const picker=createInteractionPicker([root],interactions);
+  const dry=(x,z)=>waterCourt.poolFloorAt(x,z)===null;
+  const item=id=>interactions.find(o=>o.id===id);
+  try {
+    house.update(0,new THREE.Vector3(X,floor+1.68,-10),0,true);
+    scene.updateMatrixWorld(true);
+    root.traverse(node=>{
+      if(!node.isMesh||!Number.isFinite(node.geometry.drawRange.count))return;
+      const {index,attributes}=node.geometry;
+      if(index)assert.ok(index.array.every(i=>i<attributes.position.count),'near and far indices stay in bounds');
+    });
+    for(const {id,approach:p,position:q} of interactions){
+      assert.ok(nav.canWalk(p.x,p.z),id);
+      for(const [a,b] of [[origin,p],[p,origin]]){
+        const path=nav.findPath(a,b,dry);
+        assert.ok(path.length,id+' needs a return path');
+        for(const [i,corner] of path.entries())assert.ok(nav.clearLine(i?path[i-1]:a,corner),id+' route, corner '+i);
+        assert.equal(path.at(-1).x,b.x);
+        assert.equal(path.at(-1).z,b.z);
+      }
+      camera.position.set(p.x,floor+1.68,p.z);
+      camera.lookAt(q);
+      assert.equal(picker.pick(camera)?.id,id,'actual standing ray for '+id);
+    }
+    for(const aspect of [390/844,4/3]){
+      const {approach,position}=vapour.gardenBank(aspect,1.68);
+      assert.ok(nav.canWalk(approach.x,approach.z)&&dry(approach.x,approach.z));
+      assert.ok(vapour.besidePool(approach.x,approach.z)&&vapour.besidePool(position.x,position.z));
+      const cabinet=interactions.find(i=>i.id==='projector').approach;
+      assert.ok(!vapour.besidePool(cabinet.x,cabinet.z));
+      for(const other of [origin,cabinet]){
+        assert.ok(nav.findPath(other,approach,dry).length);
+        assert.ok(nav.findPath(approach,other,dry).length);
+      }
+    }
+    const down=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,1.18);
+    let steps=0;
+    for(const {edge,count} of flights)for(let i=0;i<count;i++){
+      const z=edge-(i+.5)*tread;
+      const target=.30- ++steps*.15;
+      for(const dx of [-.56,0,.56]){
+        const x=X+dx;
+        assert.ok(nav.canWalk(x,z));
+        const y=.30+terrace.walkRiseAt(x,z);
+        assert.ok(Math.abs(target-y)<.001);
+        down.ray.origin.set(x,y+.76,z);
+        const hit=down.intersectObject(root,true)[0];
+        assert.ok(hit&&Math.abs(hit.point.y-y)<.005,'physical tread at '+[x,z]);
+      }
+    }
+    assert.equal(steps,12);
+    assert.ok(Math.abs(floor+1.5)<.001);
+    for(const dx of [-.53,0,.53]){
+      const x=X+dx;
+      assert.ok(nav.clearLine({x,z:1.61},{x,z:-9.84}),'island through both landings and doorway');
+    }
+    for(const z of [-1.8,-5.8,-7.66,-8.21])for(const sign of [-1,1]){
+      assert.ok(!nav.canWalk(X+sign*.938,z),'shoulder rail retains a body at '+z);
+    }
+    for(const k of [-1,1]){
+      const x=X+k*1.48;
+      assert.ok(nav.clearLine({x,z:-9.91},{x,z:-14.94}),'aisle to each side of the projector');
+    }
+    for(const o of site.overheads.filter(o=>o.x>18&&o.z<-7)){
+      assert.ok(o.bottom>=floor+2,'headroom under '+[o.x,o.z]);
+    }
+    assert.ok(!nav.canWalk(X,-11.45));
+    assert.ok(!nav.canWalk(30.8,-12.34));
+    const at=item('window-seat').sitPosition;
+    assert.ok(Math.abs(at.y+.8-(floor+1.309))<.002);
+    const cloth=root.getObjectByName('云窗 · lantern silk');
+    assert.ok(cloth.scale.y<.06);
+    item('slides').activate();house.update(1,camera.position,0,true);
+    assert.equal(cloth.scale.y,1);
+    item('silk').activate();house.update(2,camera.position,1,true);
+    assert.ok(cloth.scale.y<.06,'manual change persists through night');
+    // One of the other forty negatives may be chosen from the album. Both
+    // viewing positions must be reachable without walking through the lens.
+    for(const aspect of [.45,1.7]){
+      const oldVersion=cloth.material.map.version;
+      house.project({...prints[0],index:6},{naturalWidth:800,naturalHeight:1200},aspect);
+      house.update(2.2,camera.position,0,true);
+      assert.equal(cloth.scale.y,1);
+      assert.ok(cloth.material.map.version>oldVersion);
+      const station=house.projection.approach;
+      assert.ok(nav.canWalk(station.x,station.z));
+      assert.ok(nav.findPath(item('print-yuyao').approach,station).length);
+      assert.equal(station.z>-11.46,aspect<.85);
+    }
+    for(const id of ['piano','etude','print-yuyao','projector'])item(id).activate();
+    assert.deepEqual(calls,[['piano'],['etude'],['album','yuyao/2'],['projector']]);
+    item('piano-roll').activate();
+    assert.deepEqual(calls.at(-1),['piano','paper']);
+    const ranks=root.getObjectByName('Upright · A0 to C8').children;
+    assert.deepEqual(ranks.map(r=>r.count),[52,36]);
+    const naturals=ranks[0], middleC=23;
+    const tip=index=>{
+      const matrix=new THREE.Matrix4();
+      naturals.getMatrixAt(index,matrix);
+      return new THREE.Vector3(0,.017,.089).applyMatrix4(matrix).y;
+    };
+    const atRest=tip(middleC);
+    roll.present=true;roll.pressed[60]=1;
+    roll.cuts=[{at:0,up:500,end:650,pitch:60,force:.7}];
+    item('piano-roll').activate();
+    house.update(3,camera.position,1,false);
+    assert.equal(roll.playing,true);
+    assert.ok(Math.abs(atRest-tip(middleC)-.01)<.0001,'10 mm white-key dip');
+    assert.equal(tip(middleC+1),atRest);
+    house.update(4,camera.position,1,true);
+    assert.equal(tip(middleC),atRest,'reduced motion leaves the keys still');
+    house.update(5,new THREE.Vector3(25,1,0),1,false);
+    assert.equal(roll.playing,false,'returning up the stairs ends playback');
+    item('dream').activate();
+    assert.deepEqual(calls.at(-1),['piano','dream']);
+    const stool=item('piano-seat');
+    const surface={getBoundingClientRect:()=>({left:0,top:0,width:390,height:844}),setPointerCapture(){},hasPointerCapture:()=>false};
+    for(const old of [false,true]){
+      roll.virginal=old;
+      camera.aspect=390/844;camera.updateProjectionMatrix();
+      camera.position.copy(stool.sitPosition);camera.position.y+=.8;
+      camera.rotation.set(stool.sitPitch,stool.sitYaw,0,'YXZ');
+      camera.updateMatrixWorld();house.update(6,camera.position,0,false);scene.updateMatrixWorld(true);
+      const active=root.getObjectByName(old?'Virginal · C2 to C6':'Upright · A0 to C8');
+      assert.deepEqual(active.children.map(key=>key.count),old?[29,20]:[52,36]);
+      const eventFor=pitch=>{
+        const rank=active.children.find(r=>r.userData.notes.includes(pitch)),matrix=new THREE.Matrix4();
+        rank.getMatrixAt(rank.userData.notes.indexOf(pitch),matrix);
+        const v=new THREE.Vector3(0,.017,old?.05:.07).applyMatrix4(matrix).applyMatrix4(rank.matrixWorld).project(camera);
+        assert.ok(Math.abs(v.x)<1&&Math.abs(v.y)<1,'natural seated view includes '+pitch);
+        return {pointerId:pitch,button:0,clientX:(1+v.x)*195,clientY:(1-v.y)*422};
+      };
+      for(const pitch of [60,64,67])assert.ok(house.stool.down(eventFor(pitch),surface,camera));
+      assert.deepEqual([...fingers.values()],[60,64,67]);
+      house.stool.move({...eventFor(62),pointerId:60},surface,camera);
+      assert.equal(fingers.get('ptr60'),62);
+      house.stool.up(64);house.stool.up(60);
+      assert.deepEqual([...fingers.values()],[67]);
+      house.stool.clear(surface);assert.equal(fingers.size,0);
+      if(old){
+        camera.lookAt(new THREE.Vector3(X+5.11,floor+1.2,-12.34));
+        assert.equal(picker.pick(camera)?.id,'etude','open lid takes over playback, hidden score cannot block it');
+        item('etude').activate();assert.equal(roll.playing,true);
+        item('etude').activate();assert.equal(roll.playing,false);
+        item('dream').activate();assert.deepEqual(calls.at(-1),['piano']);
+      }
+    }
+  } finally{house.dispose();site.dispose();}
+});
+
+test('opening the packed Sunwheel rail leaves the other stonework intact in world space',async()=>{
+  const file=fs.readFileSync(new URL('../public/world/blender/architecture.glb',import.meta.url));
+  const data=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength);
+  const keys=['self','ImageBitmap','createImageBitmap'];
+  const before=keys.map(key=>Object.getOwnPropertyDescriptor(globalThis,key));
+  globalThis.self=globalThis;
+  globalThis.ImageBitmap=class { close(){} };
+  globalThis.createImageBitmap=async()=>new ImageBitmap();
+  const packageModel=prepareCourtyardModels({folder:'/',requests:[Promise.resolve({name:'architecture',data})],controller:new AbortController()});
+  try{
+    await packageModel.ready;
+    const root=packageModel.parts.architecture;
+    assert.ok(root);
+    root.updateMatrixWorld(true);
+    const rail=root.getObjectByProperty('isGroup',true);
+    const found=[];
+    root.traverse(o=>{if(/^East[ _]?ring.*pierced[ _]?stone/i.test(o.name))found.push(o);});
+    assert.ok(rail&&found.length,'the mesh batch exists on the published, compressed architecture plate');
+    const line=(x,z,dx,dz,y=.83,range=4)=>{
+      const ray=new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(dx,0,dz),0,range);
+      return ray.intersectObjects(found,true).map(h=>h.distance);
+    };
+    const corridor=[25.32,25.64,26,26.36,26.68];
+    const heights=[.43,.68,.92,1.09];
+    const hits=()=>corridor.flatMap(x=>heights.flatMap(y=>line(x,3.1,0,-1,y)));
+    const north=hits();
+    assert.ok(north.length>0,'test the actual original obstruction');
+    const nonTarget=()=>[
+      ...heights.flatMap(y=>line(26,6.4,0,1,y)),
+      ...heights.flatMap(y=>line(18,5,0,-1,y)),
+      ...heights.flatMap(y=>line(18,5,0,1,y)),
+    ];
+    const old=nonTarget();
+    assert.ok(old.length,'the control ray hits original masonry');
+    openNorthArc(root);
+    assert.deepEqual(hits(),[],'the entire head-on approach opens');
+    assert.deepEqual(nonTarget(),old,'the southern arc and bridge retain their hit positions');
+    openNorthArc(root);assert.deepEqual(nonTarget(),old);
+  }finally{
+    packageModel.dispose();
+    keys.forEach((key,i)=>{if(before[i])Object.defineProperty(globalThis,key,before[i]);else delete globalThis[key];});
+  }
+});
+
+test('distant details share their position buffer and recover at the eyepiece', () => {
+  const camera=new THREE.PerspectiveCamera(67,1,.055,240);
+  const geo=new THREE.PlaneGeometry(7,5,7,5);
+  const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial());
+  const near=geo.index.count,vertices=geo.attributes.position;
+  const outline=[0,7,40,7,47,40];
+  shapes.distanceIndex(mesh,outline,16,12,-4);
+  assert.equal(geo.index.count,near+outline.length);
+  assert.ok(geo.index.array.every(index=>index<vertices.count));
+  function look(z,zoom=1){
+    camera.zoom=zoom;camera.position.set(12,2,-4+z);camera.updateProjectionMatrix();
+    mesh.onBeforeRender(null,null,camera);
+    assert.equal(geo.attributes.position,vertices);
+    return [geo.drawRange.start,geo.drawRange.count];
+  }
+  assert.deepEqual(look(12),[0,near]);
+  assert.deepEqual(look(16.1),[0,near]);
+  assert.deepEqual(look(27),[near,outline.length]);
+  assert.deepEqual(look(15.9),[near,outline.length]);
+  assert.deepEqual(look(27,3),[0,near]);
+  assert.deepEqual(look(27),[near,outline.length]);
+  assert.deepEqual(look(12),[0,near]);
+  geo.dispose();mesh.material.dispose();
+});
+
+test('the sliding box fits the free stone margin and stays usable after either ink impression moves',()=>{
+  const root=new THREE.Group(),surfaces={material:()=>new THREE.MeshStandardMaterial(),print:async()=>new THREE.Texture()};
+  const site=createStudyArchitecture(root,surfaces,false);
+  const base={three,'./hall-terrace':terrace,'./environment-geometry':shapes,
+    'three/addons/utils/BufferGeometryUtils.js':{mergeGeometries}};
+  const positions=loadModule('sliding-tiles',{});
+  const {traySite,putTray}=loadModule('tile-case',{...base,'./joinery':loadModule('joinery',base),'./sliding-tiles':positions});
+  const events=new EventTarget(),interactions=[],calls=[],controller=new AbortController();
+  events.querySelector=()=>null;
+  const box=putTray({root,interactions},events,{openCabinet:(...args)=>calls.push(args)},'',
+    controller.signal,()=>calls.push('slide'));
+  try {
+    const [item]=interactions;
+    const nav=createNavigation(site.walkAreas,site.colliders,.32,terrace.COURT_OUTLINE,site.overheads);
+    const dry=(x,z)=>waterCourt.poolFloorAt(x,z)===null;
+    const p=item.approach;
+    assert.ok(nav.canWalk(p.x,p.z));
+    for(const [a,b] of [[origin,p],[p,origin]])assert.ok(nav.findPath(a,b,dry).length);
+    const camera=new THREE.PerspectiveCamera(67,1,.055,230);
+    camera.position.set(p.x,.30+terrace.chessRiseAt(p.x,p.z)+1.68,p.z);
+    camera.lookAt(item.position);
+    box.update(camera.position);
+    root.updateMatrixWorld(true);
+    const picker=createInteractionPicker([root],interactions);
+    assert.equal(picker.pick(camera)?.id,'tiles');
+    const table=root.getObjectByName('Bevelled limestone playing slab');
+    assert.ok(table);
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const corner=new THREE.Vector3(traySite.x+a*traySite.width/2,1.24,traySite.z+b*traySite.width/2);
+      const ray=new THREE.Raycaster(corner,new THREE.Vector3(0,-1,0),0,.31);
+      const hit=ray.intersectObject(table)[0];
+      assert.ok(hit&&Math.abs(hit.point.y-traySite.base)<.0013,'all four feet touch stone');
+      const board=root.getObjectByName('Rebated hardwood Go board');
+      assert.equal(ray.intersectObject(board).length,0,'no letter intersects the board');
+    }
+    item.activate();
+    assert.deepEqual(calls,[['study','tiles']]);
+    const f=root.getObjectByName('Letter f'),c=root.getObjectByName('Letter c');
+    assert.equal(f.position.z,0);
+    const change=new Event(positions.tileChange);
+    change.detail={board:'ab_decghf',moved:true};
+    events.dispatchEvent(change);
+    assert.equal(f.position.z,traySite.step);
+    assert.equal(c.position.z,0);
+    assert.equal(calls.at(-1),'slide');
+    assert.equal(picker.pick(camera)?.id,'tiles');
+    box.update(new THREE.Vector3(0,2,34));
+    assert.equal(item.meshes[0].visible,false);
+  }finally{
+    controller.abort();box.dispose();site.dispose();
+  }
+  assert.equal(root.getObjectByName('Letter c'),undefined);
 });

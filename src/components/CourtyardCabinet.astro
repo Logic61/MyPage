@@ -1,0 +1,228 @@
+---
+import { recordings, channel, watch } from '../data/recordings';
+import { postLink, type Library } from '../utils/collection';
+import Letterbox from './Letterbox.astro';
+import CourtyardWorkshop from './CourtyardWorkshop.astro';
+import '../styles/court-cabinet.css';
+import '../styles/court-dream.css';
+
+interface Props { catalogue:Library; isEn:boolean; standalone?:boolean }
+const { catalogue, isEn, standalone=false }=Astro.props;
+const t=(zh:string,en:string)=>isEn?en:zh;
+const base=import.meta.env.BASE_URL.replace(/\/$/, '');
+const prefix=base+(isEn?'/en':'');
+const {trips}=catalogue;
+const Cabinet=standalone?'main':'dialog';
+const tabs=[['projector','映影录','Films'],['album','行旅册','Travels'],['piano','琴谱','Piano'],['study','演算','Study'],['letters','来笺','Letters']];
+const seed=catalogue.find('诗词/种子');
+const fiction=catalogue.find('小说/幻梦');
+const garden=trips.find(trip=>trip.key==='garden');
+const original=(item:{original:boolean})=>item.original?' · 中文':'';
+const first=recordings[0];
+const serial=(n:number)=>String(n+1).padStart(2,'0');
+---
+<Cabinet data-cabinet data-language={isEn?'en':'zh'} data-standalone={String(standalone)} data-base={base} data-prefix={prefix}
+  aria-label={t('留云阁藏','Cloudrest collection')} class="court-cabinet">
+  <div class="cabinet-interior">
+    <header class="cabinet-rail">
+      <a class="cabinet-origin" href={prefix+'/'} title={t('回到留云阁','Enter Cloudrest Pavilion')}>
+        <svg viewBox="0 0 44 44" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
+          <path d="M2 24c7 1 11-2 16-6l5-5 9 9 4-3 5 4M4 29c5-1 9-2 14 0 6 2 10-4 16-2l6 2M8 34c10-1 19 4 29-1"/>
+          <circle cx="12.5" cy="12" r="4.25"/>
+        </svg>
+        <span>{t('留云阁','Cloudrest')}</span>
+      </a>
+      <nav aria-label={t('阁中藏','Collection')}>
+        {tabs.map(([slug,zh,en])=><a href={'#cabinet/'+slug} data-turn={slug}>{t(zh,en)}</a>)}
+      </nav>
+      {standalone?<a class="cabinet-close" href={prefix+'/static/'}>{t('读文','Writing')} <span>↗</span></a>:
+        <button type="button" class="cabinet-close" data-shut aria-label={t('合上，回到原处','Close and return')}><span>{t('合上','Close')}</span> ×</button>}
+    </header>
+    <div class="cabinet-body">
+      <CourtyardWorkshop {catalogue} {isEn}/>
+      <section class="viewing-letters" data-leaf="letters" hidden aria-label={t('来客簿','Guestbook')}>
+        <div class="letters-next-to-tea">
+          <figure>
+            <img src={base+'/world/music/tea-room.webp'} alt={t('临云茶榭长凳旁的来客簿','The guestbook by the tea pavilion bench')} loading="lazy" width="1024" height="768"/>
+            {seed&&<figcaption>
+              <blockquote>{t('我将故事的种子寄予风','I entrust the seeds of stories to the wind.')}<br/>{t('时间将使之发芽。','Time will make them sprout.')}</blockquote>
+              <a data-join-post={seed.id} href={postLink(seed)+'/'}>{t('《种子》','Seeds')} · 2021.12.14 ↗</a>
+            </figcaption>}
+          </figure>
+        </div>
+        <div class="letters-column">
+          <p>{t('临云茶榭','Tea pavilion')}</p>
+          <h2>{t('来客簿','Guestbook')}</h2>
+          <Letterbox {isEn} guest/>
+        </div>
+      </section>
+      <section class="film-programme" data-leaf="projector" aria-label={t('映影录','Film programme')}>
+        <div class="film-auditorium">
+          <div class="film-screen">
+            <button type="button" class="film-cover" data-screen aria-label={t('播放','Play')}>
+              <span class="film-number" data-film-index>OP. 01</span>
+              <span class="film-play">
+                <svg viewBox="0 0 62 62" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="31" cy="31" r="29"/><path fill="currentColor" stroke="none" d="M25 20v22l17-11Z"/></svg>
+              </span>
+              <span class="film-name" data-film-name>{isEn?first.en:first.title}</span>
+            </button>
+            <div class="film-picture" data-film-picture hidden></div>
+          </div>
+          <div class="film-colophon">
+            <span data-film-privacy>{t('按下播放后连接哔哩哔哩','Connects to Bilibili only when you press play')}</span>
+            <button type="button" data-film-stop hidden>{t('停止放映','Stop the film')}</button>
+            <a href={watch(first.id)} target="_blank" rel="noopener noreferrer" data-film-link>{t('去 B 站看','On Bilibili')} ↗</a>
+          </div>
+          <div class="film-related">
+            {garden&&<a href={garden.href} data-join-post={garden.id} data-related-writing>
+              <span>{t('同读','Read')}</span>{t('骑行与园博苑','Cycling to the gardens')}{original(garden)}
+            </a>}
+            <button type="button" data-turn="piano" data-related-keys>{t('去琴前坐坐','At the piano')} →</button>
+            <button type="button" data-turn="score" data-related-score hidden>{t('翻开手边的乐谱','Open the score')} →</button>
+            <a href={prefix+'/projects/'} data-related-project hidden>{t('工作案上的项目','Projects on the workbench')} →</a>
+          </div>
+        </div>
+        <aside class="film-index">
+          <header>
+            <div><p>{t('照影轩','Lantern House')}</p><h2>{t('映影录','Films')}</h2></div>
+            <a class="film-signature" href={channel} rel="noopener noreferrer" target="_blank">Fallen_Bird ↗</a>
+          </header>
+          <ol>
+            {recordings.map((film,i)=><li><a class="film-row" data-film={film.id} data-kind={film.kind}
+              href={watch(film.id)} target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">{serial(i)}</span><strong>{isEn?film.en:film.title}</strong><time>{film.duration}</time>
+            </a></li>)}
+          </ol>
+        </aside>
+      </section>
+      <section class="road-book" data-leaf="album" hidden aria-label={t('行旅册','Travel album')}>
+        <figure class="road-photo">
+          <button type="button" data-photo-expand aria-label={t('看大图','View full image')}><img alt="" data-photo decoding="async"/></button>
+          <figcaption><small data-photo-count></small><span data-photo-alt></span>
+            <button type="button" data-turn-print aria-pressed="false" hidden></button>
+            <span class="photo-arrows">
+            <button type="button" data-step="-1" aria-label={t('上一张','Previous photo')}>←</button>
+            <button type="button" data-step="1" aria-label={t('下一张','Next photo')}>→</button>
+          </span></figcaption>
+        </figure>
+        <aside class="road-notes">
+          <div>
+            <div class="road-dateline"><span>{t('行旅册','Travels')}</span><time data-trip-date></time></div>
+            <h2 data-trip-title></h2>
+            <blockquote data-trip-quote></blockquote>
+            <div class="road-links">
+              <a href={trips[0]?.href} data-trip-read>{t('读这篇游记','Read this entry')} →</a>
+              {standalone&&<a data-pond-walk href={prefix+'/#walk/pond'} hidden>{t('走进云庭，去荷池','Visit the pond in 3D')} →</a>}
+              <button type="button" data-show-slide disabled>{t('去轩里映这张','Project this photo')} →</button>
+            </div>
+          </div>
+          <nav class="road-index" aria-label={t('前后几站','Itinerary')}>
+            {trips.map((trip,i)=><button type="button" data-trip={trip.key}><span>{serial(i)}</span>{trip.title}<small>{trip.shots.length}</small></button>)}
+          </nav>
+        </aside>
+        <div class="contact-prints" data-contact aria-label={t('相片索引','Contact sheet')}></div>
+      </section>
+      <section class="music-stand" data-leaf="score" hidden aria-label={t('革命练习曲全谱','Revolutionary Étude score')}>
+        <header>
+          <button type="button" data-turn="piano">← {t('试琴','Piano')}</button>
+          <p>F. Chopin <i>·</i> Op. 10, No. 12</p>
+          <a data-turn="projector" data-focus="BV1aHNB6gEMG" href={watch('BV1aHNB6gEMG')}>{t('练琴录像','Rehearsal')} →</a>
+        </header>
+        <div class="stand-desk" data-stand-desk>
+          <div class="stand-leaves" data-stand-leaves>
+            {[0,1].map(()=>
+              <button type="button" data-stand-page aria-pressed="false">
+                <img width="1365" height="1930" alt="" decoding="async" draggable="false"/>
+              </button>
+            )}
+          </div>
+        </div>
+        <footer>
+          <button type="button" data-stand-zoom aria-pressed="false">{t('放大','Zoom')}</button>
+          <div>
+            <button type="button" data-stand-prev aria-label={t('上一页','Previous page')} aria-keyshortcuts="ArrowLeft">←</button>
+            <output data-stand-number aria-live="polite"></output>
+            <button type="button" data-stand-next aria-label={t('下一页','Next page')} aria-keyshortcuts="ArrowRight">→</button>
+          </div>
+          <a href={base+'/world/music/chopin-op10-no12.pdf'} target="_blank" rel="noopener" aria-label={t('下载全谱 PDF','Complete PDF score')}>PDF ↗</a>
+        </footer>
+      </section>
+      <section class="piano-room" data-leaf="piano" hidden aria-label={t('试琴','At the keyboard')}>
+        <div class="piano-head" data-keys-programme>
+          <div class="piano-score">
+            <a data-turn="score" href={prefix+'/studio/#cabinet/score'} aria-label={t('查看整份乐谱','Open the complete score')}>
+              {[1,2].map(n=><img width="827" height="1170" alt="" data-music-sheet={base+'/world/music/chopin-'+n+'.webp'}/>)}
+            </a>
+          </div>
+          <div class="piano-programme">
+            <p>F. Chopin <i>·</i> Op. 10, No. 12</p>
+            <h2 tabindex="-1">{t('革命练习曲','Revolutionary Étude')}</h2>
+            {garden&&<blockquote>{garden.quote}<a href={garden.href} data-join-post={garden.id}>　{t('《骑行与园博苑》','Cycling to the gardens')}{original(garden)}</a></blockquote>}
+            <div class="piano-links"><a data-turn="score" href={prefix+'/studio/#cabinet/score'}>{t('展开全谱','Score')} →</a>
+              <a href={watch('BV1aHNB6gEMG')} data-turn="projector" data-focus="BV1aHNB6gEMG">{t('看练琴录像','Watch the rehearsal')} →</a>
+              {fiction&&<a data-turn="piano" data-focus="dream" href={prefix+'/studio/#cabinet/piano/dream'}>{t('翻开《幻梦》','Phantom Dream')} →</a>}
+            </div>
+          </div>
+        </div>
+        <div class="dream-stand" data-keys-dream hidden>
+          <div class="dream-print">
+            <img data-keys-print width="1800" height="562" alt={t('琴盖画里，一条小径穿过花树，通向庄园。','On the lid, a path through the flowering wood leads to the house.')} />
+            <div class="dream-player">
+              <button data-roll-prelude type="button"></button>
+              <input data-roll-bar type="range" min="1" max="35" value="1" aria-label={t('选择小节','Choose a measure')}/>
+              <span data-roll-measure></span>
+            </div>
+          </div>
+          <div class="dream-words">
+            <div class="dream-colophon">
+              <a data-turn="piano" href={prefix+'/studio/#cabinet/piano'}>← {t('回到肖邦','Back to Chopin')}</a>
+              <span>J. S. Bach　·　BWV 846</span>
+            </div>
+            <h2 tabindex="-1">{t('幻梦','Phantom Dream')}</h2>
+            {fiction&&<blockquote>
+              {t('时间从稿纸的经纬上淌过，流过羽管键琴跃出的音符，忽而去了半月。','Time flowed across the weave of his manuscript paper, through the notes that sprang from the harpsichord. All at once, a fortnight was gone.')}
+              <a href={postLink(fiction)+'/'} data-join-post={fiction.id}>{t('读原作','Read the story')} ↗</a>
+            </blockquote>}
+            <p>{t('莫羽弹的是《十二平均律》。书中未指明曲目，在此选了','The story leaves Mo Yu’s choice from the Well-Tempered Clavier open. Here we play ')}
+              <a href={base+'/world/music/bwv-846.pdf'} target="_blank" rel="noopener">{t('第一首前奏曲','Prelude I')} ↗</a>
+            </p>
+            <div class="dream-voices" role="group" aria-label={t('换一架琴','Change instruments')}>
+              <button data-voice="flemish" type="button">{t('羽管键琴','Harpsichord')}</button>
+              <i aria-hidden="true">⇄</i>
+              <button data-voice="salamander" type="button">{t('钢琴','Piano')}</button>
+            </div>
+          </div>
+        </div>
+        <div class="piano-instrument">
+          <div class="piano-register">
+            <button type="button" data-keys-down aria-label={t('低八度','One octave lower')}>−8</button>
+            <output data-keys-status></output>
+            <button type="button" data-keys-up aria-label={t('高八度','One octave higher')}>+8</button>
+            <button type="button" data-keys-pedal aria-pressed="false">{t('延音','Sustain')}</button>
+            <label>{t('音量','Volume')}<input data-keys-volume type="range" min="0" max="100" value="65"/></label>
+          </div>
+          <div class="piano-keys" data-keys-bed role="group"></div>
+          <section class="piano-roll" data-roll-rack aria-label={t('琴上纸卷','Piano roll')}>
+            <div class="roll-actions">
+              <button type="button" data-roll-record>{t('记一段','Write a roll')}</button>
+              <button type="button" data-roll-play hidden></button>
+              <button type="button" data-roll-save hidden></button>
+              <button type="button" data-roll-erase hidden></button>
+            </div>
+            <div class="roll-slip" hidden>
+              <canvas data-roll-canvas width="1280" height="126" aria-hidden="true"></canvas>
+              <i data-roll-pointer hidden></i>
+            </div>
+            <span data-roll-note></span>
+            <a href={prefix+'/#walk/piano'} data-visit-keys>{t('到琴前坐下','Sit at the keys')} →</a>
+          </section>
+          <footer><span>{t('按键或触碰琴键，空格延音','Click, touch or type · Space sustains')}</span>
+            <small data-voice-credit="salamander"><a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noreferrer">Salamander Grand Piano v3 · Alexander Holm</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a></small>
+            <small data-voice-credit="flemish" hidden><a href="https://github.com/sgossner/VCSL" target="_blank" rel="noreferrer">VCSL · Flemish Harpsichord · CC0</a></small>
+          </footer>
+        </div>
+      </section>
+    </div>
+  </div>
+  <script is:inline type="application/json" data-travel-data set:html={JSON.stringify(trips).replace(/</g,'\\u003c')}></script>
+</Cabinet>

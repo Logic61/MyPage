@@ -5,7 +5,7 @@ import { branchGeometry, mistTexture, roundedBlock, seeded } from './environment
 import { BAMBOO_GROVE, bambooWind, buildBamboo } from './bamboo';
 import { cliffGarden, cliffSpurs, cragFace, plantingSoil } from './cliff-garden';
 import { buildCliffSpring, stainSpringCliff } from './cliff-spring';
-import { buildCliffCrossings } from './cliff-crossings';
+import { buildCliffCrossings, openNorthArc } from './cliff-crossings';
 import { buildPines, registerPineColliders } from './pine-grove';
 import { fadeStoneIntoClouds, prepareGarden } from './garden-materials';
 import { createStudyArchitecture } from './environment-design';
@@ -67,7 +67,9 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
         #include <fog_fragment>
         float cloudDepth = -vSurfaceWorldPosition.y + 1.4*sin(vSurfaceWorldPosition.x*.51) + .8*cos(vSurfaceWorldPosition.z*.76);
         float veil = smoothstep(3.6,17.5,cloudDepth);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.84,.87,.87), veil*.92);
+        #ifdef USE_FOG
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, veil*.92);
+        #endif
         float dither = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         if (smoothstep(13.,23.,cloudDepth) > dither) discard;
       `);
@@ -78,7 +80,7 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
   let disposed = false;
   const assetRoot = (import.meta.env?.BASE_URL ?? '/MyPage/').replace(/\/$/, '');
   const graniteFaces = [granite,darkStone];
-  const graniteReady = new THREE.TextureLoader().loadAsync(assetRoot + '/world/cloud-pass-granite.webp').then(texture => {
+  const graniteReady = library.print(assetRoot + '/world/cloud-pass-granite.webp').then(texture => {
     if (disposed) { texture.dispose(); return; }
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.anisotropy = 4;
@@ -101,7 +103,7 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
   neutralWater.needsUpdate = true; localTextures.add(neutralWater);
   const aerationMap: THREE.IUniform<THREE.Texture> = {value:neutralWater};
   const springTime = buildCliffSpring(root,wetRock,keep,own,aerationMap,Boolean(models.garden),models.fabric);
-  const springImageReady = new THREE.TextureLoader().loadAsync(assetRoot+'/world/spring-aeration.webp').then(texture => {
+  const springImageReady = library.print(assetRoot+'/world/spring-aeration.webp').then(texture => {
     if (disposed) { texture.dispose(); return; }
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.anisotropy = 4;
     localTextures.add(texture); aerationMap.value = texture;
@@ -235,6 +237,7 @@ export function createEnvironment(scene: THREE.Scene, surfaces?: SurfaceLibrary,
   mergeStatic();
   if (models.hall) root.add(models.hall);
   if (models.architecture) {
+    openNorthArc(models.architecture);
     models.architecture.traverse(part => {
       // The old relief and its albedo are one 42k-triangle GLB grid. Use the
       // same footprint and wearing height for the scanned thunder medallion.

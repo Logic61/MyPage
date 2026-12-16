@@ -39,12 +39,15 @@ export function setPoolReflections(water:MeshPhysicalMaterial, hallFrontZ: numbe
   const capacity = 6, lifetime = 1.85;
   const pulses = new Float32Array(capacity * 4); // World x, world z, age in seconds, strength.
   const contacts = { value: 0 }, time = { value: 0 };
+  const rain = { value: 0 };
+  water.userData.poolRain=rain;
   const reflection = { enabled: {value:0}, map: {value:null} };
   water.userData.reflection=reflection;
   water.onBeforeCompile=shader=>{
     shader.uniforms.mirrorWeight=reflection.enabled;
     shader.uniforms.mirrorImage=reflection.map;
     shader.uniforms.poolTime = time;
+    shader.uniforms.poolRain = rain;
     shader.uniforms.poolContactCount = contacts;
     shader.uniforms.poolContacts = { value: pulses };
     // A narrow train of crests travels outwards. Use its analytic slope for both the reflected
@@ -89,8 +92,37 @@ export function setPoolReflections(water:MeshPhysicalMaterial, hallFrontZ: numbe
       transformed.y += .00125 * sin(a) + .00056 * cos(b) + contact.x;
     `).replace('#include <worldpos_vertex>',
       '#include <worldpos_vertex>\nvPoolPoint=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    shader.fragmentShader='uniform sampler2D mirrorImage; uniform float mirrorWeight; varying vec3 vPoolPoint;\nvarying float vCrest;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader=/* glsl */ `
+      uniform sampler2D mirrorImage;
+      uniform float mirrorWeight,poolTime,poolRain;
+      varying vec3 vPoolPoint;
+      varying float vCrest;
+      // Raindrops tilt the reflecting surface without consuming one of the six
+      // touch contacts. Every pulse lands at a new position in its cell.
+      vec2 dropSlope(vec2 point,float clock) {
+        vec2 cell=floor(point);
+        float epoch=clock+fract(dot(cell,vec2(.217,.631))+cell.x*cell.y*.731);
+        vec3 seed=fract((vec3(cell.xyx)+floor(epoch)) * vec3(.1031,.1030,.0973));
+        seed+=dot(seed,seed.yzx+33.33);
+        vec3 jitter=fract((seed.xxy+seed.yzz)*seed.zyx);
+        float age=fract(epoch);
+        vec2 delta=fract(point)-.5-.315*(jitter.xy-.5);
+        float d=length(delta);
+        float rim=d-age*(.51+.14*jitter.z);
+        float fade=(1.-smoothstep(.05,.49,age))*smoothstep(.01,.044,age);
+        float width=.025+min(.035,fwidth(d));
+        float dip=rim/width;
+        float slope=sin(dip*2.82)*exp(-dip*dip*.62);
+        return delta/max(d,.004)*slope*fade*(.67+.5*jitter.y);
+      }
+    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 waterNormal=inverseTransformDirection(normal,viewMatrix);
+      vec2 patter=vec2(0.);
+      if(poolRain>.001){
+        patter=poolRain*(dropSlope(vPoolPoint.xz*2.25,poolTime*.96)
+          +.81*dropSlope(vPoolPoint.zx*2.04+.134,poolTime*1.126).yx);
+        waterNormal=normalize(waterNormal+vec3(patter.x,0.,patter.y)*.039);
+      }
       vec3 ray=reflect(normalize(vPoolPoint-cameraPosition),waterNormal);
       vec3 echo=vec3(.35,.45,.46);
       float reach=(${hallFrontZ.toFixed(3)}-vPoolPoint.z)/min(ray.z,-.01);
@@ -116,6 +148,9 @@ export function setPoolReflections(water:MeshPhysicalMaterial, hallFrontZ: numbe
         echo=mix(echo,image*vec3(.69,.80,.85)+vec3(.012,.034,.041),mirrorWeight);
       }
       outgoingLight=mix(outgoingLight,echo,.23+.65*grazing);
+      float flash=dot(patter,vec2(-.72,.694));
+      outgoingLight*=1.+.44*flash;
+      outgoingLight+=vec3(.063,.071,.075)*max(0.,flash);
       diffuseColor.a=mix(diffuseColor.a,.95,grazing);
       float litArc = smoothstep(-.18, .28, dot(waterNormal.xz, vec2(-.64,.77)));
       float glint = smoothstep(.04, .67, vCrest) * (.38 + .62 * litArc);

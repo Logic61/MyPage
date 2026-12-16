@@ -10,7 +10,10 @@ export function decodePainting(url: string, priority: 'high' | 'auto' = 'auto'):
 export function prepareEntryArt(base: string) {
   const panorama = decodePainting(base + '/world/immortal-mountains-panorama.webp', 'high');
   const sky = decodePainting(base + '/world/cloud-court-sky.webp');
-  const fonts = document.fonts?.load('500 48px "Courtyard Lettering"').catch(() => {});
+  // Canvas paints its labels once. Wait for the same faces on the desk,
+  // both pavilions and the paper labels, even after a direct English link.
+  const fonts = document.fonts && Promise.all(['Courtyard Lettering', 'Courtyard Entry', 'Cloudrest Inscription']
+    .map(name => document.fonts.load('400 48px "' + name + '"').catch(() => {})));
   return { panorama, sky, fonts };
 }
 

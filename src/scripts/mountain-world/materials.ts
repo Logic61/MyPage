@@ -18,6 +18,7 @@ export interface SurfaceOptions {
 }
 
 export interface SurfaceLibrary {
+  print(url: string, flipY?: boolean): Promise<THREE.Texture>;
   material(kind: SurfaceKind, options?: SurfaceOptions): THREE.MeshStandardMaterial;
   dispose(): void;
 }
@@ -134,11 +135,106 @@ function applyTriplanar(material: THREE.MeshStandardMaterial, worldScale: number
  * boards and Y on vertical joinery. Paper and cloth use smaller surface relief.
  * The AO channel represents local cracks/weave, not whole-scene ambient occlusion.
  */
-export function createSurfaceLibrary(prepared?: PreparedSurfaces): SurfaceLibrary {
+export function createSurfaceLibrary(prepared?: PreparedSurfaces, handset?: Record<string,string>,
+  existing?: {garden?:THREE.Group;prints?:Record<string,number>;base:string}): SurfaceLibrary {
   const ownMaterials = new Set<THREE.MeshStandardMaterial>();
   const ownTextures = new Set<THREE.Texture>();
   const usedKinds = new Set<SurfaceKind>();
   let disposed = false;
+
+  // Colour maps and height fields shared by the two cliffs and the main
+  // court. Decode each orientation once. WebGL ignores UNPACK_FLIP_Y_WEBGL
+  // for ImageBitmap, so top-down glTF and bottom-up Three UVs stay distinct.
+  const images = new Map<string, Promise<THREE.Texture>>();
+  const bitmaps = new Set<ImageBitmap>();
+  // The garden GLB already contains the granite, pine sprays and four
+  // other originals. Keep their ownership in the model. Only the verified
+  // local paths can borrow them, never an unrelated image of the same name.
+  const gardenImages = new Map<string, ImageBitmap>();
+  if (existing?.prints && typeof ImageBitmap !== 'undefined') {
+    existing.garden?.traverse(part=>{
+      if (!(part instanceof THREE.Mesh)) return;
+      for (const mat of Array.isArray(part.material) ? part.material : [part.material]) {
+        const map = mat.map as THREE.Texture|undefined;
+        if (!map || map.flipY || !(map.image instanceof ImageBitmap)) continue;
+        const file = map.name + '.webp';
+        if (Object.hasOwn(existing.prints!,file)) gardenImages.set(existing.base + '/world/' + file, map.image);
+      }
+    });
+  }
+  function ownBitmap(image:ImageBitmap,flipY:boolean) {
+    if (disposed) { image.close(); throw new Error('Surface released.'); }
+    bitmaps.add(image);
+    const map = new THREE.Texture(image);
+    map.flipY = flipY;
+    map.needsUpdate = true;
+    return map;
+  }
+  let pending: AbortController | undefined;
+  async function decode(url: string, flipY: boolean) {
+    const legacy = async () => {
+      const map = await new THREE.TextureLoader().loadAsync(url);
+      map.flipY = flipY;
+      return map;
+    };
+    if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') return legacy();
+    pending ??= new AbortController();
+    const response = await fetch(url, { signal: pending.signal });
+    if (!response.ok) throw new Error('Surface unavailable ' + response.status);
+    const bytes = await response.blob();
+    if (disposed) throw new Error('Surface released.');
+    let image: ImageBitmap;
+    try {
+      image = await createImageBitmap(bytes, {
+        colorSpaceConversion: 'none', imageOrientation: flipY ? 'flipY' : 'none', premultiplyAlpha: 'none',
+      });
+    } catch (error) {
+      if (disposed) throw error;
+      return legacy();
+    }
+    return ownBitmap(image,flipY);
+  }
+
+  async function sharedPrint(url:string,flipY:boolean) {
+    const path = url.lastIndexOf('/') + 1;
+    const alternate = handset?.[url.slice(path)];
+    const from = gardenImages.get(url);
+    if (from && typeof createImageBitmap === 'function') {
+      // Match the handset print size. Pine sprays retain full detail
+      // and unassociated alpha in either drawing buffer.
+      const width = alternate && existing?.prints?.[url.slice(path)];
+      try {
+        const pixels = await createImageBitmap(from, {
+          colorSpaceConversion:'none', imageOrientation:flipY?'flipY':'none', premultiplyAlpha:'none',
+          ...(width ? {resizeWidth:width,resizeQuality:'high' as const} : {}),
+        });
+        return ownBitmap(pixels,flipY);
+      } catch (error) {
+        if (disposed) throw error;
+        // Platforms without bitmap-to-bitmap conversion can still decode
+        // a standalone file or use the legacy image loader below.
+      }
+    }
+    if (alternate) {
+      try { return await decode(url.slice(0, path) + alternate, flipY); }
+      catch (error) { if (disposed) throw error; }
+    }
+    return decode(url,flipY);
+  }
+
+  async function print(url: string, flipY = true) {
+    if (disposed) throw new Error('Surface released.');
+    const key = String(+flipY) + url;
+    let source = images.get(key);
+    if (!source) {
+      source = sharedPrint(url, flipY);
+      images.set(key, source);
+    }
+    const map = await source;
+    if (disposed) throw new Error('Surface released.');
+    // Independent samplers/UV transforms, one Source for matching GPU views.
+    return map.clone();
+  }
 
   function acquire(kind: SurfaceKind) {
     let shared = sharedSets.get(kind);
@@ -157,6 +253,7 @@ export function createSurfaceLibrary(prepared?: PreparedSurfaces): SurfaceLibrar
   }
 
   return {
+    print,
     material(kind, options = {}) {
       if (disposed) throw new Error('The surface library has already been disposed.');
       const set = acquire(kind);
@@ -202,6 +299,11 @@ export function createSurfaceLibrary(prepared?: PreparedSurfaces): SurfaceLibrar
     dispose() {
       if (disposed) return;
       disposed = true;
+      pending?.abort();
+      for (const bitmap of bitmaps) bitmap.close();
+      bitmaps.clear();
+      gardenImages.clear();
+      images.clear();
       for (const mat of ownMaterials) mat.dispose();
       for (const texture of ownTextures) texture.dispose();
       for (const kind of usedKinds) {

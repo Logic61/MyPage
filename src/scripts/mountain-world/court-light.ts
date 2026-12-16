@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { SurfaceLibrary } from './materials';
 import { markCourseEdges } from './course-edges';
 
 type Finish =
@@ -279,9 +280,8 @@ function inlay(kind: 'beam' | 'bronze' | 'threshold') {
 }
 
 /** One shared light field for the Blender kit, live joinery and movable props. */
-export function dressCourt(scene: THREE.Scene, base: string, baked: boolean) {
+export function dressCourt(scene: THREE.Scene, base: string, baked: boolean, library: SurfaceLibrary) {
   let disposed = false;
-  const loader = new THREE.TextureLoader();
   const textures = new Set<THREE.Texture>();
   const jobs: Promise<void>[] = [];
   function load(file: string, tiled = true, enabled = true) {
@@ -296,8 +296,7 @@ export function dressCourt(scene: THREE.Scene, base: string, baked: boolean) {
     const view: THREE.IUniform<THREE.Texture> = { value: tex };
     if (enabled)
       jobs.push(
-        loader
-          .loadAsync(base + '/world/' + file + '.webp')
+        library.print(base + '/world/' + file + '.webp', tiled && !stamp)
           .then((image) => {
             if (disposed) {
               image.dispose();
@@ -491,8 +490,12 @@ export function dressCourt(scene: THREE.Scene, base: string, baked: boolean) {
           float porch = smoothstep(-10.6,-8.55,courtPos.z)*(1.-smoothstep(-6.3,-4.8,courtPos.z));
           float entry = 1.-smoothstep(.72,1.85,abs(courtPos.z-13.42));
           float eaves = (porch+entry)*smoothstep(2.35,3.65,courtPos.y);
-          reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.29,.202,.133)*eaves*(.65-.32*faceN.y);
-          ${kind === 'timber' ? 'reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.145,.087,.054)*(1.-skyAccess);' : ''}
+          float sunWash=1.;
+          #if NUM_DIR_LIGHTS > 0
+            sunWash=clamp(directionalLights[0].color.r*.25, .13, 1.);
+          #endif
+          reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.29,.202,.133)*eaves*(.65-.32*faceN.y)*sunWash;
+          ${kind === 'timber' ? 'reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.145,.087,.054)*(1.-skyAccess)*(.24+.76*sunWash);' : ''}
           ${inscription ? 'reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.72,.57,.42);' : ''}
           ${
             onDesk
@@ -519,8 +522,11 @@ export function dressCourt(scene: THREE.Scene, base: string, baked: boolean) {
           ${
             kind === 'leaf'
               ? `
-            float backlight=pow(max(0.,dot(normalize(courtPos-cameraPosition),normalize(vec3(-.84,.57,.42)))),3.);
-            reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.77,.40)*(.18+.62*backlight)*skyAccess;
+            #if NUM_DIR_LIGHTS > 0
+              vec3 throughLeaf=inverseTransformDirection(directionalLights[0].direction,viewMatrix);
+              float backlight=pow(max(0.,dot(normalize(courtPos-cameraPosition),throughLeaf)),3.);
+              reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*.215*(.18+.62*backlight)*skyAccess;
+            #endif
           `
               : ''
           }

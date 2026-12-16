@@ -152,6 +152,7 @@ const waterVertex = /* glsl */ `
 
 const waterFragment = /* glsl */ `
   uniform float time;
+  uniform vec3 waterLight;
   uniform sampler2D aerationMap;
   varying vec2 course;
   varying float lane;
@@ -200,7 +201,7 @@ const waterFragment = /* glsl */ `
     vec3 water=mix(vec3(.18,.28,.26),vec3(.42,.55,.54),.27+.29*folds+.22*flight);
     vec3 color=mix(water,vec3(.73,.83,.83),clamp(fresnel+.68*silver+.15*highlight,0.,1.));
     color=mix(color,vec3(.95,.98,.96),froth);
-    gl_FragColor=vec4(color,clamp(opacity,0.,.94));
+    gl_FragColor=vec4(color*waterLight,clamp(opacity,0.,.94));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -238,9 +239,10 @@ export function buildCliffSpring(root: THREE.Group, stone: THREE.Material,
     rock.name='Wet shelves and hollow at the spring head'; rock.castShadow=rock.receiveShadow=true; root.add(rock);
   }
   const time={value:0};
-  const flow=own(new THREE.ShaderMaterial({uniforms:{time,aerationMap},vertexShader:waterVertex,fragmentShader:waterFragment,
+  const waterLight = { value: new THREE.Color(0xffffff) };
+  const flow=own(new THREE.ShaderMaterial({uniforms:{time,aerationMap,waterLight},vertexShader:waterVertex,fragmentShader:waterFragment,
     transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
-  const spray=own(new THREE.ShaderMaterial({uniforms:{time},transparent:true,depthWrite:false,
+  const spray=own(new THREE.ShaderMaterial({uniforms:{time,waterLight},transparent:true,depthWrite:false,
     vertexShader: `attribute vec3 launch,drop; uniform float time; varying vec2 disc; varying float opacity;
       void main(){
         float age=mod(time+drop.x,drop.y), life=age/drop.y;
@@ -250,11 +252,11 @@ export function buildCliffSpring(root: THREE.Group, stone: THREE.Material,
         view.xy+=disc*drop.z*vec2(1.,1.9+min(3.,.22*abs(launch.y-9.8*age)));
         gl_Position=projectionMatrix*view;
       }`,
-    fragmentShader: `varying vec2 disc; varying float opacity;
+    fragmentShader: `varying vec2 disc; varying float opacity; uniform vec3 waterLight;
       void main(){
         float a=(1.-smoothstep(.23,1.,dot(disc,disc)))*opacity*.49;
         if(a<.025) discard;
-        gl_FragColor=vec4(.82,.90,.87,a);
+        gl_FragColor=vec4(vec3(.82,.90,.87)*waterLight,a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`}));

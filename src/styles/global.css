@@ -24,6 +24,14 @@
   --color-accent-dark-hover: #ecc0a4;
 }
 
+/* Keep this beside the book font imports. A layout between parsing this
+   stylesheet and the scene sheet otherwise fetches 17 CJK book shards
+   for the gate, even on visits that go directly to a static page. */
+html.spatial-home .skip-link, html.spatial-home .mountain-world:is([data-state=poster],[data-state=loading]) {
+  --font-serif:'EB Garamond Variable','Courtyard Entry','Songti SC','STSong',Georgia,serif;
+  font-family:var(--font-serif);
+}
+
 ::selection {
   background: var(--color-accent);
   color: #faf3e3;
