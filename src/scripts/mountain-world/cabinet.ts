@@ -17,6 +17,7 @@ interface CabinetActions {
   inscribe?:(state:Study)=>void;
   onEcho?:(active:boolean)=>void;
   project?:(print:import('./print-cabinet').TravelPrint,image:HTMLImageElement)=>void;
+  projectFilm?:(filmId:string)=>void;
   toPond?:()=>void;
   toKeyboard?:()=>void;
   toTray?:()=>void;
@@ -113,6 +114,10 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
     picture.hidden=false;screen.hidden=true;panel.dataset.playing='true';
     one('[data-film-stop]').hidden=false;one('[data-film-privacy]').hidden=true;
     frame.focus();
+  }
+  function playFilm(id?:string){
+    open('projector',id);
+    play();
   }
   function zoom(wide:boolean){
     enlarged=wide;panel.classList.toggle('photo-enlarged',wide);
@@ -257,7 +262,7 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
     if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0||!(e.target instanceof Element))return;
     const el=e.target.closest<HTMLElement>('button,a');
     if(!el){if(modal&&e.target===modal)close();return;}
-    const {turn,focus,film,trip:key,photoAt,step:delta,joinPost}=el.dataset;
+    const {turn,focus,film:filmId,trip:key,photoAt,step:delta,joinPost}=el.dataset;
     if(el===flip&&trip&&trip.shots[index]?.poolLine){
       display(trip,index,!reverse);address();
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -293,11 +298,21 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
       e.preventDefault();handoff=true;close();
       actions.openPost(joinPost,el instanceof HTMLAnchorElement?el.hash:undefined);return;
     }
+    if(el.hasAttribute('data-project-film')&&modal&&actions.projectFilm){
+      e.preventDefault();
+      const current=film.id;
+      handoff=true;
+      stopFilm();
+      walkFromPage();
+      close();
+      actions.projectFilm(current);
+      return;
+    }
     if(el.hasAttribute('data-shut'))close();
     else if(el===screen)play();
     else if(el.hasAttribute('data-film-stop')){stopFilm();screen.focus();}
-    else if(film){
-      e.preventDefault();showFilm(film);address();
+    else if(filmId){
+      e.preventDefault();showFilm(filmId);address();
       if(scroll.scrollTop>0)scroll.scrollTop=0;
     }
     else if(key){display(trips.find(j=>j.key===key),0);address();}
@@ -338,5 +353,5 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
   window.addEventListener('hashchange',fromAddress,{signal});
   signal.addEventListener('abort',()=>{stopFilm();modal?.close();},{once:true});
   if(!modal||location.hash.startsWith('#cabinet/'))fromAddress();
-  return {open,isOpen:()=>!!modal?.open,upright:keyboard.upright};
+  return {open,isOpen:()=>!!modal?.open,upright:keyboard.upright,playFilm};
 }

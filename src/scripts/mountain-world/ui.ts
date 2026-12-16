@@ -15,6 +15,7 @@ interface UIActions {
   onEcho?: (playing:boolean) => void;
   onStudy?: (state:import('./cabinet-maths').Study)=>void;
   onProjection?: (print:import('./print-cabinet').TravelPrint,image:HTMLImageElement)=>void;
+  onProjectFilm?: (filmId:string)=>void;
 }
 
 // A shared link may open the reader without a WebGL context. If its visitor
@@ -47,6 +48,7 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
   const cabinet=createCabinet(cabinetView,{
     signal,openPost:folio.openPost,inscribe:state=>actions.onStudy?.(state),onEcho:open=>actions.onEcho?.(open),
     project:(print,image)=>actions.onProjection?.(print,image),
+    projectFilm:id=>actions.onProjectFilm?.(id),
     toPond:()=>actions.onNavigate('garden-light'),
     toKeyboard:()=>actions.onNavigate('piano-seat'),
     toTray:()=>actions.onNavigate('tiles'),
@@ -193,6 +195,7 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
     showToast,
     openContent, openPost: folio.openPost,
     openCabinet:cabinet.open,
+    playCabinetFilm: id => cabinet.playFilm(id),
     upright:cabinet.upright,
     isOpen: () => dialog.open||cabinet.isOpen(),
     dispose() {

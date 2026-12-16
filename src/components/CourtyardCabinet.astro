@@ -70,6 +70,7 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
           </div>
           <div class="film-colophon">
             <span data-film-privacy>{t('按下播放后连接哔哩哔哩','Connects to Bilibili only when you press play')}</span>
+            {!standalone&&<button type="button" data-project-film>{t('去轩里映这段','Project in Lantern House')} →</button>}
             <button type="button" data-film-stop hidden>{t('停止放映','Stop the film')}</button>
             <a href={watch(first.id)} target="_blank" rel="noopener noreferrer" data-film-link>{t('去 B 站看','On Bilibili')} ↗</a>
           </div>

@@ -138,6 +138,7 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
     './furnishings': { createFurnishings(scene) { scene.add(meshes); return { root: meshes, interactions: items, colliders: [], assetsReady, update() {}, dispose() { disposed('furnishings'); } }; } },
     './listening-pavilion': { buildListeningPavilion: () => ({ update() {}, dispose() {} }) },
     './lantern-house': { buildLanternHouse: () => ({ update() {}, dispose() {} }) },
+    './wall-film': { createWallFilm: () => ({ play() {}, stop() {}, active: () => false, update() {}, dispose() {} }), wallFilmFits: () => false },
     './postcard': { bindPostcard: (_root,o) => {
       lifecycle.closePrint=()=>o.closed();
       return {open(){o.opened(true)}};
@@ -793,6 +794,7 @@ test('AO reuses each colour buffer depth and recovers the scene on a failed full
     './pond-mirror': { createPondMirror: () => undefined },
     './sun-haze': { addSunHaze: () => () => {} },
     './lighting': { createSkyTexture: () => new THREE.Texture() },
+    './lighting-loops': { useLightingLoops: () => {} },
   };
   const context = vm.createContext({ exports: {}, require(name) { assert.ok(name in modules); return modules[name]; },
     window: { devicePixelRatio: 1 }, console: { warn: message => warnings.push(message) } });

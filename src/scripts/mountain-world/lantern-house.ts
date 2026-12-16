@@ -354,6 +354,8 @@ export function buildLanternHouse(options:LanternOptions) {
   return {
     project:projector.project,projection:projector.projection,stool:piano.stool,
     mount:album.mount,
+    projectFilm:projector.projectFilm,screenReady:projector.screenReady,
+    endFilm:projector.endFilm,onRollUp:projector.onRollUp,
     update(time:number,eye:THREE.Vector3,night:number,reduced:boolean){
       const near=(eye.x-X)**2+(eye.z-Z)**2<(coarse?17:24)**2;
       details.visible=near;

@@ -68,6 +68,7 @@ export interface WorldUI {
   openContent: (kind: InteractionKind, catalogue?: boolean) => void;
   openPost: (id: string) => void;
   openCabinet: import('./piano-case').OpenCabinet;
+  playCabinetFilm: (filmId: string) => void;
   upright?:import('./roll-desk').UprightRoll;
   isOpen: () => boolean;
   dispose: () => void;

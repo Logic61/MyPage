@@ -200,6 +200,7 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
   let i=prints.length-1, goal=false,touched=false;
   let clothPos=-1,crank=0,turn=0,lastTime=-1,revision=0,selected=-1;
   let shutter=1,prepared:THREE.Texture|undefined,printed=false;
+  let filmMode=false,rollUp:(()=>void)|undefined;
   const album=new Map<number,THREE.Texture>();
   const approach=new V(X,floor,deskZ+1.441);
   const printOnSilk=(photo?:Pick<THREE.Texture,'image'>,sheet=prints[i])=>{
@@ -240,7 +241,7 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
       if(current===revision)prepared=t;
     });
   }
-  function toggle() { touched=true;goal=!goal; }
+  function toggle() { touched=true;goal=!goal;if(!goal){filmMode=false;rollUp?.();} }
   const shade:Interaction={id:'silk',kind:'print',position:new V(X+1.873,floor+1.373,wallZ+.09),
     approach:new V(X+1.508,floor,wallZ+1.473),label:'放下绢幕',labelEn:'Lower the blind',radius:3.05,
     meshes:[housing,weight,cloth],activate:toggle};
@@ -260,11 +261,15 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
   // the visitor needs to step further back to see the two edges of the silk.
   const projection:Interaction={...shade,id:'projection',label:'照影轩的绢幕',labelEn:'the silk screen',
     position:new V(X,floor+1.79,wallZ),approach:new V(X,floor,deskZ-1.252)};
-  function project(sheet:TravelPrint,image:HTMLImageElement,aspect:number){
+  function placeViewer(aspect:number){
     const at=projection.approach!;
     const side=aspect<1.12;
     at.x=side?X-1.66:X;
     at.z=side?deskZ+2.294:deskZ-1.252;
+  }
+  function project(sheet:TravelPrint,image:HTMLImageElement,aspect:number){
+    filmMode=false;
+    placeViewer(aspect);
     // An explicit selection overrides even a slower in-flight slide.
     // Use the decoded same-origin print and a single reusable canvas.
     ++revision;
@@ -274,12 +279,24 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
     printOnSilk({image},sheet);
     printed=true;shutter=.12;turn+=Math.PI*2;
   }
+  function projectFilm(aspect:number){
+    filmMode=true;
+    touched=goal=true;
+    turn+=Math.PI*2;
+    shutter=1;
+    ++revision;
+    prepared=undefined;
+    placeViewer(aspect);
+  }
+  function endFilm(){ filmMode=false; }
+  function screenReady(){ return clothPos>.82&&goal; }
+  function onRollUp(callback:()=>void){ rollUp=callback; }
   function update(time:number,near:boolean,night:number,reduced:boolean){
     // By day the first view is unframed mountain. At night a single negative
     // is left on the silk. An explicit choice holds for the rest of the visit.
     if(!touched)goal=night>.62;
     const dt=Math.min(.14,Math.max(0,time-lastTime));lastTime=time;
-    if(near&&selected!==i&&goal)expose();
+    if(near&&!filmMode&&selected!==i&&goal)expose();
     if(prepared){
       // The shutter closes before the slide changes and opens a little
       // more slowly. A first exposure needs no empty mechanical action.
@@ -294,22 +311,30 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
       crank=THREE.MathUtils.damp(crank,turn,7.51,dt);
     }
     const roll=THREE.MathUtils.smootherstep(clothPos,0,1),extent=.043+.957*roll;
-    const brightness=THREE.MathUtils.smoothstep(roll,.64,1)*(reduced?1:THREE.MathUtils.smootherstep(shutter,0,1));
-    mat.emissiveIntensity=.015+brightness*(.7+.215*night);
-    mat.color.copy(silkTint).multiplyScalar(reduced?1:.26+.74*shutter);
+    const open=THREE.MathUtils.smoothstep(roll,.64,1);
+    const brightness=open*(reduced?1:THREE.MathUtils.smootherstep(shutter,0,1));
+    const lit=filmMode?open:brightness;
+    if(filmMode){
+      // Keep the silk as a warm, dim backing while the film plays on it.
+      mat.emissiveIntensity=.16+.16*lit;
+      mat.color.copy(silkTint).multiplyScalar(.34+.12*lit);
+    }else{
+      mat.emissiveIntensity=.015+brightness*(.7+.215*night);
+      mat.color.copy(silkTint).multiplyScalar(reduced?1:.26+.74*shutter);
+    }
     cloth.scale.y=extent;
     cloth.position.set(X,y-1.055*extent,z+.015);
     negative.repeat.y=extent;negative.offset.y=1-extent;
     weight.position.y=y-2.11*extent;
     arm.rotation.z=crank;
-    rays.visible=near&&brightness>.001;
-    strength.value=brightness*(.33+.56*night);
-    glass.emissiveIntensity=.13+brightness*1.6;
-    ember.emissiveIntensity=.36+.29*night+.6*brightness+(reduced?0:.028*Math.sin(time*3.5));
+    rays.visible=near&&lit>.001;
+    strength.value=lit*(filmMode?.45+.36*night:.33+.56*night);
+    glass.emissiveIntensity=.13+lit*1.6;
+    ember.emissiveIntensity=.36+.29*night+.6*lit+(reduced?0:.028*Math.sin(time*3.5));
     shade.label=goal?'卷起绢幕，望山':'放下绢幕';
     shade.labelEn=goal?'Roll up the blind':'Lower the blind';
     carousel.label=goal?'换一张幻灯片':'点亮幻灯';
     carousel.labelEn=goal?'Next slide':'Light the lantern';
   }
-  return {update,project,projection};
+  return {update,project,projectFilm,projection,screenReady,endFilm,onRollUp};
 }

@@ -42,6 +42,7 @@ export function createCourtyardMouseLock(root: HTMLElement, canvas: HTMLCanvasEl
   return {
     start: lock.start,
     cancel: lock.cancel,
+    get active() { return doc.pointerLockElement === canvas; },
     remember(x: number, y: number) { mouse = { x, y }; },
     get warp() { return warp; },
     dispose() { lock.cancel(); listeners.abort(); },

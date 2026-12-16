@@ -29,7 +29,8 @@ import { createLandscapeBackdrop } from './landscape-backdrop';
 import type { EntryArt } from './entry-art';
 import { createStudyRenderer, type RenderQuality } from './rendering';
 import { createInteractionPicker, movementDirection, FLOOR_HEIGHT, EYE_HEIGHT, SEATED_EYE_HEIGHT } from './first-person';
-import { CHESS_PAVILION, EAST_BRIDGE, GALLERY, NORTH_HALL_FRONT, NORTH_HALL_SETBACK, TEA_PAVILION, VERANDA_RIM, WING, chessRiseAt, walkRiseAt } from './hall-terrace';
+import { CHESS_PAVILION, EAST_BRIDGE, GALLERY, LANTERN_HOUSE, NORTH_HALL_FRONT, NORTH_HALL_SETBACK, TEA_PAVILION, VERANDA_RIM, WING, chessRiseAt, walkRiseAt } from './hall-terrace';
+import { createWallFilm, wallFilmFits } from './wall-film';
 import { COURTYARD_POOL, poolDepthAt, poolFloorAt, POOL_WATER_Y } from './water-court';
 import { LookController, DragLookGesture, StanceTransition, pointerToNDC } from './look-controls';
 import { createCourtyardMouseLock } from './pointer-lock';
@@ -102,12 +103,15 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
   const musicPreferenceKey = 'mountain-study:music';
 
   let alive = true, cabinetOpen=false, playingRoll=false, teardown = () => {};
+  let wallFilm: ReturnType<typeof createWallFilm> | undefined;
   const quietRoom=()=>{
     const away=document.hidden||playingRoll;
-    ambience.setHidden(away||cabinetOpen,cabinetOpen&&!away);
+    const quiet=cabinetOpen||(wallFilm?.active()??false);
+    ambience.setHidden(away||quiet,quiet&&!away);
   };
   let inscribe: ReturnType<typeof setOutChart>;
   let project: ReturnType<typeof buildLanternHouse>['project'] | undefined;
+  let lantern: ReturnType<typeof buildLanternHouse> | undefined;
   let suspendAction = () => {}, resumeAction = () => {};
   let interactionAction = () => {}, resetAction = () => {};
   let navigateAction = (_id: string, _fromGate = false) => {}, readingAction = (_open: boolean, _returnToView?:boolean) => {};
@@ -120,13 +124,26 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
   const ui = createWorldUI(root, config, {
     onInteract: () => interactionAction(), onReset: () => resetAction(),
     onSound: toggleSound, onNavigate: id => navigateAction(id),
-    onCabinetChange:open=>{cabinetOpen=open;quietRoom();},
+    onCabinetChange:open=>{cabinetOpen=open;if(open)wallFilm?.stop();quietRoom();},
     onEcho:playing=>{playingRoll=playing;quietRoom();},
     onStudy:state=>inscribe?.(state),
     onProjection:(print,image)=>{
       if (!project) return;
       project(print,image,canvas!.clientWidth/canvas!.clientHeight);
       navigateAction('projection');
+    },
+    onProjectFilm:(filmId)=>{
+      const width=canvas!.clientWidth,height=canvas!.clientHeight;
+      if (!wallFilmFits(width,height,matchMedia('(pointer: coarse)').matches)) {
+        wallFilm?.stop();
+        if (ui.playCabinetFilm) ui.playCabinetFilm(filmId);
+        else ui.openCabinet('projector',filmId);
+        return;
+      }
+      if (!lantern) return;
+      lantern.projectFilm?.(width/height);
+      navigateAction('projection');
+      wallFilm?.play(filmId);
     },
     onReadingChange: open => readingAction(open), getPose: () => visitorPose(),
   });
@@ -254,8 +271,26 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     if (!alive || resourcesDisposed) return;
     const gallery=buildLanternHouse({scene,surfaces,environment,furniture,en,signal,coarse,base:config.base,roll:ui.upright,
       prints:config.prints??[],open:(page,focus)=>ui.openCabinet(page,focus)});
+    lantern=gallery;
     project=gallery.project;
-    resources.unshift(() => {project=undefined;gallery.dispose();});
+    resources.unshift(() => {project=undefined;lantern=undefined;gallery.dispose();});
+    const film=createWallFilm(root,{
+      en,
+      onPlayChange:()=>quietRoom(),
+      onStop:()=>gallery.endFilm?.(),
+      onProgramme:filmId=>{
+        const width=canvas!.clientWidth,height=canvas!.clientHeight;
+        if (!wallFilmFits(width,height,coarse)) {
+          if (ui.playCabinetFilm) ui.playCabinetFilm(filmId);
+          else ui.openCabinet('projector',filmId);
+          return;
+        }
+        ui.openCabinet('projector',filmId);
+      },
+    });
+    wallFilm=film;
+    gallery.onRollUp?.(()=>film.stop());
+    resources.unshift(()=>{film.stop();film.dispose();if(wallFilm===film)wallFilm=undefined;});
     inscribe=setOutChart(furniture,ui,en);
     resources.unshift(bindManuscript(root,furniture,ui,en,signal));
     const tray=putTray(furniture,root,ui,config.base,signal,()=>ambience.tile());
@@ -611,6 +646,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
         delete root.dataset.arriving; hint.hidden = true;
       }
       if (value !== 'exploring') {
+        wallFilm?.stop();
         ui.upright?.stop();
         delete root.dataset.canVault;
         pointerLock.cancel(); look.suspend();
@@ -621,6 +657,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     function unlock() { if (document.pointerLockElement === canvas) document.exitPointerLock(); }
     function pause() {
       if (mode === 'reading' || mode === 'guide' || mode === 'welcome' || inFall()) return;
+      wallFilm?.stop();
       window.clearTimeout(interactionTimer); cancelRoute(); setMode('paused'); unlock(); save();
       enterButton.focus({ preventScroll: true });
     }
@@ -869,6 +906,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       ambience.setReading(open);
       if (!cabinetOpen && open !== (mode==='reading')) ambience.rustle();
       if (open) {
+        wallFilm?.stop();
         if(mode!=='reading'){
           throughLens=magnified;
           returnToObject=restore??(mode==='transition'
@@ -912,7 +950,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       // Invitations can take half a minute to walk. Leave the visitor's
       // cursor free while the camera guides them, including after the
       // first-visit introduction. In-world directions keep native lock.
-      if (fromGate || id==='snow' || id==='pillow') {
+      if (fromGate || id==='snow' || id==='pillow' || id==='projection') {
         if(mode!=='exploring')setMode('exploring');
         dragLook = true;
         canvas!.focus({preventScroll:true});
@@ -1183,6 +1221,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       }
       if (event.code === 'KeyH' && mode === 'exploring' && !hint.hidden) { hint.hidden = true; return; }
       if (ui.isOpen() || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.code === 'Escape' && wallFilm?.active()) wallFilm.stop();
       if (event.code === 'Escape' && mode === 'exploring' && seatedAt && !immersive.checked && (document.pointerLockElement === canvas || performance.now() - lastSeatUnlock < 180)) {
         if (document.pointerLockElement === canvas) unlock();
         return;
@@ -1245,6 +1284,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     };
     stopWorld = () => {
       save(); window.clearTimeout(interactionTimer); window.clearTimeout(introTimer); window.clearTimeout(hintTimer); cancelAnimationFrame(frame);
+      wallFilm?.stop();
       pointerLock.cancel(); look.suspend(); clearMovement(); unlock();
     };
     // Start shader preparation immediately. The first frame needs the painted ridgeline;
@@ -1413,6 +1453,8 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       tray.update(camera.position);
       west.update(camera.position,delta,motionPreference.matches);
       gallery.update(landscapeTime, camera.position, lighting.night, motionPreference.matches);
+      if (wallFilm?.active() && Math.hypot(camera.position.x - LANTERN_HOUSE.x, camera.position.z - LANTERN_HOUSE.z) > 12) wallFilm.stop();
+      wallFilm?.update(camera, canvas!.clientWidth, canvas!.clientHeight, gallery.screenReady?.() ?? false, pointerLock.active);
       backdrop.update(landscapeTime);
       const highlighted = elapsed < selectedUntil ? selectedId : mode === 'exploring' ? aimed?.id ?? null : null;
       furniture.update(elapsed, delta, highlighted);
