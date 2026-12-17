@@ -14,6 +14,7 @@ interface UIActions {
   onCabinetChange?: (open:boolean) => void;
   onEcho?: (playing:boolean) => void;
   onStudy?: (state:import('./cabinet-maths').Study)=>void;
+  onFrame?: (aperture:HTMLElement|null)=>boolean;
   onProjection?: (print:import('./print-cabinet').TravelPrint,image:HTMLImageElement)=>void;
   onProjectFilm?: (filmId:string)=>void;
 }
@@ -47,6 +48,7 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
   });
   const cabinet=createCabinet(cabinetView,{
     signal,openPost:folio.openPost,inscribe:state=>actions.onStudy?.(state),onEcho:open=>actions.onEcho?.(open),
+    frame:aperture=>actions.onFrame?.(aperture)??false,
     project:(print,image)=>actions.onProjection?.(print,image),
     projectFilm:id=>actions.onProjectFilm?.(id),
     toPond:()=>actions.onNavigate('garden-light'),
@@ -194,7 +196,7 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
     },
     showToast,
     openContent, openPost: folio.openPost,
-    openCabinet:cabinet.open,
+    openCabinet:cabinet.open,showSlides:cabinet.showSlides,
     playCabinetFilm: id => cabinet.playFilm(id),
     upright:cabinet.upright,
     isOpen: () => dialog.open||cabinet.isOpen(),

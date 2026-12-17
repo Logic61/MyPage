@@ -18,6 +18,7 @@ interface CabinetActions {
   onEcho?:(active:boolean)=>void;
   project?:(print:import('./print-cabinet').TravelPrint,image:HTMLImageElement)=>void;
   projectFilm?:(filmId:string)=>void;
+  frame?:(aperture:HTMLElement|null)=>boolean;
   toPond?:()=>void;
   toKeyboard?:()=>void;
   toTray?:()=>void;
@@ -44,8 +45,20 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
   const slide=one<HTMLButtonElement>('[data-show-slide]');
   const flip=one<HTMLButtonElement>('[data-turn-print]');
   let reverse=false;
-  photo.addEventListener('load',()=>{slide.disabled=!reverse&&!photo.naturalWidth;},{signal});
-  photo.addEventListener('error',()=>{slide.disabled=!reverse;},{signal});
+  const auto=one<HTMLButtonElement>('[data-reel-auto]'),size=one<HTMLButtonElement>('[data-reel-size]');
+  const error=one('[data-reel-error]'),sourceLink=one<HTMLAnchorElement>('[data-reel-source]');
+  let advancing=false, timer=0, mountedInRoom=false;
+  photo.addEventListener('load',()=>{
+    slide.disabled=!reverse&&!photo.naturalWidth;
+    if(panel.dataset.showing==='slides'&&photo.naturalWidth)paintSlide();
+  },{signal});
+  photo.addEventListener('error',()=>{
+    slide.disabled=!reverse;
+    if(panel.dataset.showing==='slides'){
+      run(false);error.hidden=false;
+      error.textContent=t('未能载入，可换一张','Unable to load. Try another slide.');
+    }
+  },{signal});
   const keyRoom=one('[data-leaf=piano]');
   const keyboard=createKeyboard(keyRoom,base,en,signal,actions.onEcho);
   const stand=createMusicStand(one('[data-leaf=score]'),keyRoom,base,en,signal,keyboard.upright,()=>address());
@@ -76,14 +89,74 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
       else history.replaceState(history.state,'',hash);
     }catch{ /* the collection also works in private previews */ }
   }
-  function stopFilm() {
-    if(picture.firstElementChild)picture.replaceChildren();
+  // The Bilibili player owns its own pause/seek/volume controls. Only
+  // locally hosted stills get a timer; changing size never reloads a film.
+  function frame(){
+    const target=page==='album'?expand:picture;
+    const inRoom=actions.frame?.(panel.hasAttribute('data-wide')?null:target);
+    panel.toggleAttribute('data-silk',!!inRoom);
+    if(inRoom)mountedInRoom=true;
+  }
+  function wide(value:boolean){
+    panel.toggleAttribute('data-wide',value);
+    size.setAttribute('aria-pressed',String(value));
+    size.querySelector('span')!.textContent=value?t('还原','Restore'):t('放大','Enlarge');
+    size.setAttribute('aria-label',size.textContent!.trim());
+    expand.setAttribute('aria-label',size.textContent!.trim());
+    frame();
+  }
+  function schedule(){
+    clearTimeout(timer);
+    if(advancing&&!document.hidden&&photo.complete&&photo.naturalWidth)
+      timer=window.setTimeout(()=>step(1),5500);
+  }
+  function run(on:boolean){
+    advancing=on;
+    auto.setAttribute('aria-pressed',String(on));
+    auto.querySelector('span')!.textContent=on?t('暂停','Pause'):t('自动放映','Slideshow');
+    schedule();
+  }
+  function caption(){
+    const slides=page==='album', n=slides?index:recordings.indexOf(film);
+    const count=slides?trip!.shots.length:recordings.length;
+    one('[data-reel-no]').textContent=serial(n)+' / '+serial(count-1);
+    one('[data-reel-title]').textContent=slides?trip!.title:(en?film.en:film.title);
+    sourceLink.href=watch(film.id);
+  }
+  function showReel(slides:boolean){
+    panel.dataset.showing=slides?'slides':'film';
+    one('[data-reel-back]').textContent=slides?t('相册','Album'):t('片单','Films');
+    one('[data-reel-step="-1"]').setAttribute('aria-label',slides?t('上一张','Previous slide'):t('上一段','Previous film'));
+    one('[data-reel-step="1"]').setAttribute('aria-label',slides?t('下一张','Next slide'):t('下一段','Next film'));
+    caption();run(false);wide(false);
+    scroll.scrollTop=0;
+    (slides?auto:one('[data-film-stop]')).focus({preventScroll:true});
+  }
+  function paintSlide(){
+    if(!trip||reverse)return;
+    const {key,title,date,shots}=trip;
+    error.hidden=true;
+    if(mountedInRoom)actions.project?.({key,title,date,index,src:shots[index].src},photo);
+    caption();schedule();
+  }
+  function showSlides(focus?:string){
+    if(focus)open('album',focus);
+    if(!trip||reverse)return;
+    showReel(true);
+    if(photo.complete&&photo.naturalWidth)paintSlide();
+  }
+  function stopReel(refocus=false) {
+    if(!panel.dataset.showing)return;
+    run(false);mountedInRoom=false;
+    picture.replaceChildren();
     picture.hidden=true;screen.hidden=false;
-    one('[data-film-stop]').hidden=true;one('[data-film-privacy]').hidden=false;
-    delete panel.dataset.playing;
+    delete panel.dataset.showing;delete panel.dataset.silk;delete panel.dataset.wide;
+    actions.frame?.(null);
+    error.hidden=true;
+    expand.setAttribute('aria-label',t('看大图','View full image'));
+    if(refocus)(page==='album'?expand:screen).focus({preventScroll:true});
   }
   function showFilm(id?:string){
-    stopFilm();
     film=recordings.find(f=>f.id===id)??film;
     const title=en?film.en:film.title;
     for(const row of all('[data-film]')){
@@ -103,7 +176,7 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
     for(const el of all('[data-related-keys],[data-related-writing]'))el.hidden=!piano;
   }
   function play(){
-    if(!active||page!=='projector'||picture.childElementCount)return;
+    if(!active||page!=='projector')return;
     const frame=document.createElement('iframe');
     frame.title=en?film.en:film.title;
     frame.allowFullscreen=true;
@@ -111,9 +184,18 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
     frame.referrerPolicy='strict-origin';
     frame.src='https://player.bilibili.com/player.html?bvid='+film.id+'&autoplay=1&danmaku=0&high_quality=1';
     picture.replaceChildren(frame);
-    picture.hidden=false;screen.hidden=true;panel.dataset.playing='true';
-    one('[data-film-stop]').hidden=false;one('[data-film-privacy]').hidden=true;
-    frame.focus();
+    picture.hidden=false;screen.hidden=true;
+    if(panel.dataset.showing)caption();else showReel(false);
+  }
+  function advance(by:number){
+    if(page==='album'){step(by);return;}
+    const next=(recordings.indexOf(film)+by+recordings.length)%recordings.length;
+    showFilm(recordings[next].id);address();play();
+  }
+  function escape(){
+    if(!panel.dataset.showing)return false;
+    if(panel.hasAttribute('data-wide'))wide(false);else stopReel(true);
+    return true;
   }
   function playFilm(id?:string){
     open('projector',id);
@@ -143,6 +225,7 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
       one('.road-notes').scrollTop=0;
     }
     const image=item.shots[index];
+    expand.style.setProperty('--print-ratio',image.width+' / '+image.height);
     reverse=!!(back&&image.poolLine);
     flip.hidden=!image.poolLine;
     flip.setAttribute('aria-pressed',String(reverse));
@@ -193,7 +276,9 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
       next=trips[(trips.indexOf(trip)+direction+trips.length)%trips.length];
       n=n<0?next.shots.length-1:0;
     }
+    if(panel.dataset.showing)clearTimeout(timer);
     display(next,n);address();
+    if(panel.dataset.showing)caption();
     if(shifting&&(!active?.isConnected||active===flip&&flip.hidden||active===slide)){
       one<HTMLButtonElement>('[data-step="'+direction+'"]').focus({preventScroll:true});
     }
@@ -207,7 +292,7 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
       modal.showModal();entry.focus({preventScroll:true});
     }
     active=true;handoff=false;
-    stopFilm();zoom(false);
+    stopReel();zoom(false);
     page=next;panel.dataset.page=page;
     for(const content of leaves)content.hidden=content.dataset.leaf!==page;
     for(const link of tabs) {
@@ -235,7 +320,7 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
     else if(!modal)open('projector',undefined,true);
   }
   function pause(){
-    active=false;stopFilm();keyboard.setActive(false);lab.setActive(false);zoom(false);
+    active=false;stopReel();keyboard.setActive(false);lab.setActive(false);zoom(false);
   }
   function close(){
     if(!modal)return;
@@ -281,7 +366,9 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
       walk();
       return;
     }
+    if(el.hasAttribute('data-reel-open')){showSlides();return;}
     if(el===slide&&modal&&actions.project&&trip&&!slide.disabled){
+      if(!reverse&&actions.frame?.(expand)){showSlides();return;}
       // The plate is already decoded in the book. Hand it over in this same
       // gesture and return to the court, even if a manuscript led us here.
       const {key,title,date,shots}=trip;
@@ -302,15 +389,19 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
       e.preventDefault();
       const current=film.id;
       handoff=true;
-      stopFilm();
+      stopReel();
       walkFromPage();
       close();
       actions.projectFilm(current);
       return;
     }
     if(el.hasAttribute('data-shut'))close();
-    else if(el===screen)play();
-    else if(el.hasAttribute('data-film-stop')){stopFilm();screen.focus();}
+    else if(el===screen||el.hasAttribute('data-reel-retry'))play();
+    else if(el.hasAttribute('data-film-stop'))stopReel(true);
+    else if(el.hasAttribute('data-reel-close')){if(modal)close();else stopReel(true);}
+    else if(el.hasAttribute('data-reel-step'))advance(Number(el.dataset.reelStep));
+    else if(el===auto)run(!advancing);
+    else if(el===size||(el===expand&&panel.dataset.showing))wide(!panel.hasAttribute('data-wide'));
     else if(filmId){
       e.preventDefault();showFilm(filmId);address();
       if(scroll.scrollTop>0)scroll.scrollTop=0;
@@ -331,7 +422,14 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
     e.stopPropagation();
     if(page==='score'&&stand.key(e)){e.preventDefault();return;}
     if(e.key==='Escape'&&enlarged){e.preventDefault();zoom(false);return;}
-    if(e.key==='Escape'&&!picture.hidden){e.preventDefault();stopFilm();screen.focus();return;}
+    if(panel.dataset.showing){
+      if(e.key==='Escape')escape();
+      else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){if(!e.repeat)advance(e.key==='ArrowRight'?1:-1);}
+      else if(e.code==='KeyZ'){if(!e.repeat)wide(!panel.hasAttribute('data-wide'));}
+      else if(e.code==='Space'&&page==='album'&&!(e.target instanceof HTMLButtonElement))run(!advancing);
+      else return;
+      e.preventDefault();return;
+    }
     if(page==='album'&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){
       e.preventDefault();step(e.key==='ArrowRight'?1:-1);
     }
@@ -344,14 +442,15 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
   modal?.addEventListener('cancel',e=>{
     if(page==='score'&&stand.shrink())e.preventDefault();
     else if(enlarged){e.preventDefault();zoom(false);}
-    else if(!picture.hidden){e.preventDefault();stopFilm();screen.focus();}
+    else if(escape())e.preventDefault();
   },{signal});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)keyboard.release();
+    if(advancing)schedule();
   },{signal});
-  window.addEventListener('pagehide',()=>{stopFilm();keyboard.release();},{signal});
+  window.addEventListener('pagehide',()=>{stopReel();keyboard.release();},{signal});
   window.addEventListener('hashchange',fromAddress,{signal});
-  signal.addEventListener('abort',()=>{stopFilm();modal?.close();},{once:true});
+  signal.addEventListener('abort',()=>{stopReel();modal?.close();},{once:true});
   if(!modal||location.hash.startsWith('#cabinet/'))fromAddress();
-  return {open,isOpen:()=>!!modal?.open,upright:keyboard.upright,playFilm};
+  return {open,showSlides,playFilm,isOpen:()=>!!modal?.open,upright:keyboard.upright};
 }

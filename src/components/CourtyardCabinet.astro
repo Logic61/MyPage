@@ -1,4 +1,5 @@
 ---
+import { Icon } from 'astro-icon/components';
 import { recordings, channel, watch } from '../data/recordings';
 import { postLink, type Library } from '../utils/collection';
 import Letterbox from './Letterbox.astro';
@@ -38,6 +39,30 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
       {standalone?<a class="cabinet-close" href={prefix+'/static/'}>{t('读文','Writing')} <span>↗</span></a>:
         <button type="button" class="cabinet-close" data-shut aria-label={t('合上，回到原处','Close and return')}><span>{t('合上','Close')}</span> ×</button>}
     </header>
+    <header class="reel-head">
+      <button type="button" data-film-stop>
+        <Icon name="mdi:chevron-left"/><span data-reel-back></span>
+      </button>
+      <div class="reel-title" aria-live="polite" aria-atomic="true"><small data-reel-no></small><strong data-reel-title></strong></div>
+      <button type="button" data-reel-close aria-label={t('结束放映','End screening')} aria-keyshortcuts="Escape">
+        <Icon name="mdi:close"/>
+      </button>
+    </header>
+    <nav class="reel-foot" aria-label={t('放映控制','Projection controls')}>
+      <button type="button" data-reel-retry aria-label={t('重新载入播放器','Reload player')} title={t('重新载入播放器','Reload player')}>
+        <Icon name="mdi:refresh"/>
+      </button>
+      <button type="button" data-reel-step="-1" aria-keyshortcuts="ArrowLeft"><Icon name="mdi:skip-previous-outline"/></button>
+      <button type="button" data-reel-auto aria-keyshortcuts="Space">
+        <Icon name="mdi:play-outline"/><Icon name="mdi:pause"/><span></span>
+      </button>
+      <a href={watch(first.id)} target="_blank" rel="noopener noreferrer" data-reel-source>{t('去 B 站看','Bilibili')} ↗</a>
+      <button type="button" data-reel-step="1" aria-keyshortcuts="ArrowRight"><Icon name="mdi:skip-next-outline"/></button>
+      <button type="button" data-reel-size aria-keyshortcuts="Z" aria-pressed="false">
+        <Icon name="mdi:arrow-expand"/><Icon name="mdi:arrow-collapse"/><span></span>
+      </button>
+      <span data-reel-error role="status" hidden></span>
+    </nav>
     <div class="cabinet-body">
       <CourtyardWorkshop {catalogue} {isEn}/>
       <section class="viewing-letters" data-leaf="letters" hidden aria-label={t('来客簿','Guestbook')}>
@@ -70,8 +95,7 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
           </div>
           <div class="film-colophon">
             <span data-film-privacy>{t('按下播放后连接哔哩哔哩','Connects to Bilibili only when you press play')}</span>
-            {!standalone&&<button type="button" data-project-film>{t('去轩里映这段','Project in Lantern House')} →</button>}
-            <button type="button" data-film-stop hidden>{t('停止放映','Stop the film')}</button>
+            {!standalone&&<button type="button" data-project-film>{t('映到绢幕','Project in Lantern House')} →</button>}
             <a href={watch(first.id)} target="_blank" rel="noopener noreferrer" data-film-link>{t('去 B 站看','On Bilibili')} ↗</a>
           </div>
           <div class="film-related">
@@ -114,6 +138,7 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
             <div class="road-links">
               <a href={trips[0]?.href} data-trip-read>{t('读这篇游记','Read this entry')} →</a>
               {standalone&&<a data-pond-walk href={prefix+'/#walk/pond'} hidden>{t('走进云庭，去荷池','Visit the pond in 3D')} →</a>}
+              <button type="button" data-reel-open>{t('放映相片','Slideshow')} →</button>
               <button type="button" data-show-slide disabled>{t('去轩里映这张','Project this photo')} →</button>
             </div>
           </div>

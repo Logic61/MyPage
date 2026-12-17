@@ -10,6 +10,8 @@ export interface WallFilmOptions {
   onPlayChange?: (active: boolean) => void;
   onProgramme?: (filmId: string) => void;
   onStop?: () => void;
+  onReframe?: () => void;
+  onReturnFocus?: () => void;
 }
 
 // The four corners of the projected light cone where it meets the lowered
@@ -112,7 +114,9 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
   let title: HTMLElement | undefined;
   let meta: HTMLElement | undefined;
   let watchLink: HTMLAnchorElement | undefined;
-  let shown = false;
+  let shown = false, wide = false, narrow = false, viewReady = false;
+  let startedAtMachine = false;
+  let sizeButton: HTMLButtonElement | undefined, aimButton: HTMLButtonElement | undefined;
   let interactive: boolean | null = null;
 
   function destroyFrame() {
@@ -122,7 +126,7 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     frame = undefined;
   }
 
-  function mountFrame() {
+  function mountFrame(tryAutoplay = false) {
     if (!screen) return;
     destroyFrame();
     screen.replaceChildren();
@@ -134,7 +138,7 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     next.setAttribute('allowfullscreen', '');
     next.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
     next.referrerPolicy = 'strict-origin';
-    next.src = `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(film.id)}&autoplay=0&danmaku=0&high_quality=1&as_wide=1`;
+    next.src = `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(film.id)}&autoplay=${tryAutoplay ? '1' : '0'}&danmaku=0&high_quality=1&as_wide=1`;
     const veil = document.createElement('div');
     veil.className = 'wall-film-veil';
     veil.setAttribute('aria-hidden', 'true');
@@ -213,7 +217,16 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     stopButton.type = 'button';
     stopButton.dataset.wallFilmStop = '';
     stopButton.textContent = en ? 'End screening' : '收映';
-    actions.append(programme, watchLink, stopButton);
+    sizeButton = document.createElement('button');
+    sizeButton.type = 'button';
+    sizeButton.dataset.wallFilmSize = '';
+    sizeButton.setAttribute('aria-keyshortcuts', 'Z');
+    aimButton = document.createElement('button');
+    aimButton.type = 'button';
+    aimButton.dataset.wallFilmAim = '';
+    aimButton.textContent = en ? 'Face screen' : '对正绢幕';
+    aimButton.hidden = true;
+    actions.append(aimButton, sizeButton, programme, watchLink, stopButton);
     bar.append(now, actions);
 
     const { signal } = listeners;
@@ -224,7 +237,9 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
       stop();
       options.onProgramme?.(id);
     }, { signal });
-    stopButton.addEventListener('click', () => stop(), { signal });
+    sizeButton.addEventListener('click', () => setWide(!wide), { signal });
+    aimButton.addEventListener('click', () => options.onReframe?.(), { signal });
+    stopButton.addEventListener('click', () => stop(true), { signal });
     root.append(layer, bar);
   }
 
@@ -234,28 +249,71 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     layer.dataset.visible = visible ? 'true' : 'false';
   }
 
-  function play(id: string) {
+  function setWide(value: boolean) {
+    wide = value;
+    layer?.toggleAttribute('data-wide', wide);
+    root.toggleAttribute('data-wall-film-wide', active && wide);
+    if (sizeButton) {
+      sizeButton.textContent = wide ? (en ? 'Silk view' : '还原绢幕') : (en ? 'Enlarge' : '放大');
+      sizeButton.setAttribute('aria-pressed', String(wide));
+    }
+    if (aimButton) aimButton.hidden = wide || viewReady;
+    setShown(wide || viewReady);
+  }
+
+  function setViewReady(ready: boolean) {
+    viewReady = ready;
+    if (aimButton) aimButton.hidden = wide || ready;
+    setShown(wide || ready);
+  }
+
+  function handleKey(event: KeyboardEvent) {
+    if (!active || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return false;
+    if (event.code === 'Escape') {
+      if (wide) { setWide(false); sizeButton?.focus({ preventScroll: true }); }
+      else stop(true);
+    } else if (event.code === 'KeyZ') {
+      if (!event.repeat) setWide(!wide);
+    } else if (bar?.contains(document.activeElement) && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) {
+      if (!event.repeat) step(event.code === 'ArrowLeft' ? -1 : 1);
+    } else if (!(wide && /^(Key[WASDE]|Space|Arrow)/.test(event.code) && !(event.target instanceof HTMLButtonElement))) return false;
+    event.preventDefault();
+    return true;
+  }
+
+  function play(id: string, atMachine = false) {
     ensureDom();
-    current = recordings.find(film => film.id === id) ?? current;
-    mountFrame();
+    const chosen = recordings.find(film => film.id === id) ?? current;
+    const first = !active;
+    const changed = chosen.id !== current.id;
+    current = chosen;
+    startedAtMachine = atMachine;
+    if (first || changed || !frame) mountFrame(atMachine);
     syncBar();
     if (bar) bar.hidden = false;
-    if (!active) {
+    if (first) {
       active = true;
+      root.setAttribute('data-wall-film', '');
+      setWide(false);
       options.onPlayChange?.(true);
+      sizeButton?.focus({ preventScroll: true });
     }
   }
 
-  function stop() {
+  function stop(returnFocus = false) {
     const wasActive = active;
     active = false;
     destroyFrame();
     screen?.replaceChildren();
-    setShown(false);
+    viewReady = false;
+    narrow = false;
+    root.removeAttribute('data-wall-film');
+    setWide(false);
     if (bar) bar.hidden = true;
     if (wasActive) {
       options.onPlayChange?.(false);
       options.onStop?.();
+      if (returnFocus) options.onReturnFocus?.();
     }
   }
 
@@ -267,20 +325,32 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
       screen.style.pointerEvents = unlockPointer ? 'auto' : 'none';
     }
     if (!active) return;
+    const cramped = width < 640 || height < 320 || width / height < 1.05;
+    if (cramped && !narrow && !startedAtMachine) setWide(true);
+    narrow = cramped;
+    if (wide) return;
     if (!screenReady || width < 2 || height < 2 || camera.position.z <= WALL_Z + 0.05) {
-      setShown(false);
+      setViewReady(false);
       return;
     }
     const projected: Point[] = [];
     for (const corner of PROJECTION_CORNERS) {
       const point = projectCorner(camera, corner, width, height);
-      if (!point) { setShown(false); return; }
+      if (!point) { setViewReady(false); return; }
       projected.push(point);
     }
+    const xs = projected.map(p => p.x), ys = projected.map(p => p.y);
+    // Don't leave a sliver of a clickable video floating over the rail.
+    if (Math.max(...xs) < 24 || Math.min(...xs) > width - 24
+      || Math.max(...ys) < 24 || Math.min(...ys) > height - 24) {
+      setViewReady(false);
+      return;
+    }
     const h = solveHomography(PLANE_CORNERS, projected);
-    if (!h) { setShown(false); return; }
-    screen.style.transform = matrix3d(h);
-    setShown(true);
+    if (!h) { setViewReady(false); return; }
+    const transform = matrix3d(h);
+    if (screen.style.transform !== transform) screen.style.transform = transform;
+    setViewReady(true);
   }
 
   function dispose() {
@@ -293,5 +363,5 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     title = undefined; meta = undefined; watchLink = undefined;
   }
 
-  return { play, stop, active: () => active, update, dispose };
+  return { play, stop, handleKey, active: () => active, selectedFilm: () => current.id, update, dispose };
 }

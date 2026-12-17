@@ -13,9 +13,9 @@ const deskZ=Z+.69, wallZ=Z-3.39, top=.862, beamY=top+.326;
 const signs=[-1,1];
 
 function projector(parent:THREE.Group,m:Finishes) {
-  const desk=new THREE.Group(), tray=new THREE.Group(), arm=new THREE.Group(),root=new THREE.Group();
+  const desk=new THREE.Group(), tray=new THREE.Group(), arm=new THREE.Group(), play=new THREE.Group(), booklet=new THREE.Group(), root=new THREE.Group();
   desk.name='幻灯 · housing and condenser'; tray.name='幻灯 · slide carrier';arm.name='幻灯 · brass crank';
-  parent.add(root);root.add(desk,tray,arm);root.position.set(X,floor,deskZ);
+  parent.add(root);root.add(desk,tray,arm,play,booklet);root.position.set(X,floor,deskZ);
   const {wood,gold,ebony,red,ink,patina}=m;
   const {block,cylinder,turned,dowel,put}=joinery(desk);
   const glass=m.keep(new THREE.MeshStandardMaterial({color:0x526c6e,emissive:0xffdc96,roughness:.138,metalness:.31}));
@@ -114,9 +114,22 @@ function projector(parent:THREE.Group,m:Finishes) {
     c.font='25px Georgia, serif';c.fillText('Fallen_Bird',168,386);
   }));
   const paper=m.keep(new THREE.MeshStandardMaterial({map:t,emissive:0xffedcd,emissiveMap:t,emissiveIntensity:.184}));
-  put(paper,new THREE.PlaneGeometry(.31,.43),-.54,top+.104,.02).rotation.x=-Math.PI/2;
-  for(const group of [desk,tray,arm])batch(group);
-  return {desk,tray,arm,glass,ember};
+  booklet.name='映影录 · separate film booklet';
+  joinery(booklet).put(paper,new THREE.PlaneGeometry(.31,.43),-.54,top+.104,.02).rotation.x=-Math.PI/2;
+  // A separate, reachable control on the visitor's edge of the projector.
+  // The icon and the housing both play. Only the separate booklet browses films.
+  play.name='放映 · brass play switch';
+  play.position.set(-.408,top+.038,.331);
+  const button=joinery(play);
+  button.cylinder(ebony,0,.005,0,.114,.026,24);
+  button.cylinder(gold,0,.025,0,.102,.022,24);
+  button.cylinder(ink,0,.039,0,.087,.016,24);
+  const triangle=new THREE.Shape();
+  triangle.moveTo(-.034,-.047);triangle.lineTo(.051,0);triangle.lineTo(-.034,.047);triangle.closePath();
+  const mark=m.keep(new THREE.MeshStandardMaterial({color:0xffd286,emissive:0xab6220,emissiveIntensity:.48,roughness:.42,side:THREE.DoubleSide}));
+  button.put(mark,new THREE.ShapeGeometry(triangle),0,.048,0).rotation.x=-Math.PI/2;
+  for(const group of [desk,tray,arm,play])batch(group);
+  return {desk,tray,arm,play,booklet,glass,ember};
 }
 
 /** A retractable silk blind is also the window. Its lower roller follows
@@ -188,7 +201,7 @@ function lightCone(parent:THREE.Group,m:Finishes){
 
 export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOptions,prints:TravelPrint[],open:OpenCabinet){
   const {environment,furniture}=options;
-  const {desk,tray,arm,glass,ember}=projector(parent,m);
+  const {desk,tray,arm,play,booklet,glass,ember}=projector(parent,m);
   const {housing,weight,cloth,mat,y,z}=buildRoller(parent,m);
   const silkTint=mat.color.clone();
   const {rays,strength}=lightCone(parent,m);
@@ -264,8 +277,18 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
     }};
   furniture.interactions.push({
     id:'projector',kind:'instrument',position:new V(X,floor+top+.33,deskZ+.188),approach,
-    label:'翻开映影录',labelEn:'Open the film programme',meshes:[desk],radius:2.664,
+    label:'播放投影',labelEn:'Play on the silk screen',meshes:[desk],radius:2.664,
+    activate:()=>options.playFilm?.()
+  },{
+    id:'projector-programme',kind:'instrument',position:new V(X-.54,floor+top+.104,deskZ+.02),
+    approach:new V(X-.54,floor,deskZ+1.441),
+    label:'翻开映影录',labelEn:'Open the film programme',meshes:[booklet],radius:2.44,
     activate:()=>open('projector')
+  },{
+    id:'projector-play',kind:'instrument',position:new V(X+play.position.x,floor+play.position.y+.044,deskZ+play.position.z),
+    approach:new V(X+play.position.x,floor,deskZ+1.441),
+    label:'播放投影',labelEn:'Play on the silk screen',meshes:[play],radius:2.44,
+    activate:()=>options.playFilm?.()
   },carousel,shade,picture);
   // A viewing position, separate from the crank and the roller. In portrait
   // the visitor needs to step further back to see the two edges of the silk.

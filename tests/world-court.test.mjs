@@ -864,7 +864,9 @@ test('maple blades, woody branches and flowers clear roofs, window returns and t
     self.onmessage({data:coarse});
     const release=garden.plantTerraces(root,trunks,{value:0},coarse,transfer);
     assert.deepEqual(trunks,transfer.colliders);
-    assert.equal(trunks.length,8);
+    assert.equal(trunks.length,7);
+    assert.equal(root.getObjectByName('Maple branches 12'),undefined,'the western bamboo grove has no overplanted maple');
+    assert.ok(trunks.every(c=>Math.hypot(c.x+16.08,c.z+.82)>.8),'no maple trunk collider in the western bamboo');
     assert.equal(root.children[0].geometry.attributes.position.array.buffer,transfer.beds[0].vertices.find(([k])=>k==='position')[1].buffer);
     try {
       const {apron}=terrace.TEA_PAVILION, planter=waterCourt.FORECOURT_PLANTER;
@@ -892,7 +894,7 @@ test('maple blades, woody branches and flowers clear roofs, window returns and t
         assert.equal(onPaving,0,mesh.name+' clears the tea paving');
         assert.equal(escaped,0,mesh.name+' grows within the dressed stone curb');
       }
-      for(const seed of [14,16,31,54,88,36,12,17]) {
+      for(const seed of [14,16,31,54,88,36,17]) {
         const leaf=root.getObjectByName('Maple canopy '+seed), branch=root.getObjectByName('Maple branches '+seed);
         assert.equal(branch.geometry.attributes.position.count,branch.geometry.attributes.uv.count);
         assert.ok(branch.geometry.attributes.uv.array.every(Number.isFinite));
@@ -1171,7 +1173,7 @@ test('east descent, front doorway, slide, album, seat, score and keys all agree 
     recital(){this.playing=!this.playing;},
     prepare(){},listen(){this.playing=!this.playing;},stop(){this.playing=false;}};
   const house=buildLanternHouse({scene,surfaces,environment:{...site,root},furniture:{interactions},roll,
-    base:'',coarse:true,prints,open:(...args)=>calls.push(args)});
+    base:'',coarse:true,prints,showSlides:ref=>calls.push(['screen',ref]),playFilm:()=>calls.push(['play-film']),open:(...args)=>calls.push(args)});
   const {x:X,flights,tread}=terrace.LANTERN_HOUSE;
   const floor=terrace.LANTERN_FLOOR;
   const nav=createNavigation(site.walkAreas,site.colliders,.32,terrace.COURT_OUTLINE,site.overheads);
@@ -1196,9 +1198,16 @@ test('east descent, front doorway, slide, album, seat, score and keys all agree 
         assert.equal(path.at(-1).x,b.x);
         assert.equal(path.at(-1).z,b.z);
       }
+      // Only the pull and roller are exposed while the blind is up.
+      if(id==='silk-picture'){
+        item('silk').activate();house.update(.1,camera.position,0,true);scene.updateMatrixWorld(true);
+      }
       camera.position.set(p.x,floor+1.68,p.z);
       camera.lookAt(q);
       assert.equal(picker.pick(camera)?.id,id,'actual standing ray for '+id);
+      if(id==='silk-picture'){
+        item('silk').activate();house.update(.2,camera.position,0,true);scene.updateMatrixWorld(true);
+      }
     }
     for(const aspect of [390/844,4/3]){
       const {approach,position}=vapour.gardenBank(aspect,1.68);
@@ -1265,8 +1274,23 @@ test('east descent, front doorway, slide, album, seat, score and keys all agree 
       assert.ok(nav.findPath(item('print-yuyao').approach,station).length);
       assert.equal(station.z>-11.46,aspect<.85);
     }
-    for(const id of ['piano','etude','print-yuyao','projector'])item(id).activate();
-    assert.deepEqual(calls,[['piano'],['etude'],['album','yuyao/2'],['projector']]);
+    item('silk-picture').activate();
+    assert.deepEqual(calls.pop(),['screen','sea/6'],'keep the chosen album item, not the representative print');
+    const originalPose=camera.position.clone(),originalFov=camera.fov,originalLook=camera.quaternion.clone();
+    for(const [w,h,frame] of [[1280,760,1081],[390,844,367],[844,390,502]]){
+      camera.aspect=w/h;camera.updateProjectionMatrix();
+      house.frame(camera,frame,h,()=>{
+        const centre=cloth.position.clone().project(camera);
+        const side=cloth.position.clone();
+        side.x+=3.43/2;
+        assert.ok(Math.hypot(centre.x,centre.y)<.001,'the image is centred on the actual silk');
+        assert.ok(Math.abs(side.project(camera).x*w-frame)<.001,'CSS and 3D apertures agree after rotation');
+      });
+      assert.ok(camera.position.equals(originalPose)&&camera.quaternion.equals(originalLook));
+      assert.equal(camera.fov,originalFov);
+    }
+    for(const id of ['piano','etude','print-yuyao','projector-programme','projector','projector-play'])item(id).activate();
+    assert.deepEqual(calls,[['piano'],['etude'],['album','yuyao/2'],['projector'],['play-film'],['play-film']]);
     item('piano-roll').activate();
     assert.deepEqual(calls.at(-1),['piano','paper']);
     const ranks=root.getObjectByName('Upright · A0 to C8').children;

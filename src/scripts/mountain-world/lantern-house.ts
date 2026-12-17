@@ -13,7 +13,7 @@ import type { Environment, Furnishings } from './types';
 export interface LanternOptions {
   scene:THREE.Scene; surfaces:SurfaceLibrary; environment:Environment; furniture:Furnishings;
   base:string; coarse:boolean; en:boolean; signal:AbortSignal;
-  open:OpenCabinet; prints:TravelPrint[];
+  open:OpenCabinet; prints:TravelPrint[];showSlides?:(focus:string)=>void;playFilm?:()=>void;
   roll?:import('./roll-desk').UprightRoll;
 }
 
@@ -352,7 +352,7 @@ export function buildLanternHouse(options:LanternOptions) {
   light.name='照影轩 · lamp bounce';
   options.scene.add(light);
   return {
-    project:projector.project,projection:projector.projection,stool:piano.stool,
+    frame:projector.frame,project:projector.project,projection:projector.projection,stool:piano.stool,
     mount:album.mount,
     projectFilm:projector.projectFilm,screenReady:projector.screenReady,
     endFilm:projector.endFilm,onRollUp:projector.onRollUp,

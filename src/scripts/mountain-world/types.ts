@@ -67,6 +67,7 @@ export interface WorldUI {
   showToast: (text: string, kind?: 'message' | 'achievement' | 'arrival') => void;
   openContent: (kind: InteractionKind, catalogue?: boolean) => void;
   openPost: (id: string) => void;
+  showSlides: (focus:string)=>void;
   openCabinet: import('./piano-case').OpenCabinet;
   playCabinetFilm: (filmId: string) => void;
   upright?:import('./roll-desk').UprightRoll;

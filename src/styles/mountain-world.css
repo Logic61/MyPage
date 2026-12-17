@@ -534,3 +534,28 @@ dialog.mw-settings { position: fixed; inset: max(66px,10vh) max(16px,4vw) auto a
   .wall-film-layer, .wall-film-layer[data-visible="true"] { transition: none; }
   .mountain-world .wall-film-bar button, .mountain-world .wall-film-bar a { transition: none; }
 }
+
+/* The screening dialog supplies its own touch controls. */
+.mountain-world[data-screening] > :not(.mw-stage,.court-cabinet){visibility:hidden}
+.mountain-world[data-screening] .mw-vignette{background:none}
+
+/* Enlarge the same iframe, rather than creating a second cross-origin player. */
+.wall-film-layer[data-wide] { z-index: 6; background: #110e0ae8; pointer-events: auto; }
+.wall-film-layer[data-wide] .wall-film-screen {
+  left: 50%; top: 50%; height: auto; width: min(calc(100% - 24px),calc((100dvh - 128px) * 1.76),1360px);
+  aspect-ratio: 880 / 500; transform: translate(-50%,-50%) !important; will-change: auto;
+  box-shadow: 0 0 0 1px #c3a4746e, 0 14px 52px #0008;
+}
+.wall-film-layer[data-wide] .wall-film-veil { display: none; }
+.mountain-world[data-wall-film-wide] > :is(.mw-header,.mw-hud,.mw-waymarks,.mw-thumbstick,.mw-jump,.mw-reticle,.mw-interact) {
+  visibility: hidden;
+}
+.wall-film-bar[hidden], .mountain-world .wall-film-bar button[hidden] { display: none; }
+.wall-film-bar [data-wall-film-size][aria-pressed="true"] { color: #ffe5a7; background: #e9c27e19; }
+@media (max-width: 730px) {
+  .wall-film-bar { flex-direction: column; width: max-content; max-width: calc(100% - 16px); gap: 0; bottom: max(11px,env(safe-area-inset-bottom)); }
+  .wall-film-now { justify-content: space-between; align-self: stretch; }
+  .wall-film-info { max-width: 56vw; }
+  .wall-film-actions { margin: 0; padding: 0; border-left: 0; flex-wrap: wrap; justify-content: center; }
+  .mountain-world .wall-film-bar :is(button,a) { min-height: 44px; padding-inline: 6px; font-size: 13px; }
+}

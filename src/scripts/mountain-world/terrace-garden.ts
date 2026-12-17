@@ -716,8 +716,14 @@ export function drawTerraces(coarse: boolean): Garden {
     [-15.8, -1.04, 5.45, 2.84, 0.27, 12],
     [15.9, -4.51, 4.97, 2.38, -0.24, 17],
   ]) {
+    // This old plot is inside the west bamboo grove. Keep only its random
+    // draws, so removing the tree does not move any of the nearby planting.
+    if (seed === 12) {
+      for (let i = 0; i < 32; i++) range(0.19, 0.77);
+      continue;
+    }
     colliders.push({ x, z, halfX: 0.24, halfZ: 0.24 });
-    maple(x, 0.28, z, height, spread, lean, seed !== 54 && seed !== 12, seed);
+    maple(x, 0.28, z, height, spread, lean, seed !== 54, seed);
     for (let i = 0; i < 32; i++) {
       const angle = i * 2.4,
         r = range(0.19, 0.77);
