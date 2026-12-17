@@ -1,41 +1,52 @@
 import { pianoLabel } from './piano-map';
-import { mozart } from './mozart-k265';
+import type { PianoStudy } from './piano-library';
 import { describe } from './keybank';
 
-/** Practise one four-bar phrase without a backing clock. No guessing the
- * length of a human key press: only a fresh, correct attack advances. */
-export function createStarBook(book:HTMLElement, en:boolean, signal:AbortSignal){
-  const get=<T extends HTMLElement=HTMLButtonElement>(name:string)=>book.querySelector<T>('[data-star-'+name+']')!;
-  const bars=get<HTMLElement>('bars'), place=get<HTMLOutputElement>('place');
-  const back=get('prev'),next=get('next'),reset=get('reset');
-  const parts=Array.from(book.querySelectorAll<HTMLButtonElement>('[data-star-part]'));
-  let section=0, start=0, transpose=0, cursor=0;
+/** Read a short phrase without a backing clock. Only a fresh, correct
+ * attack advances; the notation marks timing but never grades it. */
+export function createStarBook(book:HTMLElement,en:boolean,signal:AbortSignal,change:()=>void){
+  const field=<T extends HTMLElement=HTMLButtonElement>(name:string)=>book.querySelector<T>('[data-star-'+name+']')!;
+  const bars=field<HTMLElement>('bars'),place=field<HTMLOutputElement>('place');
+  const back=field('prev'),next=field('next'),reset=field('reset');
+  const parts=field<HTMLElement>('parts'),title=field('title'),info=field('info'),source=field<HTMLAnchorElement>('source');
+  const t=(zh:string,english:string)=>en?english:zh;
+  let study:PianoStudy|undefined,section=0,start=0,offset=0,transpose=0,cursor=0;
   const notes:HTMLButtonElement[]=[];
+  const phrase=()=>study?.parts[section].bars.slice(start,start+4)??[];
   function select(at:number) {
     notes[cursor]?.removeAttribute('aria-current');
     cursor=at;
     notes[cursor]?.setAttribute('aria-current','step');
-    reset.textContent=cursor===notes.length?(en?'Phrase complete · Replay ↺':'本句弹完 · 再练 ↺'):(en?'Restart phrase ↺':'这句重练 ↺');
+    reset.textContent=cursor===notes.length?t('本句弹完 · 再练 ↺','Phrase complete · Replay ↺'):t('这句重练 ↺','Restart phrase ↺');
   }
   function render(){
-    const score=mozart[section];
+    if(!study)return;
+    const part=study.parts[section],score=part.bars;
     bars.replaceChildren();notes.length=0;
-    place.textContent=(start+1)+'–'+(start+4)+' / '+score.length;
+    place.textContent=(start+1)+'–'+Math.min(start+4,score.length)+' / '+score.length;
     back.disabled=!start;next.disabled=start+4>=score.length;
-    parts.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(section===i)));
-    for (const [i,bar] of score.slice(start,start+4).entries()){
+    parts.querySelectorAll('button').forEach((btn,i)=>btn.setAttribute('aria-pressed',String(section===i)));
+    bars.style.setProperty('--score-slots',String(part.ticksPerBar));
+    bars.toggleAttribute('data-wide',part.ticksPerBar>8);
+    const meter=part.meter??part.ticksPerBar/4+'/4';
+    info.textContent=part.note?meter+' · '+t(part.note,part.noteEn??part.note):study.id==='midi'?t('本地单声部 · 4/4 分组','Local melody · Grouped in 4/4'):
+      t((study.id==='mozart'?'右手练习谱 · 省略装饰与反复':'主题节选 · 练习谱')+' · '+meter,
+        (study.id==='mozart'?'Treble study · no ornaments or repeats':'Theme excerpt · Study score')+' · '+meter);
+    for(const [i,bar] of phrase().entries()){
       const line=document.createElement('div');
       const number=document.createElement('small');number.textContent=String(start+i+1).padStart(2,'0');
       line.append(number);
       for(const [pitch,ticks] of bar){
-        if(pitch){
-          const label=pianoLabel(pitch);
-          const note=document.createElement('button');note.type='button';
-          note.dataset.pitch=String(pitch+transpose);note.textContent=label;
-          note.title=describe(pitch+transpose);note.setAttribute('aria-label',label.replace('⇧','Shift + ')+' · '+note.title);
+        if(pitch>0){
+          const note=document.createElement('button'),midi=pitch+transpose;
+          const label=pianoLabel(midi,offset);
+          note.type='button';note.dataset.pitch=String(midi);note.textContent=label||describe(midi);
+          note.title=describe(midi);
+          if(!label)note.dataset.unmapped='';
+          note.setAttribute('aria-label',label?label.replace('⇧','Shift + ')+' · '+note.title:note.title);
           notes.push(note);line.append(note);
         }else{
-          const rest=document.createElement('i');rest.textContent='○';line.append(rest);
+          const rest=document.createElement('i');rest.textContent=pitch===-1?'—':'○';line.append(rest);
         }
         for(let j=1;j<ticks;j++){
           const slot=document.createElement('i');slot.setAttribute('aria-hidden','true');
@@ -48,20 +59,40 @@ export function createStarBook(book:HTMLElement, en:boolean, signal:AbortSignal)
   }
   function turn(by:number){
     const to=start+by*4;
-    if(to<0||to>=mozart[section].length)return;
-    start=to;render();
+    if(!study||to<0||to>=study.parts[section].bars.length)return;
+    start=to;render();change();
   }
   bars.addEventListener('click',event=>{
     const i=notes.indexOf(event.target as HTMLButtonElement);
     if(i>=0)select(i);
   },{signal});
-  parts.forEach((btn,i)=>btn.addEventListener('click',()=>{section=i;start=0;render();},{signal}));
   back.addEventListener('click',()=>turn(-1),{signal});
   next.addEventListener('click',()=>turn(1),{signal});
   reset.addEventListener('click',()=>select(0),{signal});
   return {
-    show(offset:number){
-      if(!notes.length||transpose!==offset){transpose=offset;render();}
+    set(item:PianoStudy){
+      if(study===item)return;
+      study=item;section=0;start=0;
+      title.textContent=t(item.title,item.titleEn);
+      const composer=document.createElement('small');
+      composer.textContent=t(item.composer,item.composerEn??item.composer);title.append(' ',composer);
+      source.hidden=!item.source;
+      if(item.source){source.href=item.source;source.textContent=t(item.sourceLabel??'乐谱出处',item.sourceLabelEn??item.sourceLabel??'Source score')+' ↗';}
+      parts.replaceChildren(...item.parts.map((part,i)=>{
+        const button=document.createElement('button');button.type='button';button.dataset.starPart=String(i);
+        button.textContent=t(part.title,part.titleEn);
+        button.addEventListener('click',()=>{section=i;start=0;render();change();},{signal});
+        return button;
+      }));
+      parts.hidden=item.parts.length<=1;
+      render();
+    },
+    show(physicalOffset:number,scoreTranspose:number){
+      if(offset!==physicalOffset||transpose!==scoreTranspose){offset=physicalOffset;transpose=scoreTranspose;render();}
+    },
+    limits(scoreTranspose=0){
+      const pitches=phrase().flatMap(bar=>bar.filter(([p])=>p>0).map(([p])=>p+scoreTranspose));
+      return pitches.length?[Math.min(...pitches),Math.max(...pitches)] as const:undefined;
     },
     turn,
     strike(pitch:number){

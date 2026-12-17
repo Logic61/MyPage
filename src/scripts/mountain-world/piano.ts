@@ -1,4 +1,6 @@
-import { pianoPitch, pianoLabel } from './piano-map';
+import { pianoInput, pianoPitch, pianoLabel } from './piano-map';
+import { studies, type PianoStudy } from './piano-library';
+import { MIDI_MAX_BYTES, parseMidiPractice, midiPracticeBars } from './midi-import';
 import { createStarBook } from './star-book';
 import { makeRollDesk } from './roll-desk';
 import { describe, makeKeyBank } from './keybank';
@@ -16,10 +18,15 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
   const dream=field('dream'),ordinary=field('programme'),etching=field<HTMLImageElement>('print');
   const timbres=Array.from(panel.querySelectorAll<HTMLButtonElement>('[data-voice]'));
   const bank=makeKeyBank(base,signal);
-  const guide=field('guide'), stars=field('stars'), books=field('books');
-  const starBook=createStarBook(stars,en,signal);
-  let programme=false, dreamFirst=60,mozart=false,starFirst=60;
-  const anchor=()=>mozart?starFirst:programme?dreamFirst:first;
+  const guide=field('guide'),stars=field('stars'),books=field('books'),catalog=field('catalog'),instrument=field('instrument');
+  const plainGuide=en?'Z X C V B N M · A S D F G H J · Q W E R T Y U I O P · hold Shift for black keys':
+    'Z X C V B N M · A S D F G H J · Q W E R T Y U I O P · 按住 Shift 弹黑键';
+  const input=pianoInput();
+  const starBook=createStarBook(stars,en,signal,()=>{if(picked)layout(true);});
+  let programme=false,dreamFirst=60,picked:PianoStudy|undefined,studyFirst=60,shownAs='';
+  const anchor=()=>picked?studyFirst:programme?dreamFirst:first;
+  function shiftDisplay(on:boolean){bed.toggleAttribute('data-shift',on);}
+  const t=(zh:string,english:string)=>en?english:zh;
   const voiceName=()=>rolls.mechanical.virginal?'flemish' as const:'salamander' as const;
   const stateKey='cloud-court:piano';
   let first=60, pedal=false, space=false, active=false;
@@ -110,7 +117,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     held.set(which,{pitch,voice:play(pitch,velocity)});
     keys.get(pitch)?.setAttribute('data-struck','');
     status.textContent=describe(pitch);
-    if(mozart)starBook.strike(pitch);
+    if(picked)starBook.strike(pitch);
   }
   function damp(){
     sustain.setAttribute('aria-pressed',String(pedal||space));
@@ -212,7 +219,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     },
     onEcho,
   });
-  function release(){stand();rolls.pause();releaseKeys();}
+  function release(){input.clear();shiftDisplay(false);stand();rolls.pause();releaseKeys();}
   function layout(force=false) {
     if(!active)return;
     const width=bed.clientWidth;if(!width)return;
@@ -225,15 +232,23 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     lastWidth=width;
     const min=programme?36:24,max=programme?84:108;
     const origin=anchor(),offset=origin-60;
-    // On compact screens keep the played passage under the fingers. A
-    // physical keyboard can still play all mapped notes outside the viewport.
+    const local=picked?.id==='midi';
+    const shift=local?0:offset;
+    // Keep the active phrase visible on touchscreens, and preserve the exact
+    // pitch of imported MIDI when the visitor moves the computer keys.
     const from=clamp(origin-(range>24?12:0),min,Math.ceil((max-range)/12)*12);
-    const compact=mozart&&range<40;
-    const start=compact?71+offset:from===24?21:from;
-    const end=compact?88+offset:Math.min(max,from+range);
-    guide.textContent=(compact?'':'Z X C V B N M  ·  A S D F G H J  ·  ')+
-      (compact?'J  ·  ':'')+'Q W E R T Y U I O P  ·  ⇧ Shift ♯';
-    if(mozart)starBook.show(offset);
+    const phrase=picked?starBook.limits(shift):undefined;
+    let start=from===24?21:from,end=Math.min(max,from+range);
+    if(phrase&&!local){
+      start=Math.max(21,range<40?phrase[0]-(phrase[0]%12===0?0:Number(describe(phrase[0]).includes('♯'))):Math.min(start,phrase[0]));
+      end=Math.min(max,range<40?Math.max(start+12,phrase[1]):Math.max(end,phrase[1]));
+    }else if(phrase&&local&&phrase[1]-phrase[0]<=24&&phrase[0]>=origin-12&&phrase[1]<=origin+28){
+      const floor=phrase[0]-Number(describe(phrase[0]).includes('♯'));
+      start=range<40?floor:Math.min(start,floor);
+      end=Math.min(max,Math.max(range<40?start+12:end,phrase[1]));
+    }
+    guide.textContent=local?t('±8 只移动键位，不改变原音高；显示音名的音请触键或换八度。','±8 shifts your key bindings, not the recording. For note names, tap the keys or shift octaves.'):plainGuide;
+    if(picked)starBook.show(offset,shift);
     const tones=Array.from({length:end-start+1},(_,i)=>start+i);
     const white=tones.filter(p=>!describe(p).includes('♯')).length;
     bed.style.setProperty('--whites',String(white));
@@ -254,7 +269,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     }
     const label=describe(start)+' – '+describe(end);
     bed.setAttribute('aria-label',label);status.textContent=label;
-    down.disabled=origin<=(mozart?36:min);up.disabled=origin>=(mozart||programme?72:96);
+    down.disabled=origin<=(picked&&!local?36:min);up.disabled=origin>=(picked&&!local||programme?72:96);
     // A maximum of one short bank is requested per octave change.
     prepare();
     // A layout change during playback must not fill the PCM cache
@@ -265,7 +280,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     if(audio)for(let i=start;i<=end;i++)void bank.warm(audio,i,voiceName());
   }
   function octave(way:number){
-    if(mozart)starFirst+=way*12;
+    if(picked)studyFirst+=way*12;
     else if(programme)dreamFirst+=way*12;
     else first+=way*12;
     layout(true);save();
@@ -320,25 +335,71 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
   function keyboard(e:KeyboardEvent){
     if(!active)return;
     const on=e.type==='keydown';
-    // The modifier or focused element may change before the key goes up.
-    if(!on&&held.has(e.code)){lift(e.code);return;}
-    if(!on&&e.code==='Space'&&space){space=false;damp();return;}
-    if(!on||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
-    if(e.target instanceof HTMLElement && (e.target.isContentEditable||/^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(e.target.tagName)))return;
-    if(mozart&&(e.code==='ArrowRight'||e.code==='ArrowLeft')){
-      e.preventDefault();if(!e.repeat)starBook.turn(e.code==='ArrowRight'?1:-1);return;
+    const editing=e.target instanceof HTMLElement&&(e.target.isContentEditable||/^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(e.target.tagName));
+    // A release must still work after Shift comes up or focus changes.
+    if(on&&(editing||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.isComposing||e.key==='Process'))return;
+    const {code,shift,sharp}=input.update(e);
+    shiftDisplay(sharp);
+    if(shift)return;
+    if(!on&&held.has(code)){lift(code);return;}
+    if(!on&&code==='Space'&&space){space=false;damp();return;}
+    if(!on)return;
+    if(code==='Escape'){release();return;}
+    if(picked&&(code==='ArrowRight'||code==='ArrowLeft')){
+      e.preventDefault();if(!e.repeat)starBook.turn(code==='ArrowRight'?1:-1);return;
     }
-    if(e.code==='Space'){
-      // If a finger is still playing a note, Space is the damper pedal.
-      // Otherwise retain the focused button's native keyboard action.
-      if(on&&!held.size&&!space&&e.target instanceof HTMLButtonElement&&e.target!==sustain)return;
-      e.preventDefault();space=on;damp();return;
+    if(code==='Space'){
+      if(!held.size&&!space&&e.target instanceof HTMLButtonElement&&e.target!==sustain)return;
+      e.preventDefault();space=true;damp();return;
     }
-    const pitch=pianoPitch(e.code,e.shiftKey,anchor()-60);
+    const pitch=pianoPitch(code,sharp,anchor()-60);
     if(pitch===undefined)return;
     e.preventDefault();
-    if(!e.repeat)strike(e.code,pitch);
+    if(!e.repeat)strike(code,pitch);
   }
+  const file=panel.querySelector<HTMLInputElement>('[data-score-file]')!;
+  const track=panel.querySelector<HTMLSelectElement>('[data-score-track]')!;
+  const trackWrap=panel.querySelector<HTMLElement>('[data-score-track-wrap]')!;
+  const practise=panel.querySelector<HTMLButtonElement>('[data-score-practise]')!;
+  const statusLine=panel.querySelector<HTMLElement>('[data-score-error]')!;
+  let parsed:ReturnType<typeof parseMidiPractice>|undefined,fileName='',generation=0;
+  function midiError(error:unknown){
+    const code=(error as {code?:string}|undefined)?.code;
+    const messages:Record<string,[string,string]>={
+      size:['MIDI 文件须小于 2 MiB。','Choose a MIDI file below 2 MiB.'],
+      empty:['没找到可跟弹的旋律。','No playable melody was found.'],
+      complex:['这份 MIDI 太长或太复杂。试试较短的一段。','This MIDI is too long or complex. Try a shorter excerpt.'],
+      range:['这条声部有音超出 88 键钢琴范围。','Some notes exceed the range of an 88-key piano.'],
+      unsupported:['这份 MIDI 的格式暂不支持。','This MIDI format is not supported.'],
+      invalid:['读不出有效的 MIDI。','Could not read a valid MIDI file.']
+    };
+    statusLine.textContent=t(...(messages[code??'invalid']??messages.invalid));
+  }
+  file.addEventListener('change',async()=>{
+    const current=++generation,chosen=file.files?.[0];
+    parsed=undefined;track.replaceChildren();trackWrap.hidden=practise.hidden=true;statusLine.textContent='';
+    if(!chosen)return;
+    if(chosen.size>MIDI_MAX_BYTES){midiError({code:'size'});return;}
+    try{
+      const bytes=await chosen.arrayBuffer();
+      if(current!==generation||signal.aborted)return;
+      parsed=parseMidiPractice(bytes);fileName=chosen.name.replace(/\.midi?$/i,'').slice(0,96);
+      for(const [i,voice] of parsed.tracks.entries()){
+        const option=document.createElement('option');option.value=String(i);
+        option.textContent=(voice.name?voice.name.slice(0,90)+' · ':'')+t('轨道 ','Track ')+(voice.index+1)+t(' · 声道 ',' · Channel ')+(voice.channel+1);
+        track.append(option);
+      }
+      trackWrap.hidden=practise.hidden=false;
+    }catch(error){if(current===generation)midiError(error);}
+  },{signal});
+  practise.addEventListener('click',()=>{
+    if(!parsed)return;
+    try{
+      const part=midiPracticeBars(parsed.tracks[+track.value],parsed.ppqn);
+      const title=fileName||'MIDI';
+      openPractice('midi',{id:'midi',title,titleEn:title,composer:'本地文件',composerEn:'Local file',parts:[{title:'旋律',titleEn:'Melody',...part}]});
+    }catch(error){midiError(error);}
+  },{signal});
   window.addEventListener('keydown',keyboard,{signal,capture:true});
   window.addEventListener('keyup',keyboard,{signal,capture:true});
   window.addEventListener('blur',release,{signal});
@@ -347,26 +408,38 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
   signal.addEventListener('abort',()=>{
     resize.disconnect();release();void audio?.close().catch(()=>{});audio=undefined;
   },{once:true});
+  function openPractice(kind:string,local?:PianoStudy){
+    const practice=local??studies.find(study=>study.id===kind);
+    const library=kind==='library';
+    const fiction=kind==='dream';
+    const keepFocus=panel.contains(document.activeElement);
+    active=!library;shownAs=local?'library':kind;
+    programme=fiction;picked=practice;
+    if(picked) {
+      studyFirst=60;starBook.set(picked);
+      const phrase=starBook.limits();
+      if(local&&phrase){
+        const centre=(phrase[0]+phrase[1])/2;
+        studyFirst=clamp(Math.round((centre-8)/12)*12,24,96);
+      }
+    }
+    catalog.hidden=!library;stars.hidden=!practice;
+    instrument.hidden=library;dream.hidden=!fiction;ordinary.hidden=fiction||!!practice||library;books.hidden=fiction;
+    field('library').setAttribute('aria-pressed',String(library||!!practice&&practice.id!=='mozart'));
+    field('chopin').setAttribute('aria-pressed',String(!fiction&&!practice&&!library));
+    field('mozart').setAttribute('aria-pressed',String(practice?.id==='mozart'));
+    if(fiction&&!etching.hasAttribute('src'))etching.src=base+'/world/music/huaxu.webp';
+    timbre(fiction);layout(true);
+    if(keepFocus)(fiction?dream:practice?stars:library?catalog:ordinary).querySelector<HTMLElement>('h2')?.focus({preventScroll:true});
+  }
   return {
     upright:rolls.mechanical,
     showRoll:rolls.show,
-    get dream(){return programme;},
-    get mozart(){return mozart;},
-    setActive(on:boolean,fiction=false,practice=false) {
-      if(active===on&&(!on||(programme===fiction&&mozart===practice)))return;
-      if(active)release();
-      active=on;
-      if(!active)return;
-      programme=fiction;mozart=practice;
-      const keepFocus=panel.contains(document.activeElement);
-      dream.hidden=!fiction;ordinary.hidden=fiction||mozart;
-      stars.hidden=!mozart;books.hidden=fiction;
-      field('chopin').setAttribute('aria-pressed',String(!mozart));
-      field('mozart').setAttribute('aria-pressed',String(mozart));
-      if(fiction&&!etching.hasAttribute('src'))etching.src=base+'/world/music/huaxu.webp';
-      timbre(fiction);
-      layout(true);
-      if(keepFocus)(fiction?dream:mozart?stars:ordinary).querySelector<HTMLElement>('h2')?.focus({preventScroll:true});
+    get page(){return shownAs;},
+    setActive(on:boolean,focus='') {
+      if(active||shownAs==='library')release();
+      if(!on){active=false;shownAs='';return;}
+      openPractice(focus);
     },
     release,
   };

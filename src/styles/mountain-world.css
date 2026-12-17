@@ -571,3 +571,10 @@ dialog.mw-settings { position: fixed; inset: max(66px,10vh) max(16px,4vw) auto a
 
 .mw-map-button kbd {font:11px var(--font-sans,sans-serif);border:1px solid #a99570;padding:2px 4px}
 .mountain-world[data-touch="true"] .mw-map-button kbd {display:none}
+
+/* The bench owns Shift only while seated. Keep the live indicator beside
+   the existing stand-up control so it never blocks touch or the 3D keys. */
+.mountain-world[data-pianist]:not([data-touch=true]):has(canvas[data-piano-shift]) .mw-stand::before{
+  content:"⇧ ♯";font:600 12px/1.3 var(--font-sans,sans-serif);color:#f8d391;
+  border:1px solid currentColor;padding:3px 5px;margin-inline-end:2px
+}

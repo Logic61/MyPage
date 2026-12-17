@@ -1273,8 +1273,8 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       // A deliberate seat owns the letters before map, walk, scope or film.
       // Keyup always runs below, even after focus or a modifier has changed.
       if(atKeyboard()&&mode==='exploring'&&!settings.open&&!ui.isOpen()){
-        if(editing||event.isComposing||event.ctrlKey||event.metaKey||event.altKey)return;
-        if(gallery.stool.type(event)){event.preventDefault();return;}
+        if(event.defaultPrevented||editing||event.isComposing||event.key==='Process'||event.ctrlKey||event.metaKey||event.altKey)return;
+        if(gallery.stool.type(event,canvas!)){if(event.key!=='Shift')event.preventDefault();return;}
         if(event.code==='Escape'){
           event.preventDefault();
           if(!event.repeat)standUp(false);
@@ -1323,7 +1323,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     }, { signal });
     window.addEventListener('keyup', event => {
       keys.delete(event.code);
-      if(atKeyboard()&&mode==='exploring')gallery.stool.type(event);
+      if(atKeyboard()&&mode==='exploring')gallery.stool.type(event,canvas!);
     }, { signal });
     window.addEventListener('blur', () => {
       clearMovement();

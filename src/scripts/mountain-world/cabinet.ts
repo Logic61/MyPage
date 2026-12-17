@@ -74,8 +74,7 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
   }catch{}
 
   function urlTail(){
-    if(page==='piano'&&keyboard.dream)return 'piano/dream';
-    if(page==='piano'&&keyboard.mozart)return 'piano/mozart';
+    if(page==='piano'&&keyboard.page)return 'piano/'+keyboard.page;
     if(page==='score')return 'score/'+stand.page;
     if(page==='study')return 'study/'+lab.current();
     if(page==='projector')return 'projector/'+film.id;
@@ -308,7 +307,7 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
       display(chosen??trip,chosen?Number(pick):index,side==='light');
     }
     stand.setView(page,focus);
-    keyboard.setActive(page==='piano',focus==='dream',focus==='mozart');
+    keyboard.setActive(page==='piano',focus);
     if(page==='piano'&&focus==='paper')keyboard.showRoll();
     lab.setActive(page==='study',focus);
     if(!historyEntry)address(opening);

@@ -23,3 +23,38 @@ export function pianoPitch(code:string, sharp:boolean, transpose=0) {
   return note+transpose+(sharp&&note%12!==4&&note%12!==11?1:0);
 }
 export function pianoLabel(midi:number,transpose=0) { return labels.get(midi-transpose)??''; }
+
+/** Prefer the physical position. Some on-screen/remote keyboards omit code;
+ * the actual characters are an intentional fallback, not the main mapping.
+ * Uppercase alone never indicates Shift (Caps Lock is not a sharp modifier). */
+export function pianoCode(event:Pick<KeyboardEvent,'code'|'key'>) {
+  if(event.code&&event.code!=='Unidentified')return event.code;
+  const key=event.key??'';
+  if(/^[a-z]$/i.test(key))return 'Key'+key.toUpperCase();
+  if(/^[0-9]$/.test(key))return 'Digit'+key;
+  const digit='!@#$%^&*()'.indexOf(key);
+  if(key.length===1&&digit>=0)return 'Digit'+(digit+1)%10;
+  return punctuation[key]??({'<':'Comma','>':'Period','?':'Slash',':':'Semicolon'} as Record<string,string>)[key]??'';
+}
+
+/** Resolve a note on keydown only. Both the modifier and focused widget can
+ * change before keyup; use the same physical id to release the original voice. */
+export function pianoInput() {
+  const shifts=new Set<string>();
+  return {
+    update(event:KeyboardEvent){
+      const code=pianoCode(event);
+      const shift=code==='ShiftLeft'||code==='ShiftRight'||event.key==='Shift';
+      if(shift){
+        const id=code||'Shift';
+        if(event.type==='keyup')shifts.delete(id);
+        else shifts.add(id);
+      }else if(event.type==='keydown'&&!event.shiftKey&&event.getModifierState&&!event.getModifierState('Shift')){
+        // Resynchronize after a browser/system intercepts a modifier keyup.
+        shifts.clear();
+      }
+      return {code,shift,sharp:event.shiftKey||event.getModifierState?.('Shift')||shifts.size>0};
+    },
+    clear(){shifts.clear();}
+  };
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pianoLabel,pianoPitch} from '../src/scripts/mountain-world/piano-map.ts';
+import {pianoLabel,pianoPitch,pianoCode,pianoInput} from '../src/scripts/mountain-world/piano-map.ts';
 import {mozart} from '../src/scripts/mountain-world/mozart-k265.ts';
 
 test('the three keyboard rows, their sharps and their displayed shortcuts agree',()=>{
@@ -35,4 +35,24 @@ test('Mozart treble part: playable pitches, two beats per bar, written A B and r
   assert.equal(line(mozart[0].slice(0,4).flat()),'Q Q T T Y Y T T');
   assert.equal(line(mozart[1][0]),'W Q J Q J Q J Q');
   assert.equal(line(mozart[1][1]),'Y T ⇧R T ⇧R T ⇧R T');
+});
+
+test('needs physical Shift, not Caps Lock; compatibility falls back to actual characters only for missing codes',()=>{
+  assert.equal(pianoPitch(pianoCode({code:'KeyA',key:'S'}),true),61);
+  assert.equal(pianoPitch(pianoCode({code:'Digit1',key:'!'}),true),61);
+  assert.equal(pianoPitch(pianoCode({code:'',key:'!'}),true),61);
+  assert.equal(pianoPitch(pianoCode({code:'Unidentified',key:'A'}),false),60);
+  assert.equal(pianoPitch(pianoCode({code:'',key:':'}),true),76);
+  assert.equal(pianoPitch(pianoCode({code:'KeyZ',key:'Z'}),true),49);
+  assert.equal(pianoPitch(pianoCode({code:'KeyQ',key:'Q'}),true),73);
+  const state=pianoInput();
+  const key=(code,key,type='keydown',shiftKey=false)=>state.update({code,key,type,shiftKey,getModifierState:()=>shiftKey});
+  assert.equal(key('ShiftRight','Shift','keydown',true).shift,true);
+  assert.equal(key('ShiftLeft','Shift','keydown',true).sharp,true);
+  assert.equal(key('ShiftRight','Shift','keyup',true).sharp,true);
+  assert.equal(key('Digit1','!','keydown',true).sharp,true);
+  assert.equal(key('ShiftLeft','Shift','keyup').sharp,false);
+  assert.equal(key('KeyZ','Z').sharp,false);
+  state.clear();
+  assert.equal(key('KeyA','A').sharp,false);
 });
