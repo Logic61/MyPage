@@ -674,8 +674,22 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       pointerLock.start();
     }
     function startArrival() {
+      const entryFilm=root.dataset.entryFilm;
       const entryPath=root.dataset.entryPath;
-      if(entryPath){
+      if(entryFilm){
+        delete root.dataset.entryFilm;
+        delete root.dataset.entryPath;
+        const width=canvas!.clientWidth,height=canvas!.clientHeight;
+        if (!wallFilmFits(width,height,matchMedia('(pointer: coarse)').matches)) {
+          wallFilm?.stop();
+          if (ui.playCabinetFilm) ui.playCabinetFilm(entryFilm);
+          else ui.openCabinet('projector',entryFilm);
+        } else if (lantern) {
+          lantern.projectFilm?.(width/height);
+          navigateAction('projection', true);
+          wallFilm?.play(entryFilm);
+        }
+      } else if(entryPath){
         delete root.dataset.entryPath;
         navigateAction(entryPath, true);
       }

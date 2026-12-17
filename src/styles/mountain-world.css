@@ -504,6 +504,10 @@ dialog.mw-settings { position: fixed; inset: max(66px,10vh) max(16px,4vw) auto a
   flex: none; min-width: 34px; padding: 0 8px; color: #e4c186; font: 24px/1 Georgia, serif; letter-spacing: 0;
 }
 .wall-film-bar [data-wall-film-programme] { color: #f6d493; }
+.mountain-world:has(.wall-film-bar:not([hidden])) .mw-interact {
+  top: auto;
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 74px));
+}
 .mountain-world[data-language="en"] .wall-film-bar { font-size: 14px; }
 .mountain-world[data-language="en"] .wall-film-title { font-size: 14px; letter-spacing: .02em; }
 .mountain-world[data-language="en"] .wall-film-meta { letter-spacing: .06em; }

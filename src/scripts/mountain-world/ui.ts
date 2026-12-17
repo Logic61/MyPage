@@ -223,6 +223,11 @@ export function openSharedPage(root:HTMLElement,failure?:string){
       root.dataset.entryPath=id;
       root.querySelector<HTMLButtonElement>('[data-world-load]')!.click();
     },
+    onProjectFilm(filmId){
+      root.dataset.entryFilm=filmId;
+      root.dataset.entryPath='projection';
+      root.querySelector<HTMLButtonElement>('[data-world-load]')!.click();
+    },
   });
   if(failure)ui.setFailed(failure);
   const release=(event:PageTransitionEvent)=>{
