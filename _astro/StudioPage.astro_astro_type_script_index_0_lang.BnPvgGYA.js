@@ -1,0 +1,1 @@
+import{c as n}from"./cabinet.CsBB_zbL.js";const t=document.querySelector("[data-cabinet][data-standalone=true]");if(t){const e=new AbortController;n(t,{signal:e.signal,change(){}}),window.addEventListener("pagehide",a=>{a.persisted||e.abort()})}
