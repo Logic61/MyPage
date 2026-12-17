@@ -27,6 +27,10 @@ const photo = (name: string) => `${base}/world/guide-${name}${isEn ? '-en' : ''}
           <p>{t('西边的木栈通往听山亭。往东过日轮台，下十二级台阶，便是照影轩。','Follow the wooden walk west to the Listening Pavilion. To the east, descend twelve steps from Sunwheel Terrace to the Lantern House.')}</p>
           <p class="welcome-note welcome-mouse">{t('W A S D 行走，移动鼠标环顾。走近器物，按 E。','Walk with W A S D. Look around with the mouse. Press E near an object.')}</p>
           <p class="welcome-note welcome-touch">{t('左侧摇杆行走，拖动环顾，轻点身边的器物。','Walk with the left stick. Drag to look and tap nearby objects.')}</p>
+          <p class="welcome-note welcome-mouse">{isEn
+            ? <>Press <kbd>M</kbd> to open the map. Click a place name or open ground to travel there instantly.</>
+            : <>按 <kbd>M</kbd> 打开游图，点地名或可落脚的地面即可传送。</>}</p>
+          <p class="welcome-note welcome-touch">{t('轻点右下角「游图」，再点地名或可落脚的地面即可传送。','Tap Map in the lower right, then tap a place name or open ground to travel there.')}</p>
         </figcaption>
       </figure>
     </section>

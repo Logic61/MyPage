@@ -12,6 +12,7 @@ import { createSurfaceLibrary } from './materials';
 import type { PreparedSurfaces } from './surface-pixels';
 import type { Garden } from './terrace-garden';
 import { createNavigation, type Point } from './navigation';
+import { teleportableGround } from './atlas-navigation';
 import { AerialMotion, STANDING_HEAD } from './aerial-motion';
 import { createWorldUI } from './ui';
 import { fitMetalwork } from './court-metalwork';
@@ -116,7 +117,8 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
   let lantern: ReturnType<typeof buildLanternHouse> | undefined;
   let suspendAction = () => {}, resumeAction = () => {};
   let interactionAction = () => {}, resetAction = () => {};
-  let navigateAction = (_id: string, _fromGate = false) => {}, readingAction = (_open: boolean, _returnToView?:boolean) => {};
+  let navigateAction = (_id: string, _fromGate = false) => {}, readingAction = (_open: boolean, _returnToView?:boolean, _map=false) => {};
+  let teleportAction = (_target: Point|string): boolean => false;
   let visitorPose: () => { x: number; z: number; yaw: number } | null = () => null;
   function toggleSound() {
     const playing=ambience.toggle();
@@ -139,7 +141,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
   }
   const ui = createWorldUI(root, config, {
     onInteract: () => interactionAction(), onReset: () => resetAction(),
-    onSound: toggleSound, onNavigate: id => navigateAction(id),
+    onSound: toggleSound, onNavigate: id => navigateAction(id), onTeleport: target=>teleportAction(target),
     onCabinetChange:open=>{cabinetOpen=open;if(open)wallFilm?.stop();quietRoom();},
     onEcho:playing=>{playingRoll=playing;quietRoom();},
     onStudy:state=>inscribe?.(state),
@@ -150,7 +152,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       if(!ui.isOpen())navigateAction('projection');
     },
     onProjectFilm:showFilmOnSilk,
-    onReadingChange: open => readingAction(open), getPose: () => visitorPose(),
+    onReadingChange: (open,map) => readingAction(open,undefined,map), getPose: () => visitorPose(),
   });
   if (ui.upright && root.dataset.entryInstrument) {
     ui.upright.virginal = root.dataset.entryInstrument === 'dream';
@@ -646,7 +648,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       const facing=beforeReading??look;
       try { sessionStorage.setItem(stateKey, JSON.stringify({ x: p.x, z: p.z, yaw: facing.yaw, pitch: facing.pitch })); } catch {}
     }
-    function setMode(value: Mode) {
+    function setMode(value: Mode,preserveFilm=false) {
       if (mode !== value) resetFrameWindow();
       if ((mode === 'reading' || mode === 'guide' || mode === 'fallen') && value !== mode) {
         previousFrame = performance.now();
@@ -659,7 +661,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
         delete root.dataset.arriving; hint.hidden = true;
       }
       if (value !== 'exploring') {
-        wallFilm?.stop();
+        if(!preserveFilm)wallFilm?.stop();
         ui.upright?.stop();
         delete root.dataset.canVault;
         pointerLock.cancel(); look.suspend();
@@ -919,18 +921,18 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       setMode('exploring'); canvas!.focus({preventScroll:true});
     }
     let returnToObject=false,throughLens=false;
-    readingAction = (open,restore) => {
+    readingAction = (open,restore,map=false) => {
       if (inFall()) return;
       ambience.setReading(open);
       if (!cabinetOpen && open !== (mode==='reading')) ambience.rustle();
       if (open) {
-        wallFilm?.stop();
+        if(!map)wallFilm?.stop();
         if(mode!=='reading'){
           throughLens=magnified;
           returnToObject=restore??(mode==='transition'
-            ||mode==='exploring'&&(cabinetOpen||touchInput||byWindow()||inputMode==='pointer'));
+            ||mode==='exploring'&&(map||cabinetOpen||touchInput||byWindow()||inputMode==='pointer'));
         }
-        window.clearTimeout(interactionTimer); cancelRoute(); setMode('reading'); unlock(); save();
+        window.clearTimeout(interactionTimer); cancelRoute(); setMode('reading',map); unlock(); save();
       } else if (mode === 'reading') {
         if (returnToObject && !document.hidden && !ui.isOpen()) {
           backAtHand();
@@ -975,6 +977,29 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
         syncInputMode();
       } else enter();
       if(id!=='projection'||path.length>3)ui.showToast(en ? `Walking to ${label}. Look around or move to take control.` : `向${label}走去。转动视线或自行走动即可接管。`);
+    };
+    teleportAction = (target) => {
+      if (inFall()||mode==='guide'||mode==='welcome'||mode==='transition') return false;
+      const named = typeof target === 'string';
+      const requested = !named ? target : target==='landing' ? spawn : target==='sunwheel' ? {x:25.2,z:5}
+        : furniture.interactions.find(item=>item.id===target)?.approach;
+      if(!requested)return false;
+      const p = named ? navigation.nearest(requested,.8) : requested;
+      if(!p)return false;
+      const floor=floorAt(p);
+      if(!teleportableGround(p,floor,navigation,poolFloorAt(p.x,p.z)!==null,EYE_HEIGHT))return false;
+      const {yaw,pitch}=look;
+      window.clearTimeout(interactionTimer);
+      borrow(false);standUp();cancelRoute();clearMovement();clearPointer();air.reset();
+      delete root.dataset.canVault;
+      position.set(p.x,floor,p.z);
+      look.snap(yaw,pitch);
+      stance.reset();
+      returnToObject=true;throughLens=false;
+      updateCamera(1);requestFrame();save();
+      // The map closes through the usual reading flow. It restores a free
+      // cursor; the existing Lock mouse button is the explicit way back.
+      return true;
     };
     const resetToLanding = () => {
       borrow(false);
@@ -1236,6 +1261,16 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       if (event.detail === 0) tryJumpOrVault();
     }, { signal });
     window.addEventListener('keydown', event => {
+      const target=event.target;
+      const editing=target instanceof HTMLElement &&
+        (target.isContentEditable||/^(INPUT|SELECT|TEXTAREA|IFRAME)$/.test(target.tagName));
+      if(event.code==='KeyM'&&!settings.open&&!editing&&!event.isComposing&&
+        !event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey&&
+        (ui.isMapOpen?.()||(mode==='exploring'&&!ui.isOpen()))){
+        event.preventDefault();
+        if(!event.repeat)ui.toggleMap?.();
+        return;
+      }
       if (settings.open || mode === 'guide' || mode === 'reading') return;
       if (event.code === 'KeyI' && mode === 'exploring' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
         immersive.checked = !immersive.checked; syncGuideVisibility(); savePreferences(); return;
@@ -1260,7 +1295,6 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       }
       if (event.code === 'KeyZ') { event.preventDefault(); if (!event.repeat) scope(!magnified); return; }
       if (event.code === 'KeyP') { event.preventDefault(); if (!event.repeat) postcards.open(); return; }
-      if (event.code === 'KeyM') { event.preventDefault(); ui.openContent('books', true); return; }
       if (event.code === 'KeyE') { event.preventDefault(); if (!event.repeat) { if (seatedAt) standUp(true); else interactionAction(); } return; }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
         if (seatedAt && ['KeyW','KeyA','KeyS','KeyD'].includes(event.code)) standUp(true);

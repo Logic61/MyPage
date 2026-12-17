@@ -20,7 +20,7 @@ interface FolioOptions {
   prefix: string;
   signal: AbortSignal;
   getPose: () => { x: number; z: number; yaw: number } | null;
-  onReadingChange: (open: boolean) => void;
+  onReadingChange: (open: boolean, map: boolean) => void;
 }
 
 const fragments = { blog: '.article-body', projects: '.project-list', cv: '.cv-document' } as const;
@@ -123,7 +123,7 @@ export function createFolio(dialog: HTMLDialogElement, options: FolioOptions) {
   // The room may finish loading after a deep-linked article has opened.
   // Only publish an entry to the writing desk after a successful page load.
   if (lastReading) dialog.dataset.lastPage=lastReading.dataset.postId;
-  let view = 0, hoverTimer: number | undefined, opener: HTMLElement | null = null;
+  let view = 0, hoverTimer: number | undefined, opener: HTMLElement | null = null, closeHandled=true;
 
   function stopOtherRequests(keep?: string) {
     window.clearTimeout(hoverTimer);
@@ -258,7 +258,7 @@ export function createFolio(dialog: HTMLDialogElement, options: FolioOptions) {
     } catch { /* The reader also works without the History API. */ }
   }
   async function show(section: Section, opts: ReadingOptions = {}) {
-    const opening = !dialog.open;
+    const opening = !dialog.open, wasMap = dialog.dataset.tab==='map';
     const hadHiddenText = !opening && !reading.clientHeight;
     const changed = section !== dialog.dataset.tab || (section === 'blog' && opts.entry && opts.entry !== selected);
     if (!opening && changed) remember();
@@ -276,9 +276,12 @@ export function createFolio(dialog: HTMLDialogElement, options: FolioOptions) {
       el('[data-catalogue-title]').textContent = t('藏书目录', 'Contents');
     }
     if (opening) {
+      closeHandled=false;
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      // Set the world's reading mode before a modal transition can release
+      // native pointer lock, so a map opened while walking returns to walking.
+      options.onReadingChange(true,section==='map');
       dialog.showModal();
-      options.onReadingChange(true);
       closeButton.focus({ preventScroll: true });
     }
     if (!opts.fromHistory) setAddress(section, opening);
@@ -286,6 +289,7 @@ export function createFolio(dialog: HTMLDialogElement, options: FolioOptions) {
     const url = new URL(section === 'blog' ? selected.href : `${prefix}/${section}/`, location.href);
     const key = pathKey(url);
     dialog.dataset.tab = section;
+    if(!opening&&wasMap!==(section==='map'))options.onReadingChange(true,section==='map');
     for (const tab of dialog.querySelectorAll<HTMLElement>('.folio-bar [data-section-link]')) {
       if (tab.dataset.sectionLink === section) tab.setAttribute('aria-current', 'page');
       else tab.removeAttribute('aria-current');
@@ -296,6 +300,11 @@ export function createFolio(dialog: HTMLDialogElement, options: FolioOptions) {
       const pointer = el<SVGElement>('[data-atlas-player]');
       pointer.setAttribute('visibility',pose?'visible':'hidden');
       marker.style.display = pose ? '' : 'none';
+      mapPane.toggleAttribute('data-map-live',!!pose);
+      el('[data-map-travel-status]').textContent='';
+      el('[data-map-travel-help]').textContent=pose
+        ? t('点地名或可落脚的地面直接传送。红点是你现在的位置。','Select a named place or open ground to travel there. The red mark is you.')
+        : t('进入云庭后，点游图可传送。','Enter the courtyard to travel with this map.');
       if (pose) {
         marker.setAttribute('transform', `translate(${pose.x} ${pose.z}) rotate(${-pose.yaw * 180 / Math.PI}) scale(.17)`);
         const angle=Math.atan2(-Math.sin(pose.yaw),Math.cos(pose.yaw)*depth)*180/Math.PI;
@@ -380,7 +389,13 @@ export function createFolio(dialog: HTMLDialogElement, options: FolioOptions) {
     }
   }
   function close() {
-    if (dialog.open) { album.dismiss(); remember(); dialog.close(); }
+    if (dialog.open) {
+      const map=dialog.dataset.tab==='map';
+      album.dismiss(); remember(); dialog.close();
+      // A map opens while the scene clock is frozen. Resume in this
+      // gesture, not in a renderer-dependent deferred dialog event.
+      if(map)finishClose();
+    }
   }
   function openPost(id: string, anchor?:string) {
     const entry = byId.get(id);
@@ -478,21 +493,32 @@ export function createFolio(dialog: HTMLDialogElement, options: FolioOptions) {
   contents.addEventListener('click', () => { remember(); catalogue(true, true); }, { signal });
   el('#hide-contents').addEventListener('click', () => { catalogue(false, true); marks.restore(activeKey); }, { signal });
   dialog.addEventListener('cancel', event => {
+    if(dialog.dataset.tab==='map'){event.preventDefault();close();return;}
     if (!chapters.hidden) { event.preventDefault(); outline(false); toggle.focus(); }
     else if (manuscript.dataset.catalogue === 'open' && !reading.clientHeight) {
       event.preventDefault(); catalogue(false, true); marks.restore(activeKey);
     } else remember();
   }, { signal });
-  dialog.addEventListener('close', () => {
-    if (dialog.open) return;
+  function finishClose() {
+    if (dialog.open||closeHandled) return;
+    closeHandled=true;
+    const map=dialog.dataset.tab==='map';
+    if(map){
+      opener?.focus({preventScroll:true});
+      options.onReadingChange(false,true);
+    }
     ++view; stopOtherRequests(); catalogue(false);finder.clear();
     reading.removeAttribute('aria-busy');
-    opener?.focus({ preventScroll: true }); options.onReadingChange(false);
+    if(!map){
+      opener?.focus({preventScroll:true});
+      options.onReadingChange(false,false);
+    }
     if (location.hash.startsWith('#folio/')) {
       if (history.state?.courtFolio) history.back();
       else history.replaceState(history.state, '', location.pathname + location.search);
     }
-  }, { signal });
+  }
+  dialog.addEventListener('close', finishClose, { signal });
   window.addEventListener('hashchange', fromAddress, { signal });
   if (location.hash.startsWith('#folio/')) fromAddress();
   // Opening the mountain does not imply a request for the entire latest

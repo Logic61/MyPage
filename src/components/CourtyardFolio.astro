@@ -29,6 +29,7 @@ const tabs = [
   { id: 'cv', label: t('简历', 'CV') },
 ] as const;
 const places = [
+  { id: 'landing', section:null, glyph:'map', name:t('候云台','Cloudwatch Landing'),place:t('南桥入口','South bridge entrance') },
   { id: 'manuscript', section:null, glyph:'blog', name:t('案头手稿','Open manuscript'),place:t('北厅 · 圆光屏前','North hall · Moon screen') },
   { id: 'books', section: 'blog', glyph: 'blog', name: t('藏书架', 'Bookshelf'), place: t('西翼 · 博客', 'West wing · Writing') },
   { id: 'projects', section: 'projects', glyph: 'projects', name: t('项目', 'Projects'), place: t('东翼 · 工作案', 'East wing · Workbench') },
@@ -116,11 +117,14 @@ const places = [
                   <button type="button" data-map-view="plan" aria-pressed="false">{t('平面','Plan')}</button>
                 </nav>
               </header>
+              <p class="map-travel-help" data-map-travel-help>{t('进入云庭后，点游图可传送。','Enter the courtyard to travel with this map.')}</p>
+              <p class="map-travel-status" role="status" aria-live="polite" data-map-travel-status></p>
               <div class="map-layout">
                 <div class="atlas-page">
                   <CourtAtlas {isEn}/>
                 <div data-plan hidden>
-                <svg class="floorplan" viewBox="-33 -21 69 64" aria-label={t('西北为听山亭，北为书斋，南为候云台，东为日轮台，向北下至照影轩。金色标记为当前位置。','The study stands between the Listening Pavilion and the Lantern House. Take the north stair on Sunwheel Terrace to reach the Lantern House. Gold marks your position.')}>
+                <svg class="floorplan" viewBox="-33 -21 69 64" data-map-plane="1" aria-label={t('西北为听山亭，北为书斋，南为候云台，东为日轮台，向北下至照影轩。金色标记为当前位置。','The study stands between the Listening Pavilion and the Lantern House. Take the north stair on Sunwheel Terrace to reach the Lantern House. Gold marks your position.')}>
+                  <rect x="-33" y="-21" width="69" height="64" fill="transparent" aria-hidden="true"/>
                   <defs><pattern id="hatch" width=".8" height=".8" patternUnits="userSpaceOnUse"><path d="m0 .8.8-.8" stroke="currentColor" stroke-width=".12" opacity=".35"/></pattern></defs>
                   <g fill="none" stroke="currentColor" stroke-width=".2" stroke-linejoin="round">
                     <polygon points={COURT_OUTLINE.map(p=>p.join(',')).join(' ')} fill="#c6bfa32b"/>
@@ -151,25 +155,27 @@ const places = [
                     <rect x={COURTYARD_POOL.x0} y={COURTYARD_POOL.z0} width={COURTYARD_POOL.x1-COURTYARD_POOL.x0} height={COURTYARD_POOL.z1-COURTYARD_POOL.z0} fill="#8fa99c9c"><title>{t('天光水庭 · 方荷池','Water court · Lotus pond')}</title></rect>
                     <g><title>{t('松下棋亭','Pine chess pavilion')}</title><polygon points={chessFootprint}/>
                       <rect x={CHESS_PAVILION.boardX-.705} y={CHESS_PAVILION.boardZ-.64} width="1.41" height="1.28" fill="url(#hatch)" stroke-width=".12"/></g>
-                    <a href="#instrument" data-world-destination="instrument" aria-label={t('指路至听山亭','Guide me to the Listening Pavilion')}>
+                    <a href="#instrument" data-world-destination="instrument" aria-label={t('前往听山亭','Go to the Listening Pavilion')}>
                       <path d={ridgeOutline} fill="url(#hatch)"/>
                       <path d="M-24.2 -9h2.4M-25 -7.8v1.4" stroke-width=".56"/>
                     </a>
-                    <a href="#bench" data-world-destination="bench" aria-label={t('指路至临云茶榭','Guide me to the tea pavilion')}>
+                    <a href="#bench" data-world-destination="bench" aria-label={t('前往临云茶榭','Go to the tea pavilion')}>
                       <title>{t('临云茶榭 · 观山坐榻','Cloudview tea pavilion and bench')}</title>
                       <rect x={TEA_PAVILION.x-TEA_PAVILION.eaveHalfX} y={TEA_PAVILION.z-TEA_PAVILION.eaveHalfZ}
                         width={2*TEA_PAVILION.eaveHalfX} height={2*TEA_PAVILION.eaveHalfZ}/>
                       <rect x="-1.205" y="-.30" width="2.41" height=".60" fill="currentColor" stroke="none"
                         transform={`translate(${TEA_PAVILION.benchX} ${TEA_PAVILION.benchZ}) rotate(${-TEA_PAVILION.benchYaw*180/Math.PI})`}/>
                     </a>
-                    <circle cx="0" cy="34" r="4.2" fill="url(#hatch)"/>
-                    <a href="#projector" data-world-destination="projector" aria-label={t('指路至照影轩','Guide me to the Lantern House')}>
+                    <a href="#landing" data-world-destination="landing" aria-label={t('前往候云台','Go to Cloudwatch Landing')}>
+                      <circle cx="0" cy="34" r="4.2" fill="url(#hatch)"/>
+                    </a>
+                    <a href="#projector" data-world-destination="projector" aria-label={t('前往照影轩','Go to the Lantern House')}>
                       <path d={galleryOutline} fill="url(#hatch)"/>
                       {house.flights.map(flight=>Array.from({length:flight.count},(_,i)=>
                         <path d={`M${house.x-house.halfWidth} ${flight.edge-i*house.tread}h${2*house.halfWidth}`} stroke-width=".09"/>))}
                       <path d="M24.2 -15.4h3.6 M26 -11.8v.8 M30.8 -13.1v1.6 M21 -13.4v2.5" stroke-width=".54"/>
                     </a>
-                    <a href="#sunwheel" data-world-destination="sunwheel" aria-label={t('指路至日轮台','Guide me to Sunwheel Terrace')}>
+                    <a href="#sunwheel" data-world-destination="sunwheel" aria-label={t('前往日轮台','Go to Sunwheel Terrace')}>
                       <circle cx="26" cy="5" r="4.3" fill="url(#hatch)"/><circle cx="26" cy="5" r="2.55"/>
                     </a>
                   </g>
@@ -189,7 +195,7 @@ const places = [
                 <div class="map-directory">{places.map(p => <div>
                   {p.section ? <a href={`${prefix}/${p.section}/`} data-section-link={p.section}><FolioGlyph name={p.glyph}/><span><strong>{p.name}</strong><small>{p.place}</small></span></a>
                     : <span class="map-bench"><FolioGlyph name={p.glyph}/><span><strong>{p.name}</strong><small>{p.place}</small></span></span>}
-                  <button type="button" data-world-destination={p.id} aria-label={t('指路至','Guide me to ') + p.name}>{t('指路','Guide me')}</button>
+                  <button type="button" data-world-destination={p.id} aria-label={t('前往','Go to ') + p.name}>{t('前往','Go')}</button>
                 </div>)}
                 </div>
               </div>

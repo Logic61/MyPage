@@ -2,6 +2,8 @@ import { createFolio } from './folio';
 import { walkFromPage } from './walk-history';
 import { createCabinet } from './cabinet';
 import { createWaymarks } from './waymarks';
+import { mapGroundAt } from './atlas-navigation';
+import type { Point } from './navigation';
 import type { Interaction, InteractionKind, WorldConfig, WorldUI } from './types';
 
 interface UIActions {
@@ -10,7 +12,8 @@ interface UIActions {
   onSound: () => boolean;
   onNavigate: (id: string) => void;
   getPose: () => { x: number; z: number; yaw: number } | null;
-  onReadingChange?: (open: boolean) => void;
+  onReadingChange?: (open: boolean, map: boolean) => void;
+  onTeleport?: (target: Point | string) => boolean;
   onCabinetChange?: (open:boolean) => void;
   onEcho?: (playing:boolean) => void;
   onStudy?: (state:import('./cabinet-maths').Study)=>void;
@@ -36,14 +39,14 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
   const { signal } = controller;
   const dialog = one<HTMLDialogElement>('[data-world-reader]');
   const cabinetView=one<HTMLDialogElement>('[data-cabinet]');
-  function syncReading(open:boolean){
+  function syncReading(open:boolean,map=false){
     root.classList.toggle('mw-reading',open);
-    actions.onReadingChange?.(open);
+    actions.onReadingChange?.(open,map);
   }
   const folio = createFolio(dialog, {
     isEn: en, prefix: config.prefix, signal, getPose: ()=>actions.getPose(),
-    onReadingChange(open) {
-      syncReading(open||cabinetView.open);
+    onReadingChange(open,map) {
+      syncReading(open||cabinetView.open,map&&!cabinetView.open);
     },
   });
   const cabinet=createCabinet(cabinetView,{
@@ -100,6 +103,22 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
     else openContent(kind);
   }
 
+  const isMapOpen=()=>dialog.open&&dialog.dataset.tab==='map';
+  function toggleMap(){
+    if(isMapOpen()){folio.close();return;}
+    if(!dialog.open&&!cabinetView.open)void folio.show('map');
+  }
+  function useMap(target: Point|string|null){
+    const status=one<HTMLElement>('[data-map-travel-status]');
+    if(target===null||!actions.onTeleport?.(target)){
+      status.textContent=en
+        ? 'There is no safe landing here. Choose dry, open ground or a place name.'
+        : '这里不能落脚。请点一块空旷的干地，或点一个地名。';
+      return;
+    }
+    walkFromPage();folio.close();
+  }
+
   root.addEventListener('click', event => {
     const element = event.target instanceof Element ? event.target : null;
     if (!element) return;
@@ -110,6 +129,15 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
       return;
     }
     const destination = element.closest<HTMLElement>('[data-world-destination]');
+    const plane=element.closest<SVGSVGElement>('svg[data-map-plane]');
+    if(isMapOpen()&&root.dataset.state==='ready'&&actions.onTeleport&&
+      ((destination&&dialog.contains(destination))||(plane&&dialog.contains(plane)))){
+      if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
+      if(!destination&&event.detail===0)return;
+      event.preventDefault();
+      useMap(destination?.dataset.worldDestination??(plane?mapGroundAt(plane,event.clientX,event.clientY):null));
+      return;
+    }
     if (destination) {
       if(destination instanceof HTMLAnchorElement&&(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0))return;
       event.preventDefault();
@@ -130,7 +158,7 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
     if (action) {
       event.preventDefault();
       if (action === 'directory') openContent('books', true);
-      else if (action === 'map') void folio.show('map');
+      else if (action === 'map') toggleMap();
       else if (action === 'close') folio.close();
       else if (action === 'reset') actions.onReset();
       else if (action === 'interact') actions.onInteract();
@@ -196,6 +224,7 @@ export function createWorldUI(root: HTMLElement, config: WorldConfig, actions: U
     },
     showToast,
     openContent, openPost: folio.openPost,
+    toggleMap, isMapOpen,
     openCabinet:cabinet.open,showSlides:cabinet.showSlides,
     playCabinetFilm: id => cabinet.playFilm(id),
     upright:cabinet.upright,

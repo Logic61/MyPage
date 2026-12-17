@@ -72,5 +72,7 @@ export interface WorldUI {
   playCabinetFilm: (filmId: string) => void;
   upright?:import('./roll-desk').UprightRoll;
   isOpen: () => boolean;
+  isMapOpen: () => boolean;
+  toggleMap: () => void;
   dispose: () => void;
 }

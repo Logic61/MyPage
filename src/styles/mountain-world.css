@@ -568,3 +568,6 @@ dialog.mw-settings { position: fixed; inset: max(66px,10vh) max(16px,4vw) auto a
 }
 .wall-film-hint[hidden] { display:none; }
 .wall-film-bar [data-wall-film-pause][aria-expanded="true"] { color:#ffe5a7;background:#e9c27e19; }
+
+.mw-map-button kbd {font:11px var(--font-sans,sans-serif);border:1px solid #a99570;padding:2px 4px}
+.mountain-world[data-touch="true"] .mw-map-button kbd {display:none}

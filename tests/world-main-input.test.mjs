@@ -9,6 +9,7 @@ import * as lookControls from '../src/scripts/mountain-world/look-controls.ts';
 import * as music from '../src/scripts/mountain-world/music.ts';
 import * as pointerLock from '../src/scripts/mountain-world/pointer-lock.ts';
 import * as firstPerson from '../src/scripts/mountain-world/first-person.ts';
+import * as atlasNavigation from '../src/scripts/mountain-world/atlas-navigation.ts';
 import * as aerialMotion from '../src/scripts/mountain-world/aerial-motion.ts';
 import * as hallTerrace from '../src/scripts/mountain-world/hall-terrace.ts';
 import * as waterCourt from '../src/scripts/mountain-world/water-court.ts';
@@ -30,7 +31,7 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
   assetsReady = Promise.resolve(), backdropReady = Promise.resolve(), compileReady = Promise.resolve(),
   expectReady = true, expectFailure = false, firstVisit = false, hash = '', session = {}, local = {}, furnished = true,
   canWalk = () => true, nearest = point => point, hasFloor = () => true, findVault = () => null } = {}) {
-  let now = 100, nextId = 0, readerOpen = false, actions, camera, exitRequests = 0;
+  let now = 100, nextId = 0, readerOpen = false, mapOpen = false, actions, camera, exitRequests = 0;
   let closeWelcome, welcomePending = firstVisit;
   const frames = new Map(), timers = new Map(), requests = [], activated = [], errors = [], toasts = [];
   const motionPreference = { matches: reduced };
@@ -113,6 +114,8 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
     setInteraction(item, screen) { this.interaction = item; this.screen = screen; },
     setLocation(name, nameEn) { this.location = { name, nameEn }; }, showToast(message, kind = 'message') { this.toastKind = kind; toasts.push(message); },
     isOpen: () => readerOpen,
+    isMapOpen: () => mapOpen,
+    toggleMap(){if(readerOpen&&!mapOpen)return;mapOpen=!mapOpen;readerOpen=mapOpen;actions.onReadingChange(mapOpen,true);},
     openContent() { readerOpen = true; actions.onReadingChange(true); },
     setReady() { lifecycle.ready++; root.dataset.state = 'ready'; },
     setFailed(message) { root.dataset.state = 'failed'; errors.push(message); }, dispose() { disposed('ui'); },
@@ -127,6 +130,7 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
     three: { ...THREE, WebGLRenderer: class { debug = {}; compileAsync() { lifecycle.compiles++; return compileReady; } dispose() { disposed('renderer'); } } },
     './music': music, './look-controls': lookControls, './pointer-lock': pointerLock, './first-person': firstPerson,
     './aerial-motion': aerialMotion,
+    './atlas-navigation': atlasNavigation,
     './landscape-backdrop': { createLandscapeBackdrop(scene) {
       const root = new THREE.Group(); root.name = 'test-backdrop'; root.userData.ignoreAmbientOcclusion = true; scene.add(root);
       return { root, firstPaint: backdropReady, ready: backdropReady,
@@ -1181,4 +1185,60 @@ test('silk screening preserves the standing view, iframe focus and an explicit r
   h.step(34);
   assert.ok(h.camera.position.distanceTo(pos)<1e-7&&h.camera.quaternion.angleTo(angle)<1e-7);
   assert.equal(h.film.starts,1,'pause/visibility/re-lock do not re-open the player');
+});
+
+test('map coordinates invert the painted projection and reject its letterbox',()=>{
+  const svg={
+    dataset:{mapPlane:'.82'},viewBox:{baseVal:{x:-39,y:-24,width:78,height:61}},
+    getScreenCTM:()=>({inverse:()=>({apply:(clientX,clientY)=>({x:(clientX-250)/4,y:(clientY-120)/4})})}),
+    createSVGPoint:()=>({x:0,y:0,matrixTransform(m){return m.apply(this.x,this.y)}})
+  };
+  const p=atlasNavigation.mapGroundAt(svg,290,120+4*.82*15);
+  assert.equal(p.x,10);
+  assert.ok(Math.abs(p.z-15)<1e-8);
+  assert.equal(atlasNavigation.mapGroundAt(svg,70,140),null);
+  assert.equal(atlasNavigation.mapGroundAt(svg,NaN,140),null);
+});
+
+test('M toggles the map, landing on the correct floor without a walking route',async()=>{
+  const h=await world({session:{[courtyardStateKey]:JSON.stringify({x:0,z:10,yaw:.31,pitch:.03})}});
+  h.emit(h.controls.lock,'click'); await h.lock();
+  h.key('KeyM');
+  assert.equal(h.ui.isMapOpen(),true);
+  h.unlock();
+  const angle=h.camera.quaternion.clone();
+  const {x,z}=hallTerrace.LANTERN_HOUSE;
+  const pond={x:(waterCourt.COURTYARD_POOL.x0+waterCourt.COURTYARD_POOL.x1)/2,
+    z:(waterCourt.COURTYARD_POOL.z0+waterCourt.COURTYARD_POOL.z1)/2};
+  assert.equal(h.actions.onTeleport(pond),false,'do not land in the pond');
+  assert.equal(h.ui.isMapOpen(),true,'blocked click leaves the map available');
+  assert.equal(h.actions.onTeleport({x,z}),true,'the house floor is a valid lower destination');
+  h.key('KeyM');h.step(33);
+  assert.equal(h.ui.isMapOpen(),false);
+  assert.equal(h.root.dataset.mode,'exploring');
+  assert.equal(h.root.dataset.inputMode,'pointer','closing the map does not re-lock the mouse');
+  assert.equal(h.root.dataset.guided,undefined);
+  assert.ok(h.camera.position.distanceTo(new THREE.Vector3(x,firstPerson.FLOOR_HEIGHT+hallTerrace.walkRiseAt(x,z)+firstPerson.EYE_HEIGHT,z))<1e-6);
+  assert.ok(h.camera.quaternion.angleTo(angle)<1e-7,'preserve the viewing direction');
+  const saved=JSON.parse(h.sessionStore.getItem(courtyardStateKey));
+  assert.equal(saved.x,x);assert.equal(saved.z,z);
+  const input=h.controls['guide-labels'];input.tagName='INPUT';
+  h.emit(h.window,'keydown',{code:'KeyM',target:input});
+  assert.equal(h.ui.isMapOpen(),false);
+  h.reader(true);h.key('KeyM');
+  assert.equal(h.ui.isMapOpen(),false);
+});
+
+test('opening and dismissing the map does not tear down a screening',async()=>{
+  const {x,z}=hallTerrace.LANTERN_HOUSE;
+  const h=await world({session:{[courtyardStateKey]:JSON.stringify({x,z,yaw:0})}});
+  h.actions.onProjectFilm('test');
+  assert.equal(h.film.starts,1);
+  h.key('KeyM');h.step(15);
+  assert.equal(h.ui.isMapOpen(),true);
+  assert.equal(h.film.stops,0);
+  h.key('KeyM');h.step(15);
+  assert.equal(h.root.dataset.mode,'exploring');
+  assert.equal(h.film.starts,1);
+  assert.equal(h.film.stops,0);
 });

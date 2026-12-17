@@ -15,21 +15,22 @@ const sites=[
   {id:'sunwheel',x:SUN_DAIS.x,y:SUN_DAIS.z*depth+6.43,label:t('日轮台','Sunwheel')},
   {id:'tiles',x:CHESS_PAVILION.x-2,y:CHESS_PAVILION.z*depth+6.2,label:t('棋亭','Go')},
   {id:'bench',x:TEA_PAVILION.x,y:TEA_PAVILION.z*depth+6.21,label:t('茶榭','Tea')},
+  {id:'landing',x:-9.9,y:28.1,label:t('候云台','Landing')},
 ] as const;
 ---
 <div class="court-atlas" data-atlas>
-  <svg viewBox={atlasBox.join(' ')} aria-label={t('游图，点选地名即可指路。朱色标记为当前位置。','Select any named room for directions. The vermilion mark shows your position.')}>
+  <svg viewBox={atlasBox.join(' ')} data-map-plane={depth} aria-label={t('云庭游图，朱色标记为当前位置。','Cloud Court map. The vermilion mark shows your position.')}>
+    <rect x={atlasBox[0]} y={atlasBox[1]} width={atlasBox[2]} height={atlasBox[3]} fill="transparent" aria-hidden="true"/>
     <image data-ink-plate={base+'/world/cloud-court-atlas.webp'} x={atlasBox[0]} y={atlasBox[1]} width={atlasBox[2]} height={atlasBox[3]} />
     <g transform="translate(-33.4 25)" class="atlas-north" aria-hidden="true">
       <circle r="2.26"/><path d="M0 -3.25V3.25M-2.95 0H2.95"/><path d="M0 -3.8L-.8 .24L0 -.23L.8 .24Z"/>
       <text y="-4.95">{t('北','N')}</text>
     </g>
     {sites.map(site=><a href={'#'+site.id} data-world-destination={site.id}
-      aria-label={t('指路至','Guide me to ')+site.label} transform={'translate('+site.x+' '+site.y+')'}>
+      aria-label={t('前往','Go to ')+site.label} transform={'translate('+site.x+' '+site.y+')'}>
       <rect x="-7.35" y="-4" width="14.7" height="8" fill="transparent"/>
       <text y=".92">{site.label}</text>
     </a>)}
-    <text x="-10.6" y="28.52" class="landing-label">{t('候云台','Landing')}</text>
     <g data-atlas-player visibility="hidden" aria-hidden="true">
       <circle r="1.43" fill="#ffefd9" stroke="#853820" stroke-width=".135"/>
       <circle r="1.04" fill="#b2311c"/>

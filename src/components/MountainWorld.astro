@@ -160,7 +160,7 @@ const marks = [
         <p class="mw-hint-touch">{isEn ? 'Left stick to walk · drag to look · tap an object' : '左侧行走 · 拖动环顾 · 轻触物件'}</p>
         <button type="button" data-world-action="dismiss-hint" aria-keyshortcuts="H" title={isEn ? 'Dismiss (H)' : '收起提示（H）'} aria-label={isEn ? 'Dismiss movement guide' : '收起操作提示'}>×</button>
       </div>
-      <button type="button" class="mw-map-button" data-world-action="map"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="m5 9 8-3 10 3 8-3v22l-8 3-10-3-8 3V9Zm8-3v22m10-19v22" /><path d="m9 20 9-6 9 7" stroke-dasharray="2 3" /></svg><span>{isEn ? 'Around here' : '山居小引'}</span></button>
+      <button type="button" class="mw-map-button" data-world-action="map" aria-keyshortcuts="M"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="m5 9 8-3 10 3 8-3v22l-8 3-10-3-8 3V9Zm8-3v22m10-19v22" /><path d="m9 20 9-6 9 7" stroke-dasharray="2 3" /></svg><span>{isEn ? 'Map' : '游图'}</span><kbd>M</kbd></button>
     </footer>
 
     <button type="button" class="mw-interact" data-world-interaction data-world-action="interact" aria-keyshortcuts="E" hidden><Icon name="mdi:hand-pointing-up" /><kbd>E</kbd><span data-world-interaction-label></span><span class="mw-interact-touch">{isEn ? 'Tap' : '轻触'}</span></button>

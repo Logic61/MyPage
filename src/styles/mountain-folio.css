@@ -344,3 +344,16 @@
 #folio-reading{isolation:isolate}
 ::highlight(cloud-word){background-color:#e8c483;color:#5f2817}
 @media(max-width:750px){#folio button.found-excerpt{font-size:.95rem;line-height:1.7}}
+
+/* Preserve the painted atlas and keep travel feedback on the paper. */
+#folio [data-map-live] svg[data-map-plane] {cursor:crosshair;touch-action:manipulation}
+#folio [data-map-live] svg[data-map-plane] a {cursor:pointer}
+#folio [data-map-live] svg[data-map-plane] a:focus-visible {outline:2px solid var(--rubric);outline-offset:2px}
+#folio #map-player {pointer-events:none}
+#folio .map-travel-help,#folio .map-travel-status {margin:.2rem 0 .6rem;font-size:.91rem;line-height:1.5}
+#folio .map-travel-help {color:#655045}
+#folio .map-travel-status {color:var(--rubric)}
+#folio .map-travel-status:empty {display:none}
+@media (pointer:coarse) {
+  #folio .map-directory button[data-world-destination] {min-height:44px}
+}
