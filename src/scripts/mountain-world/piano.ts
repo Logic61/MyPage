@@ -1,11 +1,11 @@
+import { pianoPitch, pianoLabel } from './piano-map';
+import { createStarBook } from './star-book';
 import { makeRollDesk } from './roll-desk';
 import { describe, makeKeyBank } from './keybank';
 
 /** Physical keys, MIDI numbers and recorded pitches share a single index.
  * Audio starts only on deliberate playing. Keep the sample cache local to the
  * cabinet. A thin connection can still play immediately via additive tones. */
-const keyCodes=['KeyA','KeyW','KeyS','KeyE','KeyD','KeyF','KeyT','KeyG','KeyY','KeyH','KeyU','KeyJ','KeyK','KeyO','KeyL','KeyP','Semicolon','Quote'];
-const keyLabels='AWSEDFTGYHUJKOLP;\'';
 const clamp=(v:number,min:number,max:number)=>Math.min(max,Math.max(min,v));
 type Voice={ envelope:GainNode; sources:AudioScheduledSourceNode[]; stopping:boolean };
 
@@ -16,7 +16,10 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
   const dream=field('dream'),ordinary=field('programme'),etching=field<HTMLImageElement>('print');
   const timbres=Array.from(panel.querySelectorAll<HTMLButtonElement>('[data-voice]'));
   const bank=makeKeyBank(base,signal);
-  let programme=false, dreamFirst=60;
+  const guide=field('guide'), stars=field('stars'), books=field('books');
+  const starBook=createStarBook(stars,en,signal);
+  let programme=false, dreamFirst=60,mozart=false,starFirst=60;
+  const anchor=()=>mozart?starFirst:programme?dreamFirst:first;
   const voiceName=()=>rolls.mechanical.virginal?'flemish' as const:'salamander' as const;
   const stateKey='cloud-court:piano';
   let first=60, pedal=false, space=false, active=false;
@@ -101,12 +104,13 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     }
   }
   function strike(which:string,pitch:number,velocity=.84){
-    if(!active||!keys.has(pitch)||held.get(which)?.pitch===pitch)return;
+    if(!active||pitch<(programme?36:21)||pitch>(programme?84:108)||held.get(which)?.pitch===pitch)return;
     lift(which);prepare();
     rolls.recorder?.strike(which,pitch,velocity,performance.now());
     held.set(which,{pitch,voice:play(pitch,velocity)});
     keys.get(pitch)?.setAttribute('data-struck','');
     status.textContent=describe(pitch);
+    if(mozart)starBook.strike(pitch);
   }
   function damp(){
     sustain.setAttribute('aria-pressed',String(pedal||space));
@@ -142,7 +146,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
         if(key)key.up=Math.max(now,key.at+53);
       }
     }
-    if(pitch===undefined||active)return;
+    if(pitch===undefined||active||(rolls.mechanical.virginal&&pitch>84))return;
     prepare();contacts.set(pitch,{at:now,up:Infinity});
     fingers.set(finger,{pitch,voice:play(pitch,.83)});
   }
@@ -165,7 +169,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
       prepare(){
         prepare();
         if(!audio||(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData)return;
-        for(let i=57;i<=76;i++)void bank.warm(audio,i,voiceName());
+        for(let i=48;i<=88;i++)void bank.warm(audio,i,voiceName());
       },
       play:playAtBench,release:stand,heights,
     },
@@ -212,17 +216,24 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
   function layout(force=false) {
     if(!active)return;
     const width=bed.clientWidth;if(!width)return;
-    const next=width<346?12:width<634?16:width<816?24:36;
+    const next=width<346?12:width<634?16:width<816?24:40;
     if(!force&&range===next&&lastWidth===width)return;
     // Rotating a phone or paging through octaves lifts the visitor's
     // fingers. The player roll and its already sounding bass continue.
     releaseFingers();
     range=next;
     lastWidth=width;
-    if(programme)dreamFirst=clamp(dreamFirst,36,range>24?48:range>12?60:72);
-    else first=clamp(first,24,range>24?72:range>12?84:96);
-    const origin=programme?dreamFirst:first;
-    const start=origin===24?21:origin,end=Math.min(programme?84:108,origin+range);
+    const min=programme?36:24,max=programme?84:108;
+    const origin=anchor(),offset=origin-60;
+    // On compact screens keep the played passage under the fingers. A
+    // physical keyboard can still play all mapped notes outside the viewport.
+    const from=clamp(origin-(range>24?12:0),min,Math.ceil((max-range)/12)*12);
+    const compact=mozart&&range<40;
+    const start=compact?71+offset:from===24?21:from;
+    const end=compact?88+offset:Math.min(max,from+range);
+    guide.textContent=(compact?'':'Z X C V B N M  ·  A S D F G H J  ·  ')+
+      (compact?'J  ·  ':'')+'Q W E R T Y U I O P  ·  ⇧ Shift ♯';
+    if(mozart)starBook.show(offset);
     const tones=Array.from({length:end-start+1},(_,i)=>start+i);
     const white=tones.filter(p=>!describe(p).includes('♯')).length;
     bed.style.setProperty('--whites',String(white));
@@ -232,17 +243,18 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
       const key=document.createElement('button');key.type='button';key.dataset.note=String(pitch);
       key.className=isBlack?'black-key':'ivory-key';
       key.setAttribute('aria-label',describe(pitch));
-      if(keyLabels[pitch-origin])key.setAttribute('aria-keyshortcuts',keyLabels[pitch-origin]);
+      const shortcut=pianoLabel(pitch,offset);
+      if(shortcut)key.setAttribute('aria-keyshortcuts',shortcut.replace('⇧','Shift+'));
       key.style.setProperty('--slot',String(count));
       if(!isBlack)count++;
-      const symbol=document.createElement('span');symbol.textContent=keyLabels[pitch-origin]||'';
+      const symbol=document.createElement('span');symbol.textContent=shortcut;
       key.append(symbol);
       if(pitch%12===0){const tag=document.createElement('small');tag.textContent=describe(pitch);key.append(tag);}
       bed.append(key);keys.set(pitch,key);
     }
     const label=describe(start)+' – '+describe(end);
     bed.setAttribute('aria-label',label);status.textContent=label;
-    down.disabled=origin<=(programme?36:24);up.disabled=end>=(programme?84:108);
+    down.disabled=origin<=(mozart?36:min);up.disabled=origin>=(mozart||programme?72:96);
     // A maximum of one short bank is requested per octave change.
     prepare();
     // A layout change during playback must not fill the PCM cache
@@ -252,7 +264,12 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     if((navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData)return;
     if(audio)for(let i=start;i<=end;i++)void bank.warm(audio,i,voiceName());
   }
-  function octave(way:number){if(programme)dreamFirst+=way*12;else first+=way*12;layout(true);save();}
+  function octave(way:number){
+    if(mozart)starFirst+=way*12;
+    else if(programme)dreamFirst+=way*12;
+    else first+=way*12;
+    layout(true);save();
+  }
   function timbre(plucked:boolean){
     rolls.mechanical.virginal=plucked;
     panel.dataset.voice=voiceName();
@@ -301,20 +318,26 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     if(button){const pitch=+button.dataset.note!;strike('reader'+pitch,pitch);window.setTimeout(()=>lift('reader'+pitch),420);}
   },{signal});
   function keyboard(e:KeyboardEvent){
-    if(!active||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
-    const on=e.type==='keydown',index=keyCodes.indexOf(e.code);
-    if(e.target instanceof HTMLInputElement&&on)return;
+    if(!active)return;
+    const on=e.type==='keydown';
+    // The modifier or focused element may change before the key goes up.
+    if(!on&&held.has(e.code)){lift(e.code);return;}
+    if(!on&&e.code==='Space'&&space){space=false;damp();return;}
+    if(!on||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
+    if(e.target instanceof HTMLElement && (e.target.isContentEditable||/^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(e.target.tagName)))return;
+    if(mozart&&(e.code==='ArrowRight'||e.code==='ArrowLeft')){
+      e.preventDefault();if(!e.repeat)starBook.turn(e.code==='ArrowRight'?1:-1);return;
+    }
     if(e.code==='Space'){
       // If a finger is still playing a note, Space is the damper pedal.
       // Otherwise retain the focused button's native keyboard action.
       if(on&&!held.size&&!space&&e.target instanceof HTMLButtonElement&&e.target!==sustain)return;
       e.preventDefault();space=on;damp();return;
     }
-    const pitch=(programme?dreamFirst:first)+index;
-    if(index<0||!keys.has(pitch))return;
+    const pitch=pianoPitch(e.code,e.shiftKey,anchor()-60);
+    if(pitch===undefined)return;
     e.preventDefault();
-    if(on&&!e.repeat)strike(e.code,pitch);
-    if(!on)lift(e.code);
+    if(!e.repeat)strike(e.code,pitch);
   }
   window.addEventListener('keydown',keyboard,{signal,capture:true});
   window.addEventListener('keyup',keyboard,{signal,capture:true});
@@ -328,18 +351,22 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     upright:rolls.mechanical,
     showRoll:rolls.show,
     get dream(){return programme;},
-    setActive(on:boolean,fiction=false) {
-      if(active===on&&(!on||programme===fiction))return;
+    get mozart(){return mozart;},
+    setActive(on:boolean,fiction=false,practice=false) {
+      if(active===on&&(!on||(programme===fiction&&mozart===practice)))return;
       if(active)release();
       active=on;
       if(!active)return;
-      programme=fiction;
+      programme=fiction;mozart=practice;
       const keepFocus=panel.contains(document.activeElement);
-      dream.hidden=!fiction;ordinary.hidden=fiction;
+      dream.hidden=!fiction;ordinary.hidden=fiction||mozart;
+      stars.hidden=!mozart;books.hidden=fiction;
+      field('chopin').setAttribute('aria-pressed',String(!mozart));
+      field('mozart').setAttribute('aria-pressed',String(mozart));
       if(fiction&&!etching.hasAttribute('src'))etching.src=base+'/world/music/huaxu.webp';
       timbre(fiction);
       layout(true);
-      if(keepFocus)(fiction?dream:ordinary).querySelector<HTMLElement>('h2')?.focus({preventScroll:true});
+      if(keepFocus)(fiction?dream:mozart?stars:ordinary).querySelector<HTMLElement>('h2')?.focus({preventScroll:true});
     },
     release,
   };

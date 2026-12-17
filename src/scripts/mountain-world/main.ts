@@ -30,7 +30,7 @@ import { createLandscapeBackdrop } from './landscape-backdrop';
 import type { EntryArt } from './entry-art';
 import { createStudyRenderer, type RenderQuality } from './rendering';
 import { createInteractionPicker, movementDirection, FLOOR_HEIGHT, EYE_HEIGHT, SEATED_EYE_HEIGHT } from './first-person';
-import { CHESS_PAVILION, EAST_BRIDGE, GALLERY, LANTERN_HOUSE, NORTH_HALL_FRONT, NORTH_HALL_SETBACK, TEA_PAVILION, VERANDA_RIM, WING, chessRiseAt, walkRiseAt } from './hall-terrace';
+import { CHESS_PAVILION, EAST_BRIDGE, GALLERY, LANTERN_HOUSE, NORTH_HALL_FRONT, NORTH_HALL_SETBACK, TEA_PAVILION, VERANDA_RIM, WING, walkRiseAt } from './hall-terrace';
 import { createWallFilm } from './wall-film';
 import { COURTYARD_POOL, poolDepthAt, poolFloorAt, POOL_WATER_Y } from './water-court';
 import { LookController, DragLookGesture, StanceTransition, pointerToNDC } from './look-controls';
@@ -52,6 +52,8 @@ function describePlace(x: number, z: number) {
   if (x > 18 && z < -7.8) return { name: '照影轩', nameEn: 'Lantern House', indoor: true };
   if (x > 18 && z < 1.26) return { name: '照影木阶', nameEn: 'Lantern Stair', indoor: false };
   if (x < -19 && z < -4.17) return { name: '听山亭', nameEn: 'Listening Pavilion', indoor: false };
+  if (Math.hypot(x-CHESS_PAVILION.x,z-CHESS_PAVILION.z)<=CHESS_PAVILION.radius)
+    return { name: '松下棋亭', nameEn: 'Pine Chess Pavilion', indoor: false };
   if (x < -19 || (x <= -12.94 && z >= 4.6 && z <= 6.34))
     return { name: '西崖栈道', nameEn: 'West Cliff Walk', indoor: false };
   const poolFloor = poolFloorAt(x, z);
@@ -65,8 +67,6 @@ function describePlace(x: number, z: number) {
     return { name: '日轮台', nameEn: 'Sunwheel Terrace', indoor: false };
   if (x > EAST_BRIDGE.start && x < EAST_BRIDGE.end && Math.abs(z - EAST_BRIDGE.z) <= EAST_BRIDGE.width / 2)
     return { name: '东云栈', nameEn: 'East Skywalk', indoor: false };
-  if (chessRiseAt(x,z)>=CHESS_PAVILION.rise-.004)
-    return { name: '松下棋亭', nameEn: 'Pine Chess Pavilion', indoor: false };
   const tea=TEA_PAVILION.apron;
   if (x>=tea.x0 && x<=tea.x1 && z>=tea.z0 && z<=tea.z1)
     return { name: '临云茶榭', nameEn: 'Cloudview Tea Pavilion', indoor: false };
@@ -758,6 +758,9 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       if(atKeyboard()){
         gallery.stool.clear(canvas!);
         delete root.dataset.pianist;
+        standButton?.setAttribute('aria-keyshortcuts','E');
+        const label=standButton?.querySelector('kbd');if(label)label.textContent='E';
+        scopeButton?.setAttribute('aria-keyshortcuts','Z');
         scopeButton?.setAttribute('aria-label',en?'Telescope':'望远镜');
         relockOnTap=false;
       }
@@ -888,13 +891,16 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
         }
         if(atKeyboard()){
           root.dataset.pianist='true';
+          standButton?.setAttribute('aria-keyshortcuts','Escape');
+          const label=standButton?.querySelector('kbd');if(label)label.textContent='Esc';
+          scopeButton?.setAttribute('aria-keyshortcuts','Space');
           scopeButton?.setAttribute('aria-label',en?'Enlarge the keys':'放大琴键');
           // The stool needs independent fingers, including when arriving
           // under native pointer lock. Stand restores the walking controls.
           gallery.stool.prepare();
           clearPointer();dragLook=true;unlock();syncInputMode();
           ui.showToast(touchInput?(en?'Touch the keys. The piano icon brings them closer.':'轻触琴键。右下角的琴键图标可拉近。'):
-            (en?'Play the keys or type 1–8. Z for a closer view. E to stand.':'点琴键，或按 1–8 弹奏。Z 拉近，E 起身。'));
+            (en?'Z / A / Q = C3 / C4 / C5 · Shift ♯ · Space zooms · Esc stands':'低中高三排 Z / A / Q 起 · Shift 升音 · 空格拉近 · Esc 起身'));
           return;
         }
         ui.showToast(touchInput ? (en ? 'Drag to look around. Tap Stand up to leave.' : '拖动环顾，轻触「起身」离座。')
@@ -1264,6 +1270,21 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       const target=event.target;
       const editing=target instanceof HTMLElement &&
         (target.isContentEditable||/^(INPUT|SELECT|TEXTAREA|IFRAME)$/.test(target.tagName));
+      // A deliberate seat owns the letters before map, walk, scope or film.
+      // Keyup always runs below, even after focus or a modifier has changed.
+      if(atKeyboard()&&mode==='exploring'&&!settings.open&&!ui.isOpen()){
+        if(editing||event.isComposing||event.ctrlKey||event.metaKey||event.altKey)return;
+        if(gallery.stool.type(event)){event.preventDefault();return;}
+        if(event.code==='Escape'){
+          event.preventDefault();
+          if(!event.repeat)standUp(false);
+          return;
+        }
+        if(event.code==='Space'&&!(target instanceof HTMLButtonElement)){
+          event.preventDefault();if(!event.repeat)scope(!magnified);
+          return;
+        }
+      }
       if(event.code==='KeyM'&&!settings.open&&!editing&&!event.isComposing&&
         !event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey&&
         (ui.isMapOpen?.()||(mode==='exploring'&&!ui.isOpen()))){
@@ -1286,7 +1307,6 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       if (event.code === 'Escape') { if (mode === 'exploring' || mode === 'transition') pause(); return; }
       if (mode !== 'exploring') return;
       if(byWindow()&&west.type(event)){event.preventDefault();return;}
-      if(atKeyboard()&&gallery.stool.type(event)){event.preventDefault();return;}
       if (event.code === 'Space') {
         if (event.target !== canvas && event.target !== document.body && event.target !== document.documentElement && event.target !== window) return;
         event.preventDefault();

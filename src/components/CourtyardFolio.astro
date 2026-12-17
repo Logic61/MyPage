@@ -3,7 +3,7 @@ import FolioGlyph from './FolioGlyph.astro';
 import CourtAtlas from './CourtAtlas.astro';
 import Letterbox from './Letterbox.astro';
 import { LANTERN_HOUSE as house } from '../scripts/mountain-world/hall-terrace';
-import { CHESS_PAVILION, COURT_OUTLINE, EAST_BRIDGE, GALLERY, HALL_STEPS, LIBRARY_ENTRY, NORTH_HALL_SETBACK, RIDGE, TEA_PAVILION, WING } from '../scripts/mountain-world/hall-terrace';
+import { CHESS_PATH, CHESS_PAVILION, COURT_OUTLINE, EAST_BRIDGE, GALLERY, HALL_STEPS, LIBRARY_ENTRY, NORTH_HALL_SETBACK, RIDGE, TEA_PAVILION, WING } from '../scripts/mountain-world/hall-terrace';
 import { COURTYARD_POOL, FORECOURT_PLANTER } from '../scripts/mountain-world/water-court';
 import { windowPrint } from '../data/window-leaves';
 import { getBlogPosts, postDate, postDescription, postSlug } from '../utils/posts';
@@ -35,8 +35,8 @@ const places = [
   { id: 'projects', section: 'projects', glyph: 'projects', name: t('项目', 'Projects'), place: t('东翼 · 工作案', 'East wing · Workbench') },
   { id: 'about', section: 'cv', glyph: 'cv', name: t('简历', 'CV'), place: t('北厅东壁 · 挂轴', 'North hall · Hanging scroll') },
   { id: 'bench', section: null, glyph: 'map', name: t('临崖小坐', 'Cliffside bench'), place: t('东桥南侧 · 临云茶榭', 'Tea pavilion south of the east bridge') },
-  { id: 'tiles', section: null, glyph: 'map', name: t('松下棋亭', 'Go pavilion'), place: t('西廊转角 · 棋盘边的小匣', 'West gallery · A box beside the board') },
-  { id: 'instrument', section: null, glyph: 'map', name: t('听山亭', 'Listening Pavilion'), place: t('棋亭外循木栈 · 拨动听山仪', 'Follow the western steps · Play the harmonics') },
+  { id: 'tiles', section: null, glyph: 'map', name: t('松下棋亭', 'Go pavilion'), place: t('西廊向南过松径 · 棋盘边的小匣', 'South from the west gallery · A box beside the board') },
+  { id: 'instrument', section: null, glyph: 'map', name: t('听山亭', 'Listening Pavilion'), place: t('西廊尽头循木栈 · 拨动听山仪', 'Follow the western steps · Play the harmonics') },
   { id: 'sunwheel', section: null, glyph: 'map', name: t('日轮台', 'Sunwheel Terrace'), place: t('东云栈 · 临崖', 'Across the eastern skywalk') },
   { id: 'projector', section: null, glyph:'map', name: t('照影轩','Lantern House'), place:t('日轮台北 · 下十二级木阶','Twelve steps down from Sunwheel Terrace') },
   { id: 'chart', section:null, glyph:'projects',name:t('演算板','Drawing board'),place:t('东翼 · 浑天仪旁','East wing · By the armillary') },
@@ -153,8 +153,13 @@ const places = [
                     </rect>)}
                     <path d="M-2.99 12.01h5.98v2.42h-5.98z M-2.99 12.01l1.07 1.21-1.07 1.21m1.07-1.21h3.84l1.07-1.21m-1.07 1.21 1.07 1.21" fill="url(#hatch)"/>
                     <rect x={COURTYARD_POOL.x0} y={COURTYARD_POOL.z0} width={COURTYARD_POOL.x1-COURTYARD_POOL.x0} height={COURTYARD_POOL.z1-COURTYARD_POOL.z0} fill="#8fa99c9c"><title>{t('天光水庭 · 方荷池','Water court · Lotus pond')}</title></rect>
-                    <g><title>{t('松下棋亭','Pine chess pavilion')}</title><polygon points={chessFootprint}/>
-                      <rect x={CHESS_PAVILION.boardX-.705} y={CHESS_PAVILION.boardZ-.64} width="1.41" height="1.28" fill="url(#hatch)" stroke-width=".12"/></g>
+                    {CHESS_PATH.map(({x0,x1,z0,z1})=><rect x={x0} y={z0} width={x1-x0} height={z1-z0} fill="url(#hatch)"/>)}
+                    <circle cx={CHESS_PAVILION.x} cy={CHESS_PAVILION.z} r={CHESS_PAVILION.radius}/>
+                    <a href="#tiles" data-world-destination="tiles" aria-label={t('前往松下棋亭','Go to the Pine Chess Pavilion')}>
+                      <title>{t('松下棋亭','Pine chess pavilion')}</title>
+                      <polygon points={chessFootprint} fill="url(#hatch)"/>
+                      <rect x={CHESS_PAVILION.boardX-.705} y={CHESS_PAVILION.boardZ-.64} width="1.41" height="1.28" fill="currentColor" stroke-width=".12"/>
+                    </a>
                     <a href="#instrument" data-world-destination="instrument" aria-label={t('前往听山亭','Go to the Listening Pavilion')}>
                       <path d={ridgeOutline} fill="url(#hatch)"/>
                       <path d="M-24.2 -9h2.4M-25 -7.8v1.4" stroke-width=".56"/>
@@ -180,7 +185,9 @@ const places = [
                     </a>
                   </g>
                   <g class="map-labels" style="font-size: 1.85px"><text x={rx} y={rz-rh-1.3}>{t('听山亭','Listening')}</text><text x="0" y="-15.5">N</text><text x={-wingCentre} y="-3.5">{t('藏书','Library')}</text><text x={wingCentre} y="-3.5">{t('工作案','Workbench')}</text><text x="26" y="12">{t('日轮台','Sunwheel Terrace')}</text><text x="0" y="41.1">{t('候云台','Cloudwatch Landing')}</text></g>
-                  <g class="map-labels" style="font-size:1.85px"><text x={house.x} y={house.z-house.halfZ-1.3}>{t('照影轩','Lantern House')}</text></g>
+                  <g class="map-labels" style="font-size:1.85px"><text x={house.x} y={house.z-house.halfZ-1.3}>{t('照影轩','Lantern House')}</text>
+                    <text x={CHESS_PAVILION.x} y={CHESS_PAVILION.z+CHESS_PAVILION.radius+2.3}>{t('棋亭','Go pavilion')}</text>
+                  </g>
                   <g id="map-player" transform="translate(0 34) scale(.17)"><circle r="3.5"/><path d="M0-10l-3.2 5.8h6.4z"/></g>
                 </svg>
                 </div>

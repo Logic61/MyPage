@@ -7,7 +7,7 @@
  */
 import { writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { CHESS_PAVILION as chess, COURT_OUTLINE, EAST_BRIDGE, HALL_STEPS, LANTERN_HOUSE as house,
+import { CHESS_PATH, CHESS_PAVILION as chess, COURT_OUTLINE, EAST_BRIDGE, HALL_STEPS, LANTERN_HOUSE as house,
   RIDGE, SUN_DAIS as dial, TEA_PAVILION as tea, WING } from '../src/scripts/mountain-world/hall-terrace.ts';
 import { COURTYARD_POOL as pond, FORECOURT_PLANTER } from '../src/scripts/mountain-world/water-court.ts';
 import { atlasBox, depth } from '../src/data/map-scale.ts';
@@ -368,6 +368,14 @@ for(let i=0;i<41;i++){
 for(const [x,y] of [[-1.46,2.91],[-1.29,3.54],[1.36,4.34],[1.21,4.81],[-1.92,3.32]]){
   oval(x,y,.31,.2,'#436845',ink,.041);oval(x+.04,y-.24,.12,.14,vermilion,pale,.021);
 }
+// Give the new rock its own cut without reshuffling the remaining garden.
+const gardenSeed=seed;
+cliff(chess.x,chess.z*depth,chess.radius,chess.radius*depth,4.57);
+seed=gardenSeed;
+for(const {x0,x1,z0,z1} of CHESS_PATH)tile(x0,z0*depth,x1-x0,(z1-z0)*depth,pale,ink);
+const [approach,arm]=CHESS_PATH;
+parapet(arm.x0,arm.z1*depth,arm.x1,arm.z1*depth,3,.55,ink);
+parapet(approach.x0,approach.z0*depth,approach.x0,approach.z1*depth,3,.55,ink);
 octagon(chess.x,chess.z*depth,chess.eaves*1.18);
 hall(tea.x,(tea.z+tea.eaveHalfZ)*depth,5.48,2.45,3,'tea');
 for(const s of [-1,1]){

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { architecturalBlock } from './environment-geometry';
 import { stoneBalustrade } from './stone-balustrade';
 import { createStoneBeacon } from './court-beacon';
-import { EAST_BRIDGE, GALLERY, SUN_DAIS, TEA_PAVILION, VERANDA_RIM } from './hall-terrace';
+import { CHESS_PATH, CHESS_PAVILION, EAST_BRIDGE, GALLERY, SUN_DAIS, TEA_PAVILION, VERANDA_RIM } from './hall-terrace';
 import type { SurfaceLibrary } from './materials';
 import type { createFloorFinishes } from './courtyard-paving';
 import type { Collider } from './types';
@@ -124,11 +124,11 @@ export function buildCliffCrossings(
     }),height);
   }
 
-  function cliff(x: number, z: number, radius: number, phase: number) {
+  function cliff(x: number, z: number, radius: number, phase: number, inner = x===0 ? 0 : 3.04, packed=palette.hasBlenderCrags) {
     tier(root,palette.stone,x,z,.14,radius,.40);
     tier(root,lime,x,z,.293,radius-.10,.18);
-    floors.round(root,x,z,radius-.11,.299, x===0 ? 0 : 3.04);
-    if (palette.hasBlenderCrags) return;
+    floors.round(root,x,z,radius-.11,.299,inner);
+    if (packed) return;
     const xy: number[] = [], indices: number[] = [];
     const sides = 64;
     const strata = [[0,.99],[-.45,1.01],[-1.2,.99],[-2.4,1.04],[-2.65,.96],[-6.2,.89],[-10.5,.69],[-16,.56],[-26,.41]];
@@ -295,6 +295,31 @@ export function buildCliffCrossings(
     returns?.(points, .80, .301);
     edge(points,.80,false,.12);
   }
+
+  // The new spur has no baked counterpart. Its stonework and the opening
+  // through its parapet must be identical with and without the Blender plate.
+  const chess=CHESS_PAVILION, [approach,arm]=CHESS_PATH;
+  cliff(chess.x,chess.z,chess.radius,2.34,chess.step*.84,false);
+  for (const rect of CHESS_PATH) {
+    const {x0,x1,z0,z1}=rect;
+    ashlar(root,slate,(x0+x1)/2,.095,(z0+z1)/2,x1-x0,.40,z1-z0);
+    floors.flags(root,rect,.47,1.24,[],'walk',.306,rect===approach);
+  }
+  const r=chess.radius-.30, throat=chess.halfWidth-.115;
+  const gate=Math.asin(throat/r), bays=14;
+  const rim:[number,number][]=Array.from({length:bays+1},(_,i)=>{
+    const a=gate+(tau-2*gate)*i/bays;
+    return [chess.x+r*Math.cos(a),chess.z+r*Math.sin(a)];
+  });
+  const outer=arm.x1-.12, inner=approach.x0+.12;
+  const rail:[number,number][]=[
+    [outer,9.71],[outer,11.09],[outer,12.43],[outer,arm.z1-.115],
+    ...rim,[inner,arm.z0+.115],[inner,10.22],[inner,approach.z0+.13],
+  ];
+  // Split the exposed span into bays, keeping the path open at both ends.
+  rail.splice(4,0,[(outer+rim[0][0])/2,arm.z1-.115]);
+  returns?.(rail,.80,.301);
+  edge(rail,.80,false,.16);
 
   // The disc is deliberately perforated: its only central image is the mountain beyond it.
   const altar = new THREE.Group(); altar.position.set(SUN_DAIS.x,0,SUN_DAIS.z); root.add(altar);

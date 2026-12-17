@@ -1,3 +1,4 @@
+import { pianoPitch } from './piano-map';
 import * as THREE from 'three';
 import { architecturalBlock } from './environment-geometry';
 
@@ -54,7 +55,7 @@ export function manual(keys:THREE.Group,natural:THREE.Material,sharp:THREE.Mater
  * and chords cannot drag the view. A gesture begun above them still can. */
 export function seatInput(keys:THREE.Group,shortKeys:THREE.Group,roll?:import('./roll-desk').UprightRoll){
   const ray=new THREE.Raycaster(),point=new THREE.Vector2();
-  const touches=new Set<number>(),notes=[60,62,64,65,67,69,71,72,74,76];
+  const touches=new Set<number>();
   ray.near=.035;ray.far=1.62;
   function pick(event:PointerEvent,canvas:HTMLCanvasElement,camera:THREE.Camera){
     const b=canvas.getBoundingClientRect();
@@ -85,11 +86,10 @@ export function seatInput(keys:THREE.Group,shortKeys:THREE.Group,roll?:import('.
       return true;
     },
     type(event:KeyboardEvent){
-      const i=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0'].indexOf(event.code);
-      if(i<0||!roll)return false;
-      const sharp=event.shiftKey&&![2,6,9].includes(i);
+      const pitch=pianoPitch(event.code,event.shiftKey);
+      if(!roll||pitch===undefined)return false;
       if(event.type==='keyup')roll.bench.play(event.code);
-      else if(!event.repeat)roll.bench.play(event.code,notes[i]+Number(sharp));
+      else if(!event.repeat)roll.bench.play(event.code,pitch);
       return true;
     },
     clear(canvas:HTMLCanvasElement){

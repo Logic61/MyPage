@@ -383,16 +383,17 @@ test('the furnished wings and terraces preserve clear sightlines, solid walls an
     const spectator = createNavigation(site.walkAreas,[...site.colliders,...furnishings.colliders],.44);
     for(const x of [-8.01,-7.61,-7.21]) assert.ok(spectator.clearLine({x,z:2.24},{x,z:7.65}),'A spectator can pass beside the chess game');
     const fromGallery={x:-outerWall-1.5,z:1.10};
-    const chessWalk=[fromGallery,{x:-10.20,z:2.45},{x:-9.50,z:3.57},{x:chess.x+.77,z:chess.z-1.36}];
+    const chessWalk=[fromGallery,{x:-10.36,z:2.45},{x:-10.36,z:chess.z},{x:chess.x+1.46,z:chess.z-.3},
+      {x:chess.boardX+1.36,z:chess.boardZ-.51}];
     assert.ok(chessWalk.every((p,i)=>spectator.canWalk(p.x,p.z) && (!i || spectator.clearLine(chessWalk[i-1],p))),
       'An 88 cm wide route leads from the timber gallery, around the corner, into the open chess bay');
     assert.equal(scene.getObjectsByProperty('name','Rush-seated chess armchair').length,2);
     const chessBoard=scene.getObjectByName('Nineteen-line end-grain playing field'), boardTarget=chessBoard.getWorldPosition(new THREE.Vector3());
-    const galleryEye=new THREE.Vector3(fromGallery.x,1.98,fromGallery.z), alongBoard=boardTarget.clone().sub(galleryEye);
+    const galleryEye=new THREE.Vector3(-10.36,1.98,chess.z-.3), alongBoard=boardTarget.clone().sub(galleryEye);
     const westColumns=scene.getObjectByName('Chess pavilion on a stepped stone terrace').getObjectsByProperty('name','Lacquered timber pillar');
     assert.equal(westColumns.length,6);
     assert.equal(new THREE.Raycaster(galleryEye,alongBoard.clone().normalize(),.03,alongBoard.length()-.03).intersectObject(scene,true).length,0,
-      'The visitor can see the board across the open bay from the relocated west gallery');
+      'The visitor can see the board across the open bay from the turn on the pine walk');
     assert.equal(terrace.chessRiseAt(chess.x,chess.z),chess.rise);
     assert.equal(terrace.chessRiseAt(chess.x+3.2,chess.z),0);
     const bench = furnishings.interactions.find(item=>item.id==='bench');
@@ -788,7 +789,9 @@ test('entrance, hall and mirror-paired roofs share the built courtyard axis',asy
         assert.ok(path.length && Math.hypot(path.at(-1).x-end.x,path.at(-1).z-end.z)<.01);
       }
     }
-    const westRoute=[{x:-3.6,z:2.93},{x:-7.7,z:2.93},{x:terrace.CHESS_PAVILION.x+.77,z:terrace.CHESS_PAVILION.z-1.36}];
+    const chess=terrace.CHESS_PAVILION;
+    const westRoute=[{x:-3.6,z:2.93},{x:-10.36,z:2.93},{x:-10.36,z:chess.z},{x:chess.x+1.46,z:chess.z-.3},
+      {x:chess.boardX+1.36,z:chess.boardZ-.51}];
     const eastRoute=[{x:3.6,z:5},{x:11.43,z:5},{x:11.43,z:8.23}];
     for (const route of [westRoute,eastRoute]) for(let i=1;i<route.length;i++)
       assert.ok(nav.clearLine(route[i-1],route[i]),'Continuous turns from the pool into the chess bay or the tea terrace');
@@ -878,7 +881,7 @@ test('maple blades, woody branches and flowers clear roofs, window returns and t
         const moving=!mesh.material.name.startsWith('Mossy');
         // Maximum displacement at full wind, including the second harmonic.
         const dx=moving?.036*.32*1.29:0, dz=dx*.25;
-        let escaped=0, onPaving=0;
+        let escaped=0, onPaving=0, onSpur=0;
         if(flower){
           assert.equal(g.attributes.leafUV.count,p.count);
           assert.ok(g.index.array.every(i=>i<p.count));
@@ -887,11 +890,14 @@ test('maple blades, woody branches and flowers clear roofs, window returns and t
         for(let i=0;i<p.count;i++){
           const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
           if(y>.306 && x+dx>apron.x0 && x-dx<apron.x1 && z+dz>apron.z0 && z-dz<apron.z1)onPaving++;
+          if(y>.306 && x< -9 && z>8 && terrace.CHESS_PATH.some(({x0,x1,z0,z1})=>
+            x+dx>x0 && x-dx<x1 && z+dz>z0 && z-dz<z1))onSpur++;
           if(flower&&Math.abs(x)<6.1&&
             (Math.abs(x)-dx< -planter.x1+.14 || Math.abs(x)+dx> -planter.x0-.14 ||
              z-dz<planter.z0+.14 || z+dz>planter.z1-.14))escaped++;
         }
         assert.equal(onPaving,0,mesh.name+' clears the tea paving');
+        assert.equal(onSpur,0,mesh.name+' clears the new path to the Go pavilion');
         assert.equal(escaped,0,mesh.name+' grows within the dressed stone curb');
       }
       for(const seed of [14,16,31,54,88,36,17]) {
@@ -1095,6 +1101,14 @@ test('west steps meet the chess approach and the instrument has a dry route home
   scene.updateMatrixWorld(true);
   const n=createNavigation(site.walkAreas,colliders,.32,terrace.COURT_OUTLINE,site.overheads);
   try {
+    const chess=terrace.CHESS_PAVILION;
+    const bridge={x:-20,z:terrace.RIDGE.bridgeZ}, tray={x:chess.boardX+1.36,z:chess.boardZ-.51};
+    assert.ok(n.clearLine({x:-7.72,z:bridge.z},bridge),'The whole west gallery leads straight onto the cliff walk');
+    assert.equal(terrace.walkRiseAt(-10.67,6.02),0);
+    assert.ok(n.canWalk(tray.x,tray.z));
+    assert.ok(n.findPath(bridge,tray).length && n.findPath(tray,bridge).length);
+    assert.ok(!n.canWalk(chess.x-chess.radius+.30,chess.z),'Stone parapet blocks the cliff edge');
+    assert.ok(!n.canWalk(chess.x,chess.z-chess.radius-.8),'No shortcut over air to the west bridge');
     for(const {id,approach:p} of furniture.interactions){
       assert.ok(n.canWalk(p.x,p.z),id);
       for(const [a,b] of [[origin,p],[p,origin]]){
@@ -1157,7 +1171,7 @@ test('east descent, front doorway, slide, album, seat, score and keys all agree 
   buildCliffCrossings(root,surfaces,palette,site.colliders,g=>g,m=>m,site.floors,true);
   const base={three:{...three,TextureLoader:class{load(){}}},'./hall-terrace':terrace,'./environment-geometry':shapes,
     'three/addons/utils/BufferGeometryUtils.js':{mergeGeometries}};
-  const parts={...base,'./joinery':loadModule('joinery',base)};
+  const parts={...base,'./joinery':loadModule('joinery',base),'./piano-map':loadModule('piano-map',{})};
   const {buildLanternHouse}=loadModule('lantern-house',{
     ...parts,'./tiled-roof':roof,'./lantern-finishes':loadModule('lantern-finishes',parts),
     './listening-rock':loadModule('listening-rock',{...parts,'./pine-grove':pine}),
@@ -1338,6 +1352,14 @@ test('east descent, front doorway, slide, album, seat, score and keys all agree 
       assert.equal(fingers.get('ptr60'),62);
       house.stool.up(64);house.stool.up(60);
       assert.deepEqual([...fingers.values()],[67]);
+      house.stool.clear(surface);assert.equal(fingers.size,0);
+      for(const [code,note] of [['KeyZ',48],['KeyA',60],['KeyQ',72],['KeyM',59],['KeyE',76],['Digit1',60]]){
+        assert.ok(house.stool.type({type:'keydown',code}));
+        assert.equal(fingers.get(code),note);
+      }
+      assert.equal(fingers.size,6);
+      house.stool.type({type:'keyup',code:'KeyA',shiftKey:true});
+      assert.equal(fingers.has('KeyA'),false);assert.equal(fingers.get('Digit1'),60);
       house.stool.clear(surface);assert.equal(fingers.size,0);
       if(old){
         camera.lookAt(new THREE.Vector3(X+5.11,floor+1.2,-12.34));

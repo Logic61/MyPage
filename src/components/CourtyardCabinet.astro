@@ -151,7 +151,7 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
       <section class="music-stand" data-leaf="score" hidden aria-label={t('革命练习曲全谱','Revolutionary Étude score')}>
         <header>
           <button type="button" data-turn="piano">← {t('试琴','Piano')}</button>
-          <p>F. Chopin <i>·</i> Op. 10, No. 12</p>
+          <button type="button" data-turn="piano" data-focus="mozart">{t('换谱 · 小星星变奏曲','Switch · Mozart K. 265')}</button>
           <a data-turn="projector" data-focus="BV1aHNB6gEMG" href={watch('BV1aHNB6gEMG')}>{t('练琴录像','Rehearsal')} →</a>
         </header>
         <div class="stand-desk" data-stand-desk>
@@ -174,6 +174,10 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
         </footer>
       </section>
       <section class="piano-room" data-leaf="piano" hidden aria-label={t('试琴','At the keyboard')}>
+        <nav class="piano-books" data-keys-books aria-label={t('选曲','Scores')}>
+          <button type="button" data-turn="piano" data-keys-chopin>{t('肖邦 · 革命练习曲','Chopin · Revolutionary Étude')}</button>
+          <button type="button" data-turn="piano" data-focus="mozart" data-keys-mozart>{t('莫扎特 · 小星星变奏曲','Mozart · Twinkle Variations')}</button>
+        </nav>
         <div class="piano-head" data-keys-programme>
           <div class="piano-score">
             <a data-turn="score" href={prefix+'/studio/#cabinet/score'} aria-label={t('查看整份乐谱','Open the complete score')}>
@@ -190,6 +194,28 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
             </div>
           </div>
         </div>
+        <section class="star-book" data-keys-stars hidden>
+          <header>
+            <h2 tabindex="-1">{t('小星星变奏曲','Twinkle Variations')} <small>K. 265</small></h2>
+            <div role="group" aria-label={t('选择乐段','Section')}>
+              <button type="button" data-star-part="0">{t('主题','Theme')}</button>
+              <button type="button" data-star-part="1">{t('变奏一','Variation I')}</button>
+            </div>
+          </header>
+          <div class="star-caption">
+            <span>{t('右手练习谱 · 2/4 · 省略装饰与反复','Treble study · 2/4 · no ornaments or repeats')}</span>
+            <div>
+              <button type="button" data-star-prev aria-label={t('前四小节','Previous four bars')} aria-keyshortcuts="ArrowLeft">←</button>
+              <output data-star-place aria-live="polite"></output>
+              <button type="button" data-star-next aria-label={t('后四小节','Next four bars')} aria-keyshortcuts="ArrowRight">→</button>
+            </div>
+          </div>
+          <div class="star-bars" data-star-bars></div>
+          <div class="star-legend">
+            <span>{t('跟着红框弹，点谱可选起音。每拍四格，横线延音，○ 休止。','Follow the red marker or pick a starting note. Four slots per beat · — hold · ○ rest.')}</span>
+            <button type="button" data-star-reset>{t('这句重练','Restart phrase')} ↺</button>
+          </div>
+        </section>
         <div class="dream-stand" data-keys-dream hidden>
           <div class="dream-print">
             <img data-keys-print width="1800" height="562" alt={t('琴盖画里，一条小径穿过花树，通向庄园。','On the lid, a path through the flowering wood leads to the house.')} />
@@ -227,6 +253,7 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
             <button type="button" data-keys-pedal aria-pressed="false">{t('延音','Sustain')}</button>
             <label>{t('音量','Volume')}<input data-keys-volume type="range" min="0" max="100" value="65"/></label>
           </div>
+          <p class="key-map" data-keys-guide></p>
           <div class="piano-keys" data-keys-bed role="group"></div>
           <section class="piano-roll" data-roll-rack aria-label={t('琴上纸卷','Piano roll')}>
             <div class="roll-actions">

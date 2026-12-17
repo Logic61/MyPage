@@ -21,10 +21,16 @@ export const COURT_OUTLINE: [number,number][] = [
 export const WING = { offset:4, inner:7.20, outer:10.10, north:-5.8, south:.6 } as const;
 // The solid south wall returns beside the cabinet. Its inner bay opens towards the pond walk.
 export const LIBRARY_ENTRY = { west:-WING.outer, jamb:-WING.outer+.67, east:-WING.inner, front:WING.south, returnEnd:.05 } as const;
-// A full bay faces the west gallery. The two hexagonal stone treads raise the chess setting.
+// Leave the west bridge on its original axis. A dogleg between the two pines
+// leads off the south end of the landing, into the open east bay of the pavilion.
+const spur = { x:-16.55, z:12.85, radius:4.02, halfWidth:1.03 } as const;
+export const CHESS_PATH = [
+  {x0:-11.24, x1:-9.48, z0:VERANDA_RIM.south, z1:spur.z-spur.halfWidth},
+  {x0:spur.x+spur.radius-.62, x1:-9.48, z0:spur.z-spur.halfWidth, z1:spur.z+spur.halfWidth},
+] as const;
 export const CHESS_PAVILION = {
-  x:-10.67, z:6.02, orientation:Math.PI/6, posts:2.20, eaves:2.71,
-  paving:2.58, step:2.78, rise:.134, beamY:3.09, boardX:-10.90, boardZ:6.13,
+  ...spur, orientation:Math.PI/6, posts:2.20, eaves:2.71,
+  paving:2.58, step:2.78, rise:.134, beamY:3.09, boardX:spur.x-.23, boardZ:spur.z+.11,
 } as const;
 // The long ridge follows the bench. The northern eave ends south of the full bridge approach.
 export const TEA_PAVILION = {
@@ -85,7 +91,7 @@ export function galleryRiseAt(z:number) {
 
 export function walkRiseAt(x:number,z:number) {
   if (x > 18 && z < LANTERN_HOUSE.landing) return galleryRiseAt(z);
-  if(x < -19) return ridgeRiseAt(z);
+  if(x < -19 && z <= RIDGE.bridgeZ+RIDGE.halfWidth) return ridgeRiseAt(z);
   const distance=Math.hypot(x-SUN_DAIS.x,z-SUN_DAIS.z);
   if(distance>SUN_DAIS.steps[0].radius+.15) return Math.max(hallRiseAt(x,z),chessRiseAt(x,z));
   let previous=.3,rise=0;

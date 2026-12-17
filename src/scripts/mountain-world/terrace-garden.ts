@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { distanceIndex, seeded } from './environment-geometry';
 import { gardenBorder, touchesScholarStone, touchesTeaFloor } from './garden-border';
-import { COURT_OUTLINE } from './hall-terrace';
+import { CHESS_PATH, COURT_OUTLINE } from './hall-terrace';
 import type { Collider } from './types';
 
 const V = THREE.Vector3,
@@ -461,8 +461,16 @@ export function drawTerraces(coarse: boolean): Garden {
     if (full > limbs) tree.density = { centre: crown.toArray(), cutoff, count: limbs };
   }
 
+  // The spur crosses two old planting strips. Keep the discarded plants'
+  // seeded draws so clearing this path never rearranges the rest of the garden.
+  function clearWalk(bed: Bed, x: number, z: number, rx: number, rz = rx) {
+    const overlaps = CHESS_PATH.some(({ x0, x1, z0, z1 }) =>
+      x + rx > x0 - .02 && x - rx < x1 + .02 && z + rz > z0 - .02 && z - rz < z1 + .02);
+    return overlaps ? new Bed() : bed;
+  }
   function boulder(x: number, y: number, z: number, w: number, h: number, d: number) {
     if (touchesTeaFloor(x, z, w * 1.48, d * 1.14)) return;
+    const rock = clearWalk(stone, x, z, w * 1.48, d * 1.14);
     const n = 9,
       tilt = range(-0.3, 0.3),
       phase = range(0, tau),
@@ -471,7 +479,7 @@ export function drawTerraces(coarse: boolean): Garden {
     for (let j = 0; j < 5; j++) {
       const r = [0.67, 0.95, 1, 0.76, 0.27][j],
         dy = [-0.87, -0.12, 0.51, 0.84, 1][j];
-      const first = stone.positions.length / 3;
+      const first = rock.positions.length / 3;
       for (let i = 0; i < n; i++) {
         const a = (tau * i) / n + phase,
           t = r * range(0.83, 1.1);
@@ -481,10 +489,10 @@ export function drawTerraces(coarse: boolean): Garden {
           z + d * t * Math.sin(a),
         );
         const c = j > 2 ? color.clone().lerp(new C('#768137'), rng() * 0.76) : color;
-        const k = stone.vertex(q, c, light[j] * range(0.79, 1.08)),
+        const k = rock.vertex(q, c, light[j] * range(0.79, 1.08)),
           next = first + ((i + 1) % n);
-        if (j) stone.quad(k - n, k, next, next - n);
-        if (j === 4 && i > 1) stone.index.push(first, k, k - 1);
+        if (j) rock.quad(k - n, k, next, next - n);
+        if (j === 4 && i > 1) rock.index.push(first, k, k - 1);
       }
     }
   }
@@ -492,8 +500,8 @@ export function drawTerraces(coarse: boolean): Garden {
   const shadeGrass = new C('#65834a'),
     dryGrass = new C('#d7ab60');
   function tuft(x: number, y: number, z: number, h: number, flowers = false) {
-    const bank = bankAt(x, z);
     if (touchesTeaFloor(x, z, h * 0.89 + 0.084)) return;
+    const bank = clearWalk(bankAt(x, z), x, z, h * 0.89 + 0.084);
     const shade = 0.5 + 0.5 * Math.sin(x * 3.72 + Math.cos(z * 2.3));
     const dark = new C('#315a40').lerp(new C('#64662c'), shade),
       pale = new C('#a6bb65').lerp(new C('#d9b669'), shade);

@@ -171,8 +171,8 @@ export function buildPiano(parent:THREE.Group, m:Finishes, options:LanternOption
       get labelEn(){return roll?.playing?'Stop the roll':roll?.present?'Play your roll':'Write a piano roll'},
       activate:()=>{if(roll?.present)roll.listen();else open('piano','paper');}},
     {id:'etude',kind:'print',position:new V(originX-.229,floor+1.019,originZ+.115),approach:approach.clone(),
-      get label(){return roll?.virginal?(roll.playing?'暂歇':'听巴赫的前奏曲'):'翻看《革命练习曲》';},
-      get labelEn(){return roll?.virginal?(roll.playing?'Pause':'Play Bach’s Prelude'):'Open the Revolutionary Étude';},
+      get label(){return roll?.virginal?(roll.playing?'暂歇':'听巴赫的前奏曲'):'翻看琴谱 · 肖邦与莫扎特';},
+      get labelEn(){return roll?.virginal?(roll.playing?'Pause':'Play Bach’s Prelude'):'Open the scores · Chopin & Mozart';},
       meshes:[score,virginal.lid],radius:2.38,activate:()=>roll?.virginal?roll.recital():open('etude')}
   );
   let leftPage=0, moving=false, primed=false;

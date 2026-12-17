@@ -6,7 +6,7 @@ import { buildTimberHalls } from './timber-halls';
 import { buildCloudGallery } from './cloud-gallery';
 import { buildPineUnderstory } from './pine-understory';
 import { buildReedShades } from './reed-shades';
-import { EAST_BRIDGE, GALLERY, HALL_STEPS, LIBRARY_ENTRY, NORTH_HALL_FRONT, NORTH_HALL_RISE, NORTH_HALL_SETBACK, TEA_PAVILION, VERANDA_RIM, WING } from './hall-terrace';
+import { CHESS_PATH, CHESS_PAVILION, EAST_BRIDGE, GALLERY, HALL_STEPS, LIBRARY_ENTRY, NORTH_HALL_FRONT, NORTH_HALL_RISE, NORTH_HALL_SETBACK, TEA_PAVILION, VERANDA_RIM, WING } from './hall-terrace';
 import { architecturalBlock, gridSurface, waterStudyGeometry } from './environment-geometry';
 import type { SurfaceLibrary } from './materials';
 import type { Collider, Overhead, WalkArea } from './types';
@@ -440,6 +440,22 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
     box(.17,.16,span,sign*GALLERY.innerPost,3.19,midZ,joinery,'Inner gallery plate');
     box(.19,.19,span,sign*GALLERY.outerPost,3.06,midZ,joinery,'Outer gallery plate');
   }
+  // The three packed roof groups and the two chair roots are authored in
+  // courtyard space. Retarget the roots, not their nested carvings or other rooms.
+  const chess = CHESS_PAVILION;
+  models.architecture?.traverse(node => {
+    if (/^(Six-sided[ _]canopy|Chess[ _]pavilion)/.test(node.name)) {
+      node.position.x = chess.x;
+      node.position.z = chess.z;
+    }
+  });
+  for (const sign of [-1,1]) {
+    const seat = models.interiors?.getObjectByName('WestChessChair'+(sign+1));
+    if (seat) {
+      seat.position.x = chess.boardX + sign*1.11;
+      seat.position.z = chess.boardZ + sign*.47;
+    }
+  }
   const halls = buildTimberHalls(group, { timber: joinery, stone: limestone, sideStone: sidePaving, plaster, archivePlaster, soffit },
     obstacle, en, library, Boolean(models.hall), models.go, Boolean(models.architecture), Boolean(models.interiors));
   const gallery = buildCloudGallery(group,library,geometries,materials,colliders,Boolean(models.garden));
@@ -470,6 +486,8 @@ export function createStudyArchitecture(root: THREE.Group, library: SurfaceLibra
   });
 
   const walkAreas: WalkArea[] = [
+    {x:chess.x,z:chess.z,halfX:chess.radius-.11,halfZ:chess.radius-.11,shape:'ellipse'},
+    ...CHESS_PATH.map(({x0,x1,z0,z1})=>({x:(x0+x1)/2,z:(z0+z1)/2,halfX:(x1-x0)/2,halfZ:(z1-z0)/2})),
     { x: 0, z: midZ, halfX: sideToe, halfZ: depth/2 },
     { x: 0, z: -7.9 - NORTH_HALL_SETBACK, halfX: 6.1, halfZ: 2.1 },
     { x:0, z:(NORTH_HALL_FRONT+VERANDA_RIM.north)/2, halfX:VERANDA_RIM.inner, halfZ:(VERANDA_RIM.north-NORTH_HALL_FRONT)/2 },
