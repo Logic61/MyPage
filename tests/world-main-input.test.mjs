@@ -66,7 +66,16 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
   class Select extends Element {}
   const root = new Element(), canvas = new Element(), document = new Element(), window = new Element();
   canvas.ownerDocument = document;
-  document.hidden = false; document.pointerLockElement = null;
+  document.hidden = false; document.pointerLockElement = null; document.hasFocus = () => true;
+  const nativePlayer = new Element();
+  const film = {
+    current:'test',playing:false,starts:0,stops:0,options:null,
+    active(){return this.playing}, select(id){this.current=id}, selectedFilm(){return this.current},
+    play(id){this.select(id);this.playing=true;this.starts++},
+    stop(){if(this.playing){this.playing=false;this.stops++;}},
+    hasFrameFocus:()=>document.activeElement===nativePlayer,
+    handleKey:()=>false, setPointerLocked(){}, update(){}, dispose(){}
+  };
   document.querySelector = () => root;
   document.getElementById = () => ({ textContent: JSON.stringify({ isEn: true, prefix: '', base: '/', posts: [] }) });
   document.exitPointerLock = () => { exitRequests++; };
@@ -137,8 +146,8 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
       update(_time, _delta, indoor) { lifecycle.environmentUpdates.push(indoor); }, dispose() { disposed('environment'); } }; } },
     './furnishings': { createFurnishings(scene) { scene.add(meshes); return { root: meshes, interactions: items, colliders: [], assetsReady, update() {}, dispose() { disposed('furnishings'); } }; } },
     './listening-pavilion': { buildListeningPavilion: () => ({ update() {}, dispose() {} }) },
-    './lantern-house': { buildLanternHouse: () => ({ update() {}, dispose() {} }) },
-    './wall-film': { createWallFilm: () => ({ play() {}, stop() {}, active: () => false, update() {}, dispose() {} }), wallFilmFits: () => false },
+    './lantern-house': { buildLanternHouse: () => ({ projectFilm() {}, update() {}, dispose() {} }) },
+    './wall-film': { createWallFilm(_root,options){film.options=options;return film} },
     './postcard': { bindPostcard: (_root,o) => {
       lifecycle.closePrint=()=>o.closed();
       return {open(){o.opened(true)}};
@@ -227,7 +236,7 @@ async function world({ coarse = false, legacy = false, unavailable = false, benc
     assert.equal(root.dataset.inputMode, firstVisit ? 'none' : coarse ? 'touch' : 'pointer');
   }
   return { root, canvas, document, window, controls, ui, requests, activated, toasts, camera, lifecycle, errors, sessionStore, localStore, motionPreference,
-    actions, step, emit, pointer, point, key, click, enter, fail, lock, unlock, reader, closeWelcome,
+    actions, film, nativePlayer, step, emit, pointer, point, key, click, enter, fail, lock, unlock, reader, closeWelcome,
     exitRequests: () => exitRequests, pendingTimers: () => timers.size, pendingFrames: () => frames.size };
 }
 
@@ -1128,4 +1137,48 @@ test('a free cursor returns to the desk after a page or settings, keeping a deli
   h.key('Escape');
   h.controls['settings-open'].emit('click');h.controls.settings.emit('cancel');
   assert.equal(h.root.dataset.mode,'paused');
+});
+
+test('silk screening preserves the standing view, iframe focus and an explicit return to pointer lock', async () => {
+  const {x,z}=hallTerrace.LANTERN_HOUSE;
+  const h=await world({session:{[courtyardStateKey]:JSON.stringify({x,z,yaw:.28,pitch:.05})}});
+  h.emit(h.controls.lock,'click');
+  const initialRequest=h.requests.length;
+  await h.lock();
+  const pos=h.camera.position.clone(), angle=h.camera.quaternion.clone();
+  h.actions.onProjectFilm('test');
+  h.step(34);
+  assert.equal(h.film.starts,1);
+  assert.equal(h.film.stops,0);
+  assert.equal(h.root.dataset.pointerLocked,'true','starting a film does not exit pointer lock');
+  assert.equal(h.root.dataset.guided,undefined);
+  assert.ok(h.camera.position.distanceTo(pos)<1e-7&&h.camera.quaternion.angleTo(angle)<1e-7);
+
+  h.film.options.onUnlock();
+  h.unlock();
+  h.document.hasFocus=()=>false;
+  h.emit(h.window,'blur');
+  // The cross-origin frame can become active after window blur has fired.
+  h.document.activeElement=h.nativePlayer;
+  h.step();
+  assert.equal(h.root.dataset.mode,'exploring');
+  assert.equal(h.film.stops,0,'native play/pause focus must not end the screening');
+
+  h.document.hidden=true;
+  h.emit(h.document,'visibilitychange');
+  h.document.hidden=false;
+  h.emit(h.document,'visibilitychange');
+  h.emit(h.window,'pagehide',{persisted:true});
+  h.emit(h.window,'pageshow',{persisted:true});
+  assert.equal(h.root.dataset.mode,'exploring');
+  assert.equal(h.film.stops,0,'temporary document loss must not unmount the film');
+
+  h.film.options.onReturnFocus();
+  h.film.options.onRequestLock();
+  assert.equal(h.requests.length,initialRequest+1,'the film can explicitly re-acquire pointer lock');
+  await h.lock();
+  assert.equal(h.root.dataset.pointerLocked,'true');
+  h.step(34);
+  assert.ok(h.camera.position.distanceTo(pos)<1e-7&&h.camera.quaternion.angleTo(angle)<1e-7);
+  assert.equal(h.film.starts,1,'pause/visibility/re-lock do not re-open the player');
 });

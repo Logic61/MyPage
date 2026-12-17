@@ -30,7 +30,7 @@ import type { EntryArt } from './entry-art';
 import { createStudyRenderer, type RenderQuality } from './rendering';
 import { createInteractionPicker, movementDirection, FLOOR_HEIGHT, EYE_HEIGHT, SEATED_EYE_HEIGHT } from './first-person';
 import { CHESS_PAVILION, EAST_BRIDGE, GALLERY, LANTERN_HOUSE, NORTH_HALL_FRONT, NORTH_HALL_SETBACK, TEA_PAVILION, VERANDA_RIM, WING, chessRiseAt, walkRiseAt } from './hall-terrace';
-import { createWallFilm, wallFilmFits } from './wall-film';
+import { createWallFilm } from './wall-film';
 import { COURTYARD_POOL, poolDepthAt, poolFloorAt, POOL_WATER_Y } from './water-court';
 import { LookController, DragLookGesture, StanceTransition, pointerToNDC } from './look-controls';
 import { createCourtyardMouseLock } from './pointer-lock';
@@ -104,7 +104,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
 
   let alive = true, cabinetOpen=false, playingRoll=false, teardown = () => {};
   let wallFilm: ReturnType<typeof createWallFilm> | undefined;
-  let stopProjectionRoute=()=>{}, freeFilmPointer=()=>{};
+  let freeFilmPointer=()=>{}, requestFilmPointer=()=>{};
   const quietRoom=()=>{
     const away=document.hidden||playingRoll;
     const quiet=cabinetOpen||(wallFilm?.active()??false);
@@ -123,22 +123,19 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     try { localStorage.setItem(musicPreferenceKey, playing ? 'on' : 'off'); } catch {}
     return playing;
   }
-  // The brass switch stays on the physical silk even on a phone.
-  // The programme's existing small-screen fallback is still available.
-  function showFilmOnSilk(id?:string, atMachine=false, fromGate=false){
+  // Starting a film changes the lantern, never the visitor or the camera.
+  function showFilmOnSilk(id?:string, atMachine=false){
     if(!wallFilm||!lantern)return;
     const selected=id??wallFilm.selectedFilm();
-    const width=canvas!.clientWidth,height=canvas!.clientHeight;
-    if(!atMachine&&!wallFilmFits(width,height,matchMedia('(pointer: coarse)').matches)){
-      wallFilm.stop();
-      if(ui.playCabinetFilm)ui.playCabinetFilm(selected);
-      else ui.openCabinet('projector',selected);
+    const pose=visitorPose();
+    if(!atMachine&&(!pose||Math.hypot(pose.x-LANTERN_HOUSE.x,pose.z-LANTERN_HOUSE.z)>12)){
+      wallFilm.select(selected);
+      ui.showToast(en?'Film selected. Use the projector in Lantern House when you arrive.':'已选好影片，到照影轩按投影机即可播放。');
       return;
     }
-    lantern.projectFilm(width/height);
-    navigateAction('projection',fromGate);
+    lantern.projectFilm();
+    wallFilm.setPointerLocked(document.pointerLockElement===canvas);
     wallFilm.play(selected,atMachine);
-    freeFilmPointer();
   }
   const ui = createWorldUI(root, config, {
     onInteract: () => interactionAction(), onReset: () => resetAction(),
@@ -286,21 +283,11 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     const film=createWallFilm(root,{
       en,
       onPlayChange:()=>quietRoom(),
-      onReframe:()=>{
-        gallery.projectFilm(canvas!.clientWidth/canvas!.clientHeight);
-        navigateAction('projection');
-      },
-      onReturnFocus:()=>{stopProjectionRoute();canvas!.focus({preventScroll:true});},
+      onUnlock:()=>freeFilmPointer(),
+      onRequestLock:()=>requestFilmPointer(),
+      onReturnFocus:()=>canvas!.focus({preventScroll:true}),
       onStop:()=>gallery.endFilm?.(),
-      onProgramme:filmId=>{
-        const width=canvas!.clientWidth,height=canvas!.clientHeight;
-        if (!wallFilmFits(width,height,coarse)) {
-          if (ui.playCabinetFilm) ui.playCabinetFilm(filmId);
-          else ui.openCabinet('projector',filmId);
-          return;
-        }
-        ui.openCabinet('projector',filmId);
-      },
+      onProgramme:filmId=>ui.openCabinet('projector',filmId),
     });
     wallFilm=film;
     gallery.onRollUp?.(()=>film.stop());
@@ -369,11 +356,12 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     let aimed: Interaction | null = null, seatedAt: Interaction | null = null;
     const atKeyboard=()=>seatedAt?.id==='piano-seat';
     const byWindow=()=>seatedAt?.id==='pillow';
-    const handsFree=()=>atKeyboard()||byWindow()||!!wallFilm?.active();
+    const handsFree=()=>atKeyboard()||byWindow();
     let beforeReading:{yaw:number;pitch:number}|undefined;
     let pondAim: ReturnType<typeof findPondContact> = null, lastPondPick = -Infinity, wadingStride = 0;
     let seatReturn: THREE.Vector3 | null = null;
-    let restoreWalkingLock = false, lastSeatUnlock = -Infinity, relockOnTap = false;
+    let restoreWalkingLock = false, lastSeatUnlock = -Infinity, lastFilmUnlock = -Infinity, relockOnTap = false;
+    let blurTimer=0;
     let selectedId: string | null = null, selectedUntil = 0;
     let elapsed = 0, landscapeTime = 0, walked = 0, interactionTimer = 0;
     let lastVaultCheck = -1;
@@ -640,8 +628,8 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       if (thumbId !== null && stick.hasPointerCapture(thumbId)) stick.releasePointerCapture(thumbId);
       stickThumb.style.transform = 'translate(-50%, -50%)';
     }
-    stopProjectionRoute=()=>{if(destination?.id==='projection')cancelRoute();};
-    freeFilmPointer=()=>{clearPointer();dragLook=true;pointerLock.cancel();unlock();syncInputMode();};
+    freeFilmPointer=()=>{clearMovement();clearPointer();dragLook=true;pointerLock.cancel();unlock();syncInputMode();};
+    requestFilmPointer=()=>requestLock();
     function cancelRoute() {
       if (route.length) edgeLookArmed = false;
       route = []; destination = null; navigateOnLanding = null;
@@ -704,7 +692,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       if(entryFilm){
         delete root.dataset.entryFilm;
         delete root.dataset.entryPath;
-        showFilmOnSilk(entryFilm,false,true);
+        showFilmOnSilk(entryFilm);
       } else if(entryPath){
         delete root.dataset.entryPath;
         navigateAction(entryPath, true);
@@ -1087,6 +1075,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       const locked = document.pointerLockElement === canvas;
       const wasLocked = hadPointerLock;
       hadPointerLock = locked;
+      wallFilm?.setPointerLocked?.(locked);
       if (locked) {
         if (mode === 'welcome') return;
         clearDrag(); clearPointer();
@@ -1097,12 +1086,14 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       } else {
         // Releasing the walking mouse at the stool must not cancel the
         // seated camera's turn from the cushion to the music rest.
-        if(handsFree()&&mode==='exploring')look.end('locked');
+        const screening=wallFilm?.active()??false;
+        if((handsFree()||screening)&&mode==='exploring')look.end('locked');
         else look.suspend();
         dragLook = true;
         if (wasLocked) relockOnTap = true;
         if (wasLocked && mode === 'exploring') {
-          if(handsFree())relockOnTap=false;
+          if(screening){relockOnTap=false;lastFilmUnlock=performance.now();}
+          else if(handsFree())relockOnTap=false;
           else if (seatedAt && !immersive.checked) lastSeatUnlock = performance.now();
           else pause();
         }
@@ -1251,7 +1242,8 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       }
       if (event.code === 'KeyH' && mode === 'exploring' && !hint.hidden) { hint.hidden = true; return; }
       if (ui.isOpen() || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (wallFilm?.active() && wallFilm.handleKey(event)) return;
+      if (wallFilm?.active() && (wallFilm.handleKey(event) ||
+        (event.code==='Escape'&&performance.now()-lastFilmUnlock<250))) return;
       if (event.code === 'Escape' && mode === 'exploring' && seatedAt && !immersive.checked && (document.pointerLockElement === canvas || performance.now() - lastSeatUnlock < 180)) {
         if (document.pointerLockElement === canvas) unlock();
         return;
@@ -1279,15 +1271,33 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       keys.delete(event.code);
       if(atKeyboard()&&mode==='exploring')gallery.stool.type(event);
     }, { signal });
-    window.addEventListener('blur', () => { clearMovement(); if (mode === 'exploring') pause(); }, { signal });
+    window.addEventListener('blur', () => {
+      clearMovement();
+      if(mode!=='exploring')return;
+      if(!wallFilm?.active()){pause();return;}
+      // Clicking a control inside a cross-origin iframe also blurs our
+      // window. Let focus settle; don't pause the courtyard or unmount it.
+      window.clearTimeout(blurTimer);
+      blurTimer=window.setTimeout(()=>{
+        if(!alive||mode!=='exploring'||!wallFilm?.active()||wallFilm.hasFrameFocus())return;
+        if(document.hidden||!document.hasFocus())freeFilmPointer();
+      },0);
+    }, { signal });
     document.addEventListener('visibilitychange', () => {
       clearMovement();
-      if (document.hidden) { save(); if (mode === 'exploring') pause(); }
+      if (document.hidden) {
+        save();
+        if (mode === 'exploring') {
+          if (wallFilm?.active()) freeFilmPointer(); else pause();
+        }
+      }
       else requestFrame();
       previousFrame = performance.now();
     }, { signal });
     suspendAction = () => {
-      save(); clearMovement(); pause(); ambience.setHidden(true);
+      save(); clearMovement();
+      if(wallFilm?.active())freeFilmPointer();else pause();
+      ambience.setHidden(true);
     };
     resumeAction = () => {
       clearMovement(); previousFrame = performance.now(); lastRender = 0;
@@ -1313,7 +1323,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       shaderFailed = true; console.error('Mountain study material could not compile:', gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment));
     };
     stopWorld = () => {
-      save(); window.clearTimeout(interactionTimer); window.clearTimeout(introTimer); window.clearTimeout(hintTimer); cancelAnimationFrame(frame);
+      save(); window.clearTimeout(interactionTimer); window.clearTimeout(introTimer); window.clearTimeout(hintTimer); window.clearTimeout(blurTimer); cancelAnimationFrame(frame);
       wallFilm?.stop();
       pointerLock.cancel(); look.suspend(); clearMovement(); unlock();
     };
@@ -1493,7 +1503,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       tray.update(camera.position);
       west.update(camera.position,delta,motionPreference.matches);
       gallery.update(landscapeTime, camera.position, lighting.night, motionPreference.matches);
-      if (wallFilm?.active() && destination?.id!=='projection' && Math.hypot(camera.position.x - LANTERN_HOUSE.x, camera.position.z - LANTERN_HOUSE.z) > 12) wallFilm.stop();
+      if (wallFilm?.active() && Math.hypot(camera.position.x - LANTERN_HOUSE.x, camera.position.z - LANTERN_HOUSE.z) > 12) wallFilm.stop();
       wallFilm?.update(camera, canvas!.clientWidth, canvas!.clientHeight, gallery.screenReady?.() ?? false, pointerLock.active);
       backdrop.update(landscapeTime);
       const highlighted = elapsed < selectedUntil ? selectedId : mode === 'exploring' ? aimed?.id ?? null : null;

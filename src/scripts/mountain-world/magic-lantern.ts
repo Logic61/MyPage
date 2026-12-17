@@ -313,14 +313,13 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
     printOnSilk({image},sheet);
     printed=true;shutter=.12;turn=crank+Math.PI*2;
   }
-  function projectFilm(aspect:number){
+  function projectFilm(){
     filmMode=true;
     touched=goal=true;
     turn+=Math.PI*2;
     shutter=1;
     ++revision;
     prepared=undefined;
-    placeViewer(aspect);
   }
   function endFilm(){ filmMode=false; }
   function screenReady(){ return clothPos>.82&&goal; }

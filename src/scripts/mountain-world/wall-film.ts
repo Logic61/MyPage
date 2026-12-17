@@ -10,7 +10,8 @@ export interface WallFilmOptions {
   onPlayChange?: (active: boolean) => void;
   onProgramme?: (filmId: string) => void;
   onStop?: () => void;
-  onReframe?: () => void;
+  onUnlock?: () => void;
+  onRequestLock?: () => void;
   onReturnFocus?: () => void;
 }
 
@@ -32,20 +33,6 @@ const PLANE_CORNERS: readonly Point[] = [
   { x: PLANE_WIDTH, y: PLANE_HEIGHT },
   { x: 0, y: PLANE_HEIGHT },
 ];
-
-/** Whether the wall film stays legible enough to replace a cabinet player. */
-export function wallFilmFits(width: number, height: number, coarse: boolean) {
-  const viewWidth = typeof window !== 'undefined' && Number.isFinite(window.innerWidth) && window.innerWidth > 0
-    ? window.innerWidth : width;
-  if (viewWidth < 640 || width < 1 || height < 1) return false;
-  const aspect = width / height;
-  // The viewing station stands 2.828 m from the silk in landscape and
-  // 6.374 m back in portrait (see magic-lantern.ts).
-  const distance = aspect < 1.12 ? 6.374 : 2.828;
-  const fov = (coarse ? 72 : 67) * Math.PI / 180;
-  const projected = 3.44 * (height / (2 * Math.tan(fov / 2))) / distance;
-  return projected >= 300;
-}
 
 function projectCorner(camera: PerspectiveCamera, corner: readonly [number, number, number], width: number, height: number): Point | null {
   const view = camera.matrixWorldInverse.elements, lens = camera.projectionMatrix.elements;
@@ -114,10 +101,10 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
   let title: HTMLElement | undefined;
   let meta: HTMLElement | undefined;
   let watchLink: HTMLAnchorElement | undefined;
-  let shown = false, wide = false, narrow = false, viewReady = false;
-  let startedAtMachine = false;
-  let sizeButton: HTMLButtonElement | undefined, aimButton: HTMLButtonElement | undefined;
-  let interactive: boolean | null = null;
+  let shown = false, wide = false, viewReady = false, readable = false;
+  let controls = false, pointerLocked = false;
+  let sizeButton: HTMLButtonElement | undefined, pauseButton: HTMLButtonElement | undefined, lockButton: HTMLButtonElement | undefined;
+  let controlHint: HTMLElement | undefined;
 
   function destroyFrame() {
     if (!frame) return;
@@ -134,6 +121,7 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     const next = document.createElement('iframe');
     next.className = 'wall-film-frame';
     next.title = en ? film.en : film.title;
+    next.tabIndex = pointerLocked ? -1 : 0;
     next.allowFullscreen = true;
     next.setAttribute('allowfullscreen', '');
     next.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
@@ -155,13 +143,15 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     if (watchLink) watchLink.href = watch(current.id);
   }
 
+  function select(id: string) { current = recordings.find(film => film.id === id) ?? current; }
+
   function step(direction: number) {
     if (!active) return;
     const at = recordings.findIndex(film => film.id === current.id);
     const next = recordings[(at + direction + recordings.length) % recordings.length];
     if (!next || next.id === current.id) return;
     current = next;
-    mountFrame();
+    mountFrame(true);
     syncBar();
   }
 
@@ -221,13 +211,27 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     sizeButton.type = 'button';
     sizeButton.dataset.wallFilmSize = '';
     sizeButton.setAttribute('aria-keyshortcuts', 'Z');
-    aimButton = document.createElement('button');
-    aimButton.type = 'button';
-    aimButton.dataset.wallFilmAim = '';
-    aimButton.textContent = en ? 'Face screen' : '对正绢幕';
-    aimButton.hidden = true;
-    actions.append(aimButton, sizeButton, programme, watchLink, stopButton);
-    bar.append(now, actions);
+    pauseButton = document.createElement('button');
+    pauseButton.type = 'button';
+    pauseButton.dataset.wallFilmPause = '';
+    pauseButton.textContent = en ? 'Pause / play…' : '暂停／继续…';
+    pauseButton.setAttribute('aria-keyshortcuts', 'K');
+    pauseButton.setAttribute('aria-expanded', 'false');
+    pauseButton.setAttribute('aria-controls', 'wall-film-control-hint');
+    lockButton = document.createElement('button');
+    lockButton.type = 'button';
+    lockButton.dataset.wallFilmLock = '';
+    lockButton.setAttribute('aria-keyshortcuts', 'L');
+    controlHint = document.createElement('small');
+    controlHint.id = 'wall-film-control-hint';
+    controlHint.className = 'wall-film-hint';
+    controlHint.setAttribute('role','status');
+    controlHint.hidden = true;
+    controlHint.textContent = en
+      ? 'Use Pause or Play at the lower left of the video. Choose Resume exploring to lock the mouse again.'
+      : '用播放器左下角的暂停／播放键。点「继续游览」可重新锁定鼠标。';
+    actions.append(pauseButton, lockButton, sizeButton, programme, watchLink, stopButton);
+    bar.append(now, actions, controlHint);
 
     const { signal } = listeners;
     prev.addEventListener('click', () => step(-1), { signal });
@@ -237,10 +241,12 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
       stop();
       options.onProgramme?.(id);
     }, { signal });
-    sizeButton.addEventListener('click', () => setWide(!wide), { signal });
-    aimButton.addEventListener('click', () => options.onReframe?.(), { signal });
+    sizeButton.addEventListener('click', toggleWide, { signal });
+    pauseButton.addEventListener('click', toggleControls, { signal });
+    lockButton.addEventListener('click', returnToWalk, { signal });
     stopButton.addEventListener('click', () => stop(true), { signal });
     root.append(layer, bar);
+    syncPointer();
   }
 
   function setShown(visible: boolean) {
@@ -257,38 +263,95 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
       sizeButton.textContent = wide ? (en ? 'Silk view' : '还原绢幕') : (en ? 'Enlarge' : '放大');
       sizeButton.setAttribute('aria-pressed', String(wide));
     }
-    if (aimButton) aimButton.hidden = wide || viewReady;
     setShown(wide || viewReady);
   }
 
-  function setViewReady(ready: boolean) {
+  function setViewReady(ready: boolean, usable=false) {
     viewReady = ready;
-    if (aimButton) aimButton.hidden = wide || ready;
+    readable = usable;
     setShown(wide || ready);
+  }
+
+  function syncPointer() {
+    if (screen) screen.style.pointerEvents = pointerLocked ? 'none' : 'auto';
+    if (frame) frame.tabIndex = pointerLocked ? -1 : 0;
+    if (lockButton) {
+      lockButton.textContent = pointerLocked ? (en ? 'Mouse locked' : '鼠标已锁定') : (en ? 'Resume exploring [L]' : '继续游览 [L]');
+      lockButton.setAttribute('aria-pressed', String(pointerLocked));
+    }
+  }
+
+  function setPointerLocked(locked: boolean) {
+    if (pointerLocked === locked) return;
+    pointerLocked = locked;
+    syncPointer();
+    if (locked) closeControls();
+  }
+
+  function setControls(value: boolean) {
+    controls = value;
+    root.toggleAttribute('data-wall-film-controls', active && controls);
+    if (controlHint) controlHint.hidden = !controls;
+    pauseButton?.setAttribute('aria-expanded', String(controls));
+  }
+
+  function closeControls() {
+    setControls(false);
+    setWide(false);
+  }
+
+  function toggleControls() {
+    if (controls) {
+      closeControls();
+      options.onReturnFocus?.();
+      return;
+    }
+    setControls(true);
+    // For this VOD iframe Bilibili owns pause/play. When the silk is too
+    // small, expose its native controls in the same, enlarged iframe.
+    if (!readable) setWide(true);
+    options.onUnlock?.();
+    pauseButton?.focus({preventScroll:true});
+  }
+
+  function toggleWide() {
+    if (wide) {closeControls();options.onReturnFocus?.();return;}
+    setWide(true);
+    options.onUnlock?.();
+  }
+
+  function returnToWalk() {
+    closeControls();
+    options.onReturnFocus?.();
+    if (!pointerLocked) options.onRequestLock?.();
   }
 
   function handleKey(event: KeyboardEvent) {
     if (!active || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return false;
     if (event.code === 'Escape') {
-      if (wide) { setWide(false); sizeButton?.focus({ preventScroll: true }); }
-      else stop(true);
+      if (wide || controls) { closeControls(); options.onReturnFocus?.(); }
+      else if (pointerLocked) options.onUnlock?.();
+      else return false;
+    } else if (event.code === 'KeyK') {
+      if (!event.repeat) toggleControls();
+    } else if (event.code === 'KeyL') {
+      if (!event.repeat) returnToWalk();
     } else if (event.code === 'KeyZ') {
-      if (!event.repeat) setWide(!wide);
+      if (!event.repeat) toggleWide();
     } else if (bar?.contains(document.activeElement) && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) {
       if (!event.repeat) step(event.code === 'ArrowLeft' ? -1 : 1);
-    } else if (!(wide && /^(Key[WASDE]|Space|Arrow)/.test(event.code) && !(event.target instanceof HTMLButtonElement))) return false;
+    } else if (!((wide || controls) && /^(Key[WASDE]|Space|Arrow)/.test(event.code) && !(event.target instanceof HTMLButtonElement))) return false;
     event.preventDefault();
     return true;
   }
 
-  function play(id: string, atMachine = false) {
+  function play(id: string, tryAutoplay = false) {
     ensureDom();
     const chosen = recordings.find(film => film.id === id) ?? current;
     const first = !active;
     const changed = chosen.id !== current.id;
     current = chosen;
-    startedAtMachine = atMachine;
-    if (first || changed || !frame) mountFrame(atMachine);
+    if (first || changed || !frame) mountFrame(tryAutoplay);
     syncBar();
     if (bar) bar.hidden = false;
     if (first) {
@@ -296,7 +359,7 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
       root.setAttribute('data-wall-film', '');
       setWide(false);
       options.onPlayChange?.(true);
-      sizeButton?.focus({ preventScroll: true });
+      setControls(false);
     }
   }
 
@@ -306,9 +369,9 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     destroyFrame();
     screen?.replaceChildren();
     viewReady = false;
-    narrow = false;
+    readable = false;
     root.removeAttribute('data-wall-film');
-    setWide(false);
+    closeControls();
     if (bar) bar.hidden = true;
     if (wasActive) {
       options.onPlayChange?.(false);
@@ -319,15 +382,8 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
 
   function update(camera: PerspectiveCamera, width: number, height: number, screenReady: boolean, pointerLocked: boolean) {
     if (!layer || !screen) return;
-    const unlockPointer = !pointerLocked;
-    if (interactive !== unlockPointer) {
-      interactive = unlockPointer;
-      screen.style.pointerEvents = unlockPointer ? 'auto' : 'none';
-    }
+    setPointerLocked(pointerLocked);
     if (!active) return;
-    const cramped = width < 640 || height < 320 || width / height < 1.05;
-    if (cramped && !narrow && !startedAtMachine) setWide(true);
-    narrow = cramped;
     if (wide) return;
     if (!screenReady || width < 2 || height < 2 || camera.position.z <= WALL_Z + 0.05) {
       setViewReady(false);
@@ -350,7 +406,9 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     if (!h) { setViewReady(false); return; }
     const transform = matrix3d(h);
     if (screen.style.transform !== transform) screen.style.transform = transform;
-    setViewReady(true);
+    const visibleWidth = Math.min(Math.max(...xs),width)-Math.max(Math.min(...xs),0);
+    const visibleHeight = Math.min(Math.max(...ys),height)-Math.max(Math.min(...ys),0);
+    setViewReady(true,visibleWidth>=260&&visibleHeight>=140);
   }
 
   function dispose() {
@@ -363,5 +421,6 @@ export function createWallFilm(root: HTMLElement, options: WallFilmOptions) {
     title = undefined; meta = undefined; watchLink = undefined;
   }
 
-  return { play, stop, handleKey, active: () => active, selectedFilm: () => current.id, update, dispose };
+  return { play, stop, select, handleKey, setPointerLocked, hasFrameFocus:()=>!!frame&&document.activeElement===frame,
+    active: () => active, selectedFilm: () => current.id, update, dispose };
 }

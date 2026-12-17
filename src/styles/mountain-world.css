@@ -559,3 +559,12 @@ dialog.mw-settings { position: fixed; inset: max(66px,10vh) max(16px,4vw) auto a
   .wall-film-actions { margin: 0; padding: 0; border-left: 0; flex-wrap: wrap; justify-content: center; }
   .mountain-world .wall-film-bar :is(button,a) { min-height: 44px; padding-inline: 6px; font-size: 13px; }
 }
+
+.wall-film-hint {
+  position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:min(83vw,37rem);white-space:normal;
+  padding:8px 12px;background:#162526f2;color:#f5e8c6;
+  box-shadow:0 5px 18px #080d0d60;font-size:13px;line-height:1.45;
+}
+.wall-film-hint[hidden] { display:none; }
+.wall-film-bar [data-wall-film-pause][aria-expanded="true"] { color:#ffe5a7;background:#e9c27e19; }
