@@ -198,6 +198,7 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
   }));
   mat.map=mat.emissiveMap=negative;
   let i=prints.length-1, goal=false,touched=false;
+  let plate=prints[i];
   let clothPos=-1,crank=0,turn=0,lastTime=-1,revision=0,selected=-1;
   let shutter=1,prepared:THREE.Texture|undefined,printed=false;
   let filmMode=false,rollUp:(()=>void)|undefined;
@@ -239,28 +240,37 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
     m.load(source.src,t=>{
       album.set(key,t);
       if(current===revision)prepared=t;
-    });
+    },false);
   }
   function toggle() { touched=true;goal=!goal;if(!goal){filmMode=false;rollUp?.();} }
+  function showPlate(){
+    if(plate&&options.showSlides)options.showSlides(plate.key+'/'+plate.index);
+    else toggle();
+  }
   const shade:Interaction={id:'silk',kind:'print',position:new V(X+1.873,floor+1.373,wallZ+.09),
     approach:new V(X+1.508,floor,wallZ+1.473),label:'放下绢幕',labelEn:'Lower the blind',radius:3.05,
-    meshes:[housing,weight,cloth],activate:toggle};
+    meshes:[housing,weight],activate:toggle};
+  // The brass pull still raises the blind. The picture itself is a much
+  // larger target, reachable even from the other side of the projector.
+  const picture:Interaction={...shade,id:'silk-picture',position:new V(X,floor+1.773,z+.015),
+    meshes:[cloth],radius:6.8,activate:()=>{if(goal)showPlate();else toggle();}};
   const carousel:Interaction={id:'slides',kind:'instrument',position:new V(X+.537,floor+top+.185,deskZ+.214),
     approach:new V(X+.61,floor,deskZ+1.451),label:'转动幻灯片匣',labelEn:'Turn the slide carrier',radius:2.21,
     meshes:[tray,arm],activate:()=>{
       touched=true;
       if(goal&&prints.length)i=(i+1)%prints.length;
+      plate=prints[i];
       turn+=Math.PI*2;goal=true;
     }};
   furniture.interactions.push({
     id:'projector',kind:'instrument',position:new V(X,floor+top+.33,deskZ+.188),approach,
     label:'翻开映影录',labelEn:'Open the film programme',meshes:[desk],radius:2.664,
     activate:()=>open('projector')
-  },carousel,shade);
+  },carousel,shade,picture);
   // A viewing position, separate from the crank and the roller. In portrait
   // the visitor needs to step further back to see the two edges of the silk.
   const projection:Interaction={...shade,id:'projection',label:'照影轩的绢幕',labelEn:'the silk screen',
-    position:new V(X,floor+1.79,wallZ),approach:new V(X,floor,deskZ-1.252)};
+    activate:showPlate,position:new V(X,floor+1.79,wallZ),approach:new V(X,floor,deskZ-1.252)};
   function placeViewer(aspect:number){
     const at=projection.approach!;
     const side=aspect<1.12;
@@ -275,9 +285,10 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
     ++revision;
     prepared=undefined;
     touched=goal=true;
+    plate=sheet;
     i=selected=prints.findIndex(p=>p.key===sheet.key);
     printOnSilk({image},sheet);
-    printed=true;shutter=.12;turn+=Math.PI*2;
+    printed=true;shutter=.12;turn=crank+Math.PI*2;
   }
   function projectFilm(aspect:number){
     filmMode=true;
@@ -333,8 +344,35 @@ export function buildLantern(parent:THREE.Group,m:Finishes,options:LanternOption
     ember.emissiveIntensity=.36+.29*night+.6*lit+(reduced?0:.028*Math.sin(time*3.5));
     shade.label=goal?'卷起绢幕，望山':'放下绢幕';
     shade.labelEn=goal?'Roll up the blind':'Lower the blind';
+    picture.label=goal?'放映相片':shade.label;
+    picture.labelEn=goal?'View the slides':shade.labelEn;
     carousel.label=goal?'换一张幻灯片':'点亮幻灯';
     carousel.labelEn=goal?'Next slide':'Light the lantern';
   }
-  return {update,project,projectFilm,projection,screenReady,endFilm,onRollUp};
+  // Frame the actual window beneath a DOM image or cross-origin player.
+  // Only paint on entry and resize. The visitor's pose, last negative and
+  // hand crank stay put, and an active film never needs a WebGL texture.
+  function frame(camera:THREE.PerspectiveCamera,width:number,height:number,render:()=>void){
+    if(!(width>0&&height>0))return render();
+    const {fov}=camera,eye=camera.position.clone(),rotation=camera.quaternion.clone();
+    const old={scale:cloth.scale.y,top:cloth.position.y,bottom:weight.position.y,
+      tint:mat.color.clone(),light:mat.emissiveIntensity,rays:rays.visible};
+    try{
+      const distance=2.80;
+      camera.position.set(X,y-1.055,z+.015+distance);
+      camera.rotation.set(0,0,0);
+      // A 3.43 m wide image leaves a little unlit silk on either side.
+      camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(3.43*height/(2*distance*width)));
+      camera.updateProjectionMatrix();camera.updateMatrixWorld();
+      cloth.scale.y=1;cloth.position.y=y-1.055;weight.position.y=y-2.11;
+      mat.color.setHex(0x1c1610);mat.emissiveIntensity=0;rays.visible=false;
+      render();
+    }finally{
+      camera.position.copy(eye);camera.quaternion.copy(rotation);camera.fov=fov;
+      camera.updateProjectionMatrix();camera.updateMatrixWorld();
+      cloth.scale.y=old.scale;cloth.position.y=old.top;weight.position.y=old.bottom;
+      mat.color.copy(old.tint);mat.emissiveIntensity=old.light;rays.visible=old.rays;
+    }
+  }
+  return {update,project,projectFilm,projection,frame,screenReady,endFilm,onRollUp};
 }

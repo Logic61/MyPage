@@ -113,8 +113,8 @@ export function lanternFinishes(library:SurfaceLibrary, base:string) {
     m.customProgramCacheKey=()=>key+'/illuminated-deck/'+(m===gold?'brass':m===patina?'patina':
       m===wood||m===red||m===ebony?'timber':'plain');
   }
-  function load(src:string, ready:(t:THREE.Texture)=>void) {
-    void library.print(src).then(t=>{
+  function load(src:string, ready:(t:THREE.Texture)=>void, flipY = true) {
+    void library.print(src, flipY).then(t=>{
       if(disposed){t.dispose();return;}
       t.anisotropy=4;t.colorSpace=THREE.SRGBColorSpace;ready(image(t));
     }).catch(()=>{ /* textured paper/wood remains available */ });
