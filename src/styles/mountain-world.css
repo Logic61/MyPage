@@ -578,3 +578,14 @@ dialog.mw-settings { position: fixed; inset: max(66px,10vh) max(16px,4vw) auto a
   content:"⇧ ♯";font:600 12px/1.3 var(--font-sans,sans-serif);color:#f8d391;
   border:1px solid currentColor;padding:3px 5px;margin-inline-end:2px
 }
+
+.mw-score-library{
+  position:absolute;z-index:5;bottom:max(16px,env(safe-area-inset-bottom));right:calc(50% + 87px);
+  display:flex;align-items:center;gap:.45rem;padding:.38rem .72rem;min-height:44px;
+  color:#f1e5c6;background:#223833ed;border:1px solid #ab9468;border-radius:2px;letter-spacing:.1em
+}
+.mw-score-library svg{width:19px;height:19px}
+.mw-score-library[hidden],.mountain-world:not([data-pianist=true][data-mode=exploring]) .mw-score-library{display:none}
+@media(max-width:480px){
+  .mw-score-library{right:calc(50% + 71px);padding-inline:.58rem;letter-spacing:.02em;font-size:.88rem}
+}

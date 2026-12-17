@@ -171,9 +171,9 @@ export function buildPiano(parent:THREE.Group, m:Finishes, options:LanternOption
       get labelEn(){return roll?.playing?'Stop the roll':roll?.present?'Play your roll':'Write a piano roll'},
       activate:()=>{if(roll?.present)roll.listen();else open('piano','paper');}},
     {id:'etude',kind:'print',position:new V(originX-.229,floor+1.019,originZ+.115),approach:approach.clone(),
-      get label(){return roll?.virginal?(roll.playing?'暂歇':'听巴赫的前奏曲'):'翻看琴谱 · 肖邦与莫扎特';},
-      get labelEn(){return roll?.virginal?(roll.playing?'Pause':'Play Bach’s Prelude'):'Open the scores · Chopin & Mozart';},
-      meshes:[score,virginal.lid],radius:2.38,activate:()=>roll?.virginal?roll.recital():open('etude')}
+      get label(){return roll?.virginal?(roll.playing?'暂歇':'听巴赫的前奏曲'):'打开曲库';},
+      get labelEn(){return roll?.virginal?(roll.playing?'Pause':'Play Bach’s Prelude'):'Open the score library';},
+      meshes:[score,virginal.lid],radius:2.38,activate:()=>roll?.virginal?roll.recital():open('piano','library')}
   );
   let leftPage=0, moving=false, primed=false;
   const sheets=new Map<number,THREE.Texture>();
@@ -188,6 +188,8 @@ export function buildPiano(parent:THREE.Group, m:Finishes, options:LanternOption
     book.visible=near;
     if(roll?.playing&&(eye.x<originX-9||eye.z>plan.z+plan.halfZ+.35))roll.stop();
     const sounding=!!roll?.playing&&!reduced;
+    const demo=roll?.demo?.active()&&!reduced?roll.demo.pressed:undefined;
+    const strikes=demo??(sounding?roll?.pressed:undefined);
     if(!primed&&roll?.present&&(eye.x-originX)**2+(eye.z-originZ)**2<5.2**2){
       primed=true;roll.prepare();
     }
@@ -197,8 +199,8 @@ export function buildPiano(parent:THREE.Group, m:Finishes, options:LanternOption
       ivory.emissiveIntensity=.105+night*.126;
       if(!changed)spool.update(sounding);
     }
-    if(((sounding||hand)&&!changed)||moving)press(sounding&&!changed?roll?.pressed:undefined,hand);
-    moving=(sounding||!!hand)&&!changed;
+    if(((strikes||hand)&&!changed)||moving)press(!changed?strikes:undefined,hand);
+    moving=(!!strikes||!!hand)&&!changed;
     if(!near||changed)return;
     const opening=2*Math.floor(((roll?.sheet??1)-1)/2)+1;
     if(opening===leftPage)return;

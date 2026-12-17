@@ -418,6 +418,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     root.querySelector('[data-impression-frame]')?.addEventListener('click',()=>postcards.open(true),{signal});
     const immersive = root.querySelector<HTMLInputElement>('[data-world-immersive]')!;
     const standButton = root.querySelector<HTMLButtonElement>('[data-world-stand]');
+    const scoreButton = root.querySelector<HTMLButtonElement>('[data-world-score-library]');
     const scopeButton = root.querySelector<HTMLButtonElement>('[data-world-scope]');
     const wideAngle = camera.fov;
     let zoom = 1, magnified = false;
@@ -758,6 +759,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
       if(atKeyboard()){
         gallery.stool.clear(canvas!);
         delete root.dataset.pianist;
+        if(scoreButton)scoreButton.hidden=true;
         standButton?.setAttribute('aria-keyshortcuts','E');
         const label=standButton?.querySelector('kbd');if(label)label.textContent='E';
         scopeButton?.setAttribute('aria-keyshortcuts','Z');
@@ -891,6 +893,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
         }
         if(atKeyboard()){
           root.dataset.pianist='true';
+          if(scoreButton)scoreButton.hidden=false;
           standButton?.setAttribute('aria-keyshortcuts','Escape');
           const label=standButton?.querySelector('kbd');if(label)label.textContent='Esc';
           scopeButton?.setAttribute('aria-keyshortcuts','Space');
@@ -1097,6 +1100,9 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     standButton?.addEventListener('click', () => {
       if (mode === 'exploring' && seatedAt) { standUp(true); canvas!.focus({ preventScroll: true }); }
     }, { signal });
+    scoreButton?.addEventListener('click',()=>{
+      if(mode==='exploring'&&atKeyboard()&&!settings.open&&!ui.isOpen())ui.openCabinet('piano','library');
+    },{signal});
     immersive.addEventListener('change', () => {
       syncGuideVisibility(); savePreferences();
       if (mode === 'exploring') canvas!.focus({ preventScroll: true });

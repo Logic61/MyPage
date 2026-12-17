@@ -2,6 +2,7 @@ import { pianoInput, pianoPitch, pianoLabel } from './piano-map';
 import { studies, type PianoStudy } from './piano-library';
 import { MIDI_MAX_BYTES, parseMidiPractice, midiPracticeBars } from './midi-import';
 import { createStarBook } from './star-book';
+import { pianoDemo } from './piano-demo';
 import { makeRollDesk } from './roll-desk';
 import { describe, makeKeyBank } from './keybank';
 
@@ -15,14 +16,14 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
   const field=<T extends HTMLElement>(name:string)=>panel.querySelector<T>('[data-keys-'+name+']')!;
   const bed=field('bed'), status=field('status'), sustain=field('pedal');
   const volume=field<HTMLInputElement>('volume'),down=field<HTMLButtonElement>('down'),up=field<HTMLButtonElement>('up');
-  const dream=field('dream'),ordinary=field('programme'),etching=field<HTMLImageElement>('print');
+  const dream=field('dream'),free=field('programme'),etching=field<HTMLImageElement>('print');
   const timbres=Array.from(panel.querySelectorAll<HTMLButtonElement>('[data-voice]'));
   const bank=makeKeyBank(base,signal);
-  const guide=field('guide'),stars=field('stars'),books=field('books'),catalog=field('catalog'),instrument=field('instrument');
+  const guide=field('guide'),stars=field('stars'),catalog=field('catalog'),instrument=field('instrument');
   const plainGuide=en?'Z X C V B N M · A S D F G H J · Q W E R T Y U I O P · hold Shift for black keys':
     'Z X C V B N M · A S D F G H J · Q W E R T Y U I O P · 按住 Shift 弹黑键';
   const input=pianoInput();
-  const starBook=createStarBook(stars,en,signal,()=>{if(picked)layout(true);});
+  const starBook=createStarBook(stars,base,en,signal,()=>{if(picked){layout(true);configureDemo();}});
   let programme=false,dreamFirst=60,picked:PianoStudy|undefined,studyFirst=60,shownAs='';
   const anchor=()=>picked?studyFirst:programme?dreamFirst:first;
   function shiftDisplay(on:boolean){bed.toggleAttribute('data-shift',on);}
@@ -33,7 +34,9 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
   let audio:AudioContext|undefined, output:GainNode|undefined, compressor:DynamicsCompressorNode|undefined;
   let lastWidth=0, range=0;
   const keys=new Map<number,HTMLButtonElement>(), held=new Map<string,{pitch:number;voice:Voice|null}>();
-  const voices=new Set<Voice>(),sustained=new Set<Voice>();
+  const voices=new Set<Voice>(),sustained=new Set<Voice>(),demoVoices=new Set<Voice>();
+  const demoPressed=new Float32Array(109);
+  let demoOn=false,demoBytes:ArrayBuffer|undefined;
   try{
     const saved=JSON.parse(localStorage.getItem(stateKey)||'{}');
     if(Number.isFinite(saved.gain))volume.value=String(clamp(saved.gain,0,100));
@@ -95,7 +98,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     let count=voice.sources.length;
     for(const n of voice.sources)n.onended=()=>{
       n.disconnect();if(--count)return;
-      env.disconnect();voices.delete(voice);sustained.delete(voice);
+      env.disconnect();voices.delete(voice);sustained.delete(voice);demoVoices.delete(voice);
     };
     return voice;
   }
@@ -218,8 +221,48 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
       }
     },
     onEcho,
+    demo:{pressed:demoPressed,active:()=>demoOn},
   });
-  function release(){input.clear();shiftDisplay(false);stand();rolls.pause();releaseKeys();}
+  const demo=pianoDemo(panel.querySelector<HTMLElement>('[data-piano-demo]')!,base,en,signal,{
+    clock:()=>audio?.currentTime??0,
+    async start(){
+      prepare();
+      if(!audio)return false;
+      try{if(audio.state!=='running')await audio.resume();}
+      catch{return false;}
+      return audio.state==='running';
+    },
+    stopRoll(){rolls.pause();},
+    sound(note,when,offset){
+      if(!audio)return;
+      const strength=.39+.59*note.velocity/127;
+      const voice=play(note.pitch,strength,when,false);
+      if(!voice)return;
+      demoVoices.add(voice);
+      const end=when+Math.max(.015,note.duration-offset);
+      voice.envelope.gain.setTargetAtTime(.0001,end,.06);
+      for(const node of voice.sources)node.stop(end+.44);
+    },
+    clear(){
+      for(const voice of demoVoices)stop(voice,.015);
+      demoVoices.clear();
+    },
+    keys(pressed){
+      demoPressed.set(pressed);
+      for(const [pitch,key] of keys)key.toggleAttribute('data-demo-lit',pressed[pitch]>0);
+    },
+    playing(on){demoOn=on;onEcho?.(on);},
+  });
+  function configureDemo(){
+    const piece=picked;
+    demo.set(piece?{
+      file:piece.midiFile,bytes:demoBytes,part:starBook.part,source:piece.demoSource,
+      title:piece.demoOnly||piece.demoSource?t('原谱演奏 · 完整双手 MIDI','Full score · both hands'):
+        piece.midiFile||demoBytes?t('自动演奏 · 完整 MIDI','Automatic demonstration · full MIDI'):t('示范 · 跟弹旋律','Demonstration · study melody'),
+      sourceName:t('MIDI 来源 · Mutopia','MIDI source · Mutopia')
+    }:undefined);
+  }
+  function release(){demo.release();input.clear();shiftDisplay(false);stand();rolls.pause();releaseKeys();}
   function layout(force=false) {
     if(!active)return;
     const width=bed.clientWidth;if(!width)return;
@@ -237,6 +280,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     // Keep the active phrase visible on touchscreens, and preserve the exact
     // pitch of imported MIDI when the visitor moves the computer keys.
     const from=clamp(origin-(range>24?12:0),min,Math.ceil((max-range)/12)*12);
+    if(picked)starBook.setPageSize(width<630?2:4);
     const phrase=picked?starBook.limits(shift):undefined;
     let start=from===24?21:from,end=Math.min(max,from+range);
     if(phrase&&!local){
@@ -265,6 +309,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
       const symbol=document.createElement('span');symbol.textContent=shortcut;
       key.append(symbol);
       if(pitch%12===0){const tag=document.createElement('small');tag.textContent=describe(pitch);key.append(tag);}
+      key.toggleAttribute('data-demo-lit',demoPressed[pitch]>0);
       bed.append(key);keys.set(pitch,key);
     }
     const label=describe(start)+' – '+describe(end);
@@ -345,7 +390,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     if(!on&&code==='Space'&&space){space=false;damp();return;}
     if(!on)return;
     if(code==='Escape'){release();return;}
-    if(picked&&(code==='ArrowRight'||code==='ArrowLeft')){
+    if(picked?.parts.length&&(code==='ArrowRight'||code==='ArrowLeft')){
       e.preventDefault();if(!e.repeat)starBook.turn(code==='ArrowRight'?1:-1);return;
     }
     if(code==='Space'){
@@ -357,12 +402,31 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     e.preventDefault();
     if(!e.repeat)strike(code,pitch);
   }
+  const tuneCards=Array.from(catalog.querySelectorAll<HTMLElement>('[data-score-card]'));
+  const filters=Array.from(catalog.querySelectorAll<HTMLButtonElement>('[data-score-filter]'));
+  const count=catalog.querySelector<HTMLOutputElement>('[data-score-count]')!;
+  for(const filter of filters)filter.addEventListener('click',()=>{
+    filters.forEach(btn=>btn.setAttribute('aria-pressed',String(btn===filter)));
+    let visible=0;
+    for(const card of tuneCards){
+      card.hidden=filter.dataset.scoreFilter!=='all'&&card.dataset.scoreCard!==filter.dataset.scoreFilter;
+      if(!card.hidden)visible++;
+    }
+    count.textContent=visible+' '+t('首',visible===1?'piece':'pieces');
+  },{signal});
+  const midiToggle=catalog.querySelector<HTMLButtonElement>('[data-score-import]')!;
+  const midiPanel=catalog.querySelector<HTMLElement>('[data-score-local]')!;
+  midiToggle.addEventListener('click',()=>{
+    midiPanel.hidden=!midiPanel.hidden;
+    midiToggle.setAttribute('aria-expanded',String(!midiPanel.hidden));
+    if(!midiPanel.hidden)file.focus({preventScroll:true});
+  },{signal});
   const file=panel.querySelector<HTMLInputElement>('[data-score-file]')!;
   const track=panel.querySelector<HTMLSelectElement>('[data-score-track]')!;
   const trackWrap=panel.querySelector<HTMLElement>('[data-score-track-wrap]')!;
   const practise=panel.querySelector<HTMLButtonElement>('[data-score-practise]')!;
   const statusLine=panel.querySelector<HTMLElement>('[data-score-error]')!;
-  let parsed:ReturnType<typeof parseMidiPractice>|undefined,fileName='',generation=0;
+  let parsed:ReturnType<typeof parseMidiPractice>|undefined,rawMidi:ArrayBuffer|undefined,fileName='',generation=0;
   function midiError(error:unknown){
     const code=(error as {code?:string}|undefined)?.code;
     const messages:Record<string,[string,string]>={
@@ -377,13 +441,13 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
   }
   file.addEventListener('change',async()=>{
     const current=++generation,chosen=file.files?.[0];
-    parsed=undefined;track.replaceChildren();trackWrap.hidden=practise.hidden=true;statusLine.textContent='';
+    parsed=undefined;rawMidi=undefined;track.replaceChildren();trackWrap.hidden=practise.hidden=true;statusLine.textContent='';
     if(!chosen)return;
     if(chosen.size>MIDI_MAX_BYTES){midiError({code:'size'});return;}
     try{
       const bytes=await chosen.arrayBuffer();
       if(current!==generation||signal.aborted)return;
-      parsed=parseMidiPractice(bytes);fileName=chosen.name.replace(/\.midi?$/i,'').slice(0,96);
+      parsed=parseMidiPractice(bytes);rawMidi=bytes;fileName=chosen.name.replace(/\.midi?$/i,'').slice(0,96);
       for(const [i,voice] of parsed.tracks.entries()){
         const option=document.createElement('option');option.value=String(i);
         option.textContent=(voice.name?voice.name.slice(0,90)+' · ':'')+t('轨道 ','Track ')+(voice.index+1)+t(' · 声道 ',' · Channel ')+(voice.channel+1);
@@ -397,7 +461,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     try{
       const part=midiPracticeBars(parsed.tracks[+track.value],parsed.ppqn);
       const title=fileName||'MIDI';
-      openPractice('midi',{id:'midi',title,titleEn:title,composer:'本地文件',composerEn:'Local file',parts:[{title:'旋律',titleEn:'Melody',...part}]});
+      openPractice('midi',{id:'midi',title,titleEn:title,composer:'本地文件',composerEn:'Local file',parts:[{title:'旋律',titleEn:'Melody',...part}]},rawMidi);
     }catch(error){midiError(error);}
   },{signal});
   window.addEventListener('keydown',keyboard,{signal,capture:true});
@@ -408,12 +472,14 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
   signal.addEventListener('abort',()=>{
     resize.disconnect();release();void audio?.close().catch(()=>{});audio=undefined;
   },{once:true});
-  function openPractice(kind:string,local?:PianoStudy){
+  function openPractice(kind:string,local?:PianoStudy,bytes?:ArrayBuffer){
+    demoBytes=bytes;
     const practice=local??studies.find(study=>study.id===kind);
-    const library=kind==='library';
     const fiction=kind==='dream';
+    const library=!practice&&!fiction&&kind!=='free'&&kind!=='paper';
     const keepFocus=panel.contains(document.activeElement);
-    active=!library;shownAs=local?'library':kind;
+    active=!library;shownAs=local||library?'library':kind;
+    panel.dataset.keyboardView=fiction?'dream':library?'library':practice?'study':'free';
     programme=fiction;picked=practice;
     if(picked) {
       studyFirst=60;starBook.set(picked);
@@ -424,13 +490,11 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
       }
     }
     catalog.hidden=!library;stars.hidden=!practice;
-    instrument.hidden=library;dream.hidden=!fiction;ordinary.hidden=fiction||!!practice||library;books.hidden=fiction;
-    field('library').setAttribute('aria-pressed',String(library||!!practice&&practice.id!=='mozart'));
-    field('chopin').setAttribute('aria-pressed',String(!fiction&&!practice&&!library));
-    field('mozart').setAttribute('aria-pressed',String(practice?.id==='mozart'));
+    stars.toggleAttribute('data-demo-only',!!practice?.demoOnly);configureDemo();
+    instrument.hidden=library;dream.hidden=!fiction;free.hidden=fiction||!!practice||library;
     if(fiction&&!etching.hasAttribute('src'))etching.src=base+'/world/music/huaxu.webp';
     timbre(fiction);layout(true);
-    if(keepFocus)(fiction?dream:practice?stars:library?catalog:ordinary).querySelector<HTMLElement>('h2')?.focus({preventScroll:true});
+    if(keepFocus)(fiction?dream:practice?stars:library?catalog:free).querySelector<HTMLElement>('h2')?.focus({preventScroll:true});
   }
   return {
     upright:rolls.mechanical,

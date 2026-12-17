@@ -1,5 +1,5 @@
 ---
-import { studies, popular } from '../scripts/mountain-world/piano-library';
+import { cards } from '../scripts/mountain-world/piano-library';
 import { Icon } from 'astro-icon/components';
 import { recordings, channel, watch } from '../data/recordings';
 import { postLink, type Library } from '../utils/collection';
@@ -19,6 +19,8 @@ const tabs=[['projector','映影录','Films'],['album','行旅册','Travels'],['
 const seed=catalogue.find('诗词/种子');
 const fiction=catalogue.find('小说/幻梦');
 const garden=trips.find(trip=>trip.key==='garden');
+const scoreOrder={easy:0,steady:1,advanced:2} as const;
+const shelf=cards.slice().sort((a,b)=>scoreOrder[a.difficulty]-scoreOrder[b.difficulty]);
 const original=(item:{original:boolean})=>item.original?' · 中文':'';
 const first=recordings[0];
 const serial=(n:number)=>String(n+1).padStart(2,'0');
@@ -151,8 +153,8 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
       </section>
       <section class="music-stand" data-leaf="score" hidden aria-label={t('革命练习曲全谱','Revolutionary Étude score')}>
         <header>
-          <button type="button" data-turn="piano">← {t('试琴','Piano')}</button>
-          <button type="button" data-turn="piano" data-focus="library">{t('换谱 · 曲库','Score library')}</button>
+          <button type="button" data-turn="piano" data-focus="library">← {t('曲库','Library')}</button>
+          <p>{t('革命练习曲','Revolutionary Étude')}</p>
           <a data-turn="projector" data-focus="BV1aHNB6gEMG" href={watch('BV1aHNB6gEMG')}>{t('练琴录像','Rehearsal')} →</a>
         </header>
         <div class="stand-desk" data-stand-desk>
@@ -175,59 +177,47 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
         </footer>
       </section>
       <section class="piano-room" data-leaf="piano" hidden aria-label={t('试琴','At the keyboard')}>
-        <nav class="piano-books" data-keys-books aria-label={t('选曲','Scores')}>
-          <button type="button" data-turn="piano" data-keys-chopin>{t('肖邦 · 革命练习曲','Chopin · Revolutionary Étude')}</button>
-          <button type="button" data-turn="piano" data-focus="mozart" data-keys-mozart>{t('莫扎特 · 小星星变奏曲','Mozart · Twinkle Variations')}</button>
-          <button type="button" data-turn="piano" data-focus="library" data-keys-library>{t('曲库','Library')}</button>
-        </nav>
-        <div class="piano-head" data-keys-programme>
-          <div class="piano-score">
-            <a data-turn="score" href={prefix+'/studio/#cabinet/score'} aria-label={t('查看整份乐谱','Open the complete score')}>
-              {[1,2].map(n=><img width="827" height="1170" alt="" data-music-sheet={base+'/world/music/chopin-'+n+'.webp'}/>)}
-            </a>
-          </div>
-          <div class="piano-programme">
-            <p>F. Chopin <i>·</i> Op. 10, No. 12</p>
-            <h2 tabindex="-1">{t('革命练习曲','Revolutionary Étude')}</h2>
-            {garden&&<blockquote>{garden.quote}<a href={garden.href} data-join-post={garden.id}>　{t('《骑行与园博苑》','Cycling to the gardens')}{original(garden)}</a></blockquote>}
-            <div class="piano-links"><a data-turn="score" href={prefix+'/studio/#cabinet/score'}>{t('展开全谱','Score')} →</a>
-              <a href={watch('BV1aHNB6gEMG')} data-turn="projector" data-focus="BV1aHNB6gEMG">{t('看练琴录像','Watch the rehearsal')} →</a>
-              {fiction&&<a data-turn="piano" data-focus="dream" href={prefix+'/studio/#cabinet/piano/dream'}>{t('翻开《幻梦》','Phantom Dream')} →</a>}
-            </div>
-          </div>
-        </div>
+        <section class="piano-free" data-keys-programme hidden>
+          <a data-turn="piano" data-focus="library" href={prefix+'/studio/#cabinet/piano'}>← {t('曲库','Library')}</a>
+          <h2 tabindex="-1">{t('自由弹奏','Free play')}</h2>
+          <p>{t('Z、A、Q 分别起于 C3、中央 C、C5。按住 Shift 弹黑键。','Z, A and Q begin at C3, middle C and C5. Hold Shift for the black keys.')}</p>
+        </section>
         <section class="score-catalog" data-keys-catalog hidden>
-          <header><h2 tabindex="-1">{t('琴谱架','The score library')}</h2>
-            <p>{t('古典跟弹、纸本全谱，或带上自己的 MIDI。','Practise a classic, read a facsimile, or bring your own MIDI.')}</p>
+          <header class="score-shelf-head">
+            <div><p class="score-overline">{t('照影轩 · 琴谱','LANTERN HOUSE · SCORES')}</p>
+              <h2 tabindex="-1">{t('曲库','Score library')}</h2></div>
+            <div class="score-shelf-actions">
+              <button type="button" data-turn="piano" data-focus="free">{t('自由弹奏','Free play')} →</button>
+              <button type="button" data-score-import aria-controls="score-import" aria-expanded="false">{t('导入 MIDI','Import MIDI')} ↑</button>
+            </div>
           </header>
-          <div class="score-groups">
-            <section>
-              <h3>{t('古典 · 站内琴谱','Classical · In this studio')}</h3>
-              <ul>
-                <li><button type="button" data-turn="score"><span>{t('革命练习曲','Revolutionary Étude')}</span><small>{t('肖邦 · 六页全谱','Chopin · Full score')} →</small></button></li>
-                {studies.map(piece=><li><button type="button" data-turn="piano" data-focus={piece.id}><span>{t(piece.title,piece.titleEn)}</span><small>{t(piece.composer,piece.composerEn??piece.composer)} · {t('跟弹','Practise')} →</small></button></li>)}
-              </ul>
-            </section>
-            <section>
-              <h3>{t('流行 · 外部琴谱与原曲','Popular · External scores and recordings')}</h3>
-              <ul>
-                {popular.map(item=><li><span>{'titleEn' in item?t(item.title,item.titleEn):item.title} <small>{item.artist}</small></span>
-                  <small>
-                    {'score' in item&&<a href={item.score} target="_blank" rel="noopener noreferrer">{t('外站选购','Buy score')} · {item.label} ↗</a>}
-                    {'listen' in item&&<a href={item.listen} target="_blank" rel="noopener noreferrer">{t('试听','Listen')} ↗</a>}
-                  </small>
-                </li>)}
-              </ul>
-            </section>
-          </div>
-          <section class="score-import">
-            <h3>{t('本地 MIDI','Local MIDI')}</h3>
-            <p>{t('只在本机读文件，不上传。选一条旋律声部；不还原和弦或伴奏。','Files stay on your device. Practise a single melody line, without chords or accompaniment.')}</p>
-            <label>{t('选 MIDI 文件','Choose a MIDI file')} <input type="file" accept=".mid,.midi,audio/midi" data-score-file /></label>
+          <section class="score-import" id="score-import" data-score-local hidden>
+            <p>{t('在本机打开 .mid 或 .midi，不上传。选一个旋律声部来跟弹。','Open a .mid or .midi file on this device. Nothing is uploaded; choose a melody voice to practise.')}</p>
+            <label>{t('MIDI 文件','MIDI file')} <input type="file" accept=".mid,.midi,audio/midi" data-score-file /></label>
             <label hidden data-score-track-wrap>{t('声部','Voice')} <select data-score-track></select></label>
             <button type="button" data-score-practise hidden>{t('开始跟弹','Start practice')} →</button>
             <p data-score-error role="status"></p>
           </section>
+          <nav class="score-filters" aria-label={t('按类型筛曲','Filter scores')}>
+            {([['all','全部','All'],['classical','古典','Classical'],['folk','民谣与舞曲','Folk & dance'],['modern','原创','Originals']] as const).map(([id,zh,en])=>
+              <button type="button" data-score-filter={id} aria-pressed={id==='all'?'true':'false'}>{t(zh,en)}</button>
+            )}
+            <output data-score-count aria-live="polite">{shelf.length} {t('首','pieces')}</output>
+          </nav>
+          <ul class="score-cards">
+            {shelf.map(piece=><li data-score-card={piece.category}>
+              <button type="button" data-turn={piece.kind==='print'?'score':'piano'}
+                data-focus={piece.kind==='print'?undefined:piece.id}>
+                <span class="score-card-index">
+                  <span>{piece.kind==='print'?t('六页原谱','Full score'):piece.kind==='demo'?t('原谱演奏','Full performance'):t('跟弹','Play along')}</span>
+                  <span data-grade={piece.difficulty}>{piece.difficulty==='easy'?t('入门','Easy'):piece.difficulty==='steady'?t('进阶','Intermediate'):t('高阶','Advanced')}</span>
+                </span>
+                <span class="score-card-title">{t(piece.title,piece.titleEn)}</span>
+                <small>{t(piece.composer,piece.composerEn)}</small>
+                <span class="score-card-arrow" aria-hidden="true">↗</span>
+              </button>
+            </li>)}
+          </ul>
         </section>
         <section class="star-book" data-keys-stars hidden>
           <header>
@@ -240,17 +230,36 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
           <div class="star-caption">
             <span data-star-info></span>
             <div>
-              <button type="button" data-star-prev aria-label={t('前四小节','Previous four bars')} aria-keyshortcuts="ArrowLeft">←</button>
+              <button type="button" data-star-prev aria-label={t('前一组小节','Previous bars')} aria-keyshortcuts="ArrowLeft">←</button>
               <output data-star-place aria-live="polite"></output>
-              <button type="button" data-star-next aria-label={t('后四小节','Next four bars')} aria-keyshortcuts="ArrowRight">→</button>
+              <button type="button" data-star-next aria-label={t('后一组小节','Next bars')} aria-keyshortcuts="ArrowRight">→</button>
             </div>
           </div>
           <div class="star-bars" data-star-bars></div>
           <div class="star-legend">
             <span>{t('跟着红框弹，点谱可选起音。每格为一个十六分音符，横线延音，○ 休止。','Follow the red marker or pick a starting note. One sixteenth per slot · — hold · ○ rest.')}</span>
+            <button type="button" data-star-mode aria-pressed="false">{t('固定调数字','Fixed-do numbers')}</button>
             <button type="button" data-star-reset>{t('这句重练','Restart phrase')} ↺</button>
           </div>
-          <a class="star-source" data-star-source target="_blank" rel="noopener noreferrer"></a>
+          <div class="star-sources">
+            <a class="star-source" data-star-source target="_blank" rel="noopener noreferrer"></a>
+            <a data-star-midi download>{t('下载本曲 MIDI','Download this MIDI')} ↓</a>
+          </div>
+        </section>
+        <section class="piano-demonstration" data-piano-demo hidden aria-label={t('自动演奏','Automatic performance')}>
+          <div class="demo-header">
+            <div><h3 data-demo-label></h3><p data-demo-hint></p></div>
+            <button type="button" data-demo-play aria-pressed="false">{t('自动播放','Play automatically')}</button>
+          </div>
+          <div data-demo-controls hidden>
+            <div class="demo-progress">
+              <button type="button" data-demo-rewind>{t('从头','Reset')} ↺</button>
+              <input data-demo-seek type="range" min="0" max="0" value="0" step=".01" aria-label={t('演奏进度','Performance position')}/>
+              <output data-demo-time aria-live="off"></output>
+            </div>
+            <div class="demo-keys" data-demo-keys aria-hidden="true"></div>
+          </div>
+          <div class="demo-foot"><p data-demo-error role="status"></p><a data-demo-source target="_blank" rel="noopener noreferrer" hidden></a></div>
         </section>
         <div class="dream-stand" data-keys-dream hidden>
           <div class="dream-print">
@@ -263,7 +272,7 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
           </div>
           <div class="dream-words">
             <div class="dream-colophon">
-              <a data-turn="piano" href={prefix+'/studio/#cabinet/piano'}>← {t('回到肖邦','Back to Chopin')}</a>
+              <a data-turn="piano" href={prefix+'/studio/#cabinet/piano'}>← {t('回到曲库','Back to the library')}</a>
               <span>J. S. Bach　·　BWV 846</span>
             </div>
             <h2 tabindex="-1">{t('幻梦','Phantom Dream')}</h2>

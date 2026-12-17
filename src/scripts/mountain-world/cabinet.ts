@@ -65,7 +65,7 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
   const lab=mountExperiments(one('[data-leaf=study]'),en,signal,actions.inscribe,()=>address());
   let film:typeof recordings[number]=recordings[0];
   let trip=trips.at(-1),index=0,page:Page='projector', enlarged=false, handoff=false;
-  let active=false,source:HTMLElement|null=null;
+  let active=false,source:HTMLElement|null=null,libraryScroll=0;
   const albumKey='cloud-court:photographs';
   try{
     const bookmark=JSON.parse(localStorage.getItem(albumKey)||'{}');
@@ -284,6 +284,7 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
     }
   }
   function open(action:CabinetAction,focus?:string,historyEntry=false){
+    if(page==='piano'&&keyRoom.dataset.keyboardView==='library')libraryScroll=scroll.scrollTop;
     const next=action==='etude'?'score':action;
     const opening=!!modal&&!modal.open;
     if(opening){
@@ -308,6 +309,7 @@ export function createCabinet(panel:HTMLElement,actions:CabinetActions) {
     }
     stand.setView(page,focus);
     keyboard.setActive(page==='piano',focus);
+    if(page==='piano'&&keyRoom.dataset.keyboardView==='library')scroll.scrollTop=libraryScroll;
     if(page==='piano'&&focus==='paper')keyboard.showRoll();
     lab.setActive(page==='study',focus);
     if(!historyEntry)address(opening);

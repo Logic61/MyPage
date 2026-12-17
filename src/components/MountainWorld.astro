@@ -165,6 +165,7 @@ const marks = [
 
     <button type="button" class="mw-interact" data-world-interaction data-world-action="interact" aria-keyshortcuts="E" hidden><Icon name="mdi:hand-pointing-up" /><kbd>E</kbd><span data-world-interaction-label></span><span class="mw-interact-touch">{isEn ? 'Tap' : '轻触'}</span></button>
     <button type="button" class="mw-stand" data-world-stand aria-keyshortcuts="E" aria-label={isEn ? 'Stand up' : '起身'} hidden><Icon name="mdi:arrow-up" /><kbd>E</kbd><span>{isEn ? 'Stand up' : '起身'}</span></button>
+    <button type="button" class="mw-score-library" data-world-score-library hidden><Icon name="mdi:music-note" /><span>{isEn ? 'Scores' : '曲库'}</span></button>
     <CourtyardFall {isEn}/>
     <CourtyardFolio {isEn}/>
     <CourtyardCabinet {catalogue} {isEn}/>

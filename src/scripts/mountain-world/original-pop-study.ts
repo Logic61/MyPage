@@ -1,0 +1,37 @@
+// 《雨停以后》是为留云阁创作的独立流行短曲，不对应任何已发行歌曲。
+// Event = [MIDI pitch, sixteenth-note ticks]; 0 = rest. Quarter note = 92 bpm.
+export const originalPopStudy = {
+  id: 'after-the-rain',
+  composer: '原创 · Original',
+  title: '雨停以后',
+  titleEn: 'After the Rain',
+  source: '',
+  sourceLabel: '留云阁原创键盘短曲',
+  sourceLabelEn: 'An original keyboard miniature for Liuyun Pavilion',
+  parts: [{
+    title: '主旋律 · G 大调',
+    titleEn: 'Melody · G major',
+    meter: '4/4',
+    note: '♩ = 92。开头空半拍，从 B–A–G 唱进去；第 9 小节抬高一句，第 13 小节回到开头。看到 ⇧F 就用 Shift + F 弹 F♯；高八度用 Shift + R。',
+    noteEn: '♩ = 92. Wait an eighth note before B–A–G. Lift the phrase in bar 9 and bring the hook back in bar 13. Hold Shift for F-sharp.',
+    ticksPerBar: 16,
+    bars: [
+      [[0,2],[71,2],[69,4],[67,6],[74,2]],
+      [[71,4],[71,2],[69,2],[67,4],[64,3],[66,1]],
+      [[67,2],[64,2],[62,6],[64,2],[67,4]],
+      [[69,4],[67,2],[66,6],[0,4]],
+      [[0,2],[71,2],[69,4],[67,6],[74,2]],
+      [[76,2],[78,2],[76,4],[74,6],[69,2]],
+      [[71,2],[74,2],[76,6],[74,2],[71,4]],
+      [[67,12],[0,4]],
+      [[0,2],[76,2],[74,2],[71,2],[79,4],[76,2],[74,2]],
+      [[71,2],[72,2],[76,4],[79,6],[81,2]],
+      [[83,8],[81,2],[79,2],[74,4]],
+      [[78,6],[76,2],[74,4],[0,4]],
+      [[0,2],[71,2],[69,4],[67,6],[74,2]],
+      [[76,4],[74,2],[72,2],[67,4],[64,3],[66,1]],
+      [[67,2],[69,2],[72,6],[71,2],[69,2],[66,2]],
+      [[67,16]],
+    ],
+  }],
+} as const;

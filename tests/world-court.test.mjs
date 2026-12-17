@@ -1304,7 +1304,7 @@ test('east descent, front doorway, slide, album, seat, score and keys all agree 
       assert.equal(camera.fov,originalFov);
     }
     for(const id of ['piano','etude','print-yuyao','projector-programme','projector','projector-play'])item(id).activate();
-    assert.deepEqual(calls,[['piano'],['etude'],['album','yuyao/2'],['projector'],['play-film'],['play-film']]);
+    assert.deepEqual(calls,[['piano'],['piano','library'],['album','yuyao/2'],['projector'],['play-film'],['play-film']]);
     item('piano-roll').activate();
     assert.deepEqual(calls.at(-1),['piano','paper']);
     const ranks=root.getObjectByName('Upright · A0 to C8').children;
@@ -1327,6 +1327,17 @@ test('east descent, front doorway, slide, album, seat, score and keys all agree 
     assert.equal(tip(middleC),atRest,'reduced motion leaves the keys still');
     house.update(5,new THREE.Vector3(25,1,0),1,false);
     assert.equal(roll.playing,false,'returning up the stairs ends playback');
+    const demoPressed=new Float32Array(109), bass=naturals.userData.notes.indexOf(36), treble=naturals.userData.notes.indexOf(84);
+    const lows=tip(bass),highs=tip(treble);
+    let demoIsPlaying=true;
+    roll.demo={pressed:demoPressed,active:()=>demoIsPlaying};
+    demoPressed[36]=1;demoPressed[84]=1;
+    house.update(5.1,camera.position,1,false);
+    assert.ok(tip(bass)<lows&&tip(treble)<highs,'independent original-score playback dips the bass and the treble keys simultaneously');
+    assert.equal(tip(middleC),atRest,'an old roll note cannot leak into new playback');
+    demoIsPlaying=false;house.update(5.2,camera.position,1,false);
+    assert.deepEqual([tip(bass),tip(treble)],[lows,highs],'pause restores the in-world mechanism');
+
     item('dream').activate();
     assert.deepEqual(calls.at(-1),['piano','dream']);
     const stool=item('piano-seat');

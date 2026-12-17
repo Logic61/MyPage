@@ -8,6 +8,7 @@ interface RollOptions {
   silence:()=>void;
   light:(pressed:Float32Array)=>void;
   onEcho?:(playing:boolean)=>void;
+  demo?:{pressed:Float32Array;active:()=>boolean};
   bench:{
     prepare:()=>void;
     play:(finger:string,pitch?:number)=>void;
@@ -246,7 +247,7 @@ export function makeRollDesk(parent:HTMLElement, en:boolean, signal:AbortSignal,
       get playing(){return room&&playing;},
       get position(){return fraction;},
       get cuts():readonly Cut[]{return saved;},
-      pressed,
+      pressed,demo:controls.demo,
       prepare(){if(saved.length)controls.ready(saved);},
       stop(){if(room)stop();},
       listen(){listen(true);},
