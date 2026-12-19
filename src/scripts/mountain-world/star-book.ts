@@ -5,15 +5,26 @@ import { describe } from './keybank';
 
 /** Read a short phrase without a backing clock. Only a fresh, correct
  * attack advances; the notation marks timing but never grades it. */
-export function createStarBook(book:HTMLElement,base:string,en:boolean,signal:AbortSignal,change:()=>void){
+export function createStarBook(book:HTMLElement,base:string,en:boolean,signal:AbortSignal,change:(kind:"page"|"section"|"auto")=>void){
   const field=<T extends HTMLElement=HTMLButtonElement>(name:string)=>book.querySelector<T>('[data-star-'+name+']')!;
   const bars=field<HTMLElement>('bars'),place=field<HTMLOutputElement>('place');
   const back=field('prev'),next=field('next'),reset=field('reset');
   const parts=field<HTMLElement>('parts'),title=field('title'),info=field('info'),source=field<HTMLAnchorElement>('source');
-  const mode=field('mode'),midiFile=field<HTMLAnchorElement>('midi');
+  const mode=field('mode'),auto=field('auto'),midiFile=field<HTMLAnchorElement>('midi');
   const t=(zh:string,english:string)=>en?english:zh;
   let study:PianoStudy|undefined,section=0,start=0,offset=0,transpose=0,cursor=0,pageSize=4,numeric=false;
   const notes:HTMLButtonElement[]=[];
+  let autoTurn=false;
+  try{autoTurn=localStorage.getItem('liuyun.piano.auto-turn')==='1';}catch{/* storage can be disabled */}
+  function showAuto(){
+    auto.setAttribute('aria-pressed',String(autoTurn));
+    auto.textContent=autoTurn?t('自动翻页：开','Auto-turn: on'):t('自动翻页：关','Auto-turn: off');
+  }
+  showAuto();
+  auto.addEventListener('click',()=>{
+    autoTurn=!autoTurn;showAuto();
+    try{localStorage.setItem('liuyun.piano.auto-turn',autoTurn?'1':'0');}catch{/* session-only preference */}
+  },{signal});
   const phrase=()=>study?.parts[section]?.bars.slice(start,start+pageSize)??[];
   function select(at:number) {
     notes[cursor]?.removeAttribute('aria-current');
@@ -30,6 +41,7 @@ export function createStarBook(book:HTMLElement,base:string,en:boolean,signal:Ab
     parts.querySelectorAll('button').forEach((btn,i)=>btn.setAttribute('aria-pressed',String(section===i)));
     bars.style.setProperty('--score-slots',String(part.ticksPerBar));
     bars.toggleAttribute('data-wide',part.ticksPerBar>8);
+    bars.toggleAttribute('data-two-columns',pageSize>4);
     const meter=part.meter??part.ticksPerBar/4+'/4';
     info.textContent=part.note?meter+' · '+t(part.note,part.noteEn??part.note):study.id==='midi'?t('本地单声部 · 4/4 分组','Local melody · Grouped in 4/4'):
       t((study.id==='mozart'?'右手练习谱 · 省略装饰与反复':'主题节选 · 练习谱')+' · '+meter,
@@ -43,6 +55,7 @@ export function createStarBook(book:HTMLElement,base:string,en:boolean,signal:Ab
           const note=document.createElement('button'),midi=pitch+transpose;
           const label=pianoLabel(midi,offset);
           note.type='button';note.dataset.pitch=String(midi);
+          note.dataset.ticks=String(ticks);
           if(numeric){
             const {label:solfege,octave}=fixedDo(midi);
             const number=document.createElement('span');number.className='star-digit';number.textContent=solfege;
@@ -65,13 +78,13 @@ export function createStarBook(book:HTMLElement,base:string,en:boolean,signal:Ab
     }
     select(Math.min(at,notes.length));
   }
-  function turn(by:number){
+  function turn(by:number,automatic=false){
     const to=start+by*pageSize;
     if(!study?.parts[section]||to<0||to>=study.parts[section].bars.length)return;
-    start=to;render();change();
+    start=to;render();change(automatic?'auto':'page');
   }
   bars.addEventListener('click',event=>{
-    const i=notes.indexOf(event.target as HTMLButtonElement);
+    const i=notes.indexOf((event.target as HTMLElement).closest('button') as HTMLButtonElement);
     if(i>=0)select(i);
   },{signal});
   back.addEventListener('click',()=>turn(-1),{signal});
@@ -96,7 +109,7 @@ export function createStarBook(book:HTMLElement,base:string,en:boolean,signal:Ab
       parts.replaceChildren(...item.parts.map((part,i)=>{
         const button=document.createElement('button');button.type='button';button.dataset.starPart=String(i);
         button.textContent=t(part.title,part.titleEn);
-        button.addEventListener('click',()=>{section=i;start=0;render();change();},{signal});
+        button.addEventListener('click',()=>{section=i;start=0;render();change('section');},{signal});
         return button;
       }));
       parts.hidden=item.parts.length<=1;
@@ -105,7 +118,12 @@ export function createStarBook(book:HTMLElement,base:string,en:boolean,signal:Ab
     get part(){return study?.parts[section];},
     setPageSize(size:number){
       if(size===pageSize)return;
-      pageSize=size;start=Math.floor(start/size)*size;render();
+      const part=study?.parts[section];
+      const before=(bar:number)=>part?.bars.slice(0,bar).reduce((sum,b)=>sum+b.filter(([p])=>p>0).length,0)??0;
+      const absolute=before(start)+cursor;
+      let anchor=start;
+      if(part)while(anchor+1<Math.min(start+pageSize,part.bars.length)&&before(anchor+1)<=absolute)anchor++;
+      pageSize=size;start=Math.floor(anchor/size)*size;render(Math.max(0,absolute-before(start)));
     },
     show(physicalOffset:number,scoreTranspose:number){
       if(offset!==physicalOffset||transpose!==scoreTranspose){offset=physicalOffset;transpose=scoreTranspose;render();}
@@ -115,8 +133,18 @@ export function createStarBook(book:HTMLElement,base:string,en:boolean,signal:Ab
       return pitches.length?[Math.min(...pitches),Math.max(...pitches)] as const:undefined;
     },
     turn,
+    followStudyDemo(tick:number){
+      const part=study?.parts[section];
+      if(!autoTurn||!part||!Number.isFinite(tick)||!part.bars.length)return;
+      const measure=Math.min(part.bars.length-1,Math.floor((Math.max(0,tick)+1e-6)/part.ticksPerBar));
+      const page=Math.floor(measure/pageSize)*pageSize;
+      if(page===start)return;
+      start=page;render();change('page');
+    },
     strike(pitch:number){
-      if(Number(notes[cursor]?.dataset.pitch)===pitch)select(cursor+1);
+      if(Number(notes[cursor]?.dataset.pitch)!==pitch)return;
+      select(cursor+1);
+      if(autoTurn&&cursor===notes.length&&!next.disabled)turn(1,true);
     },
   };
 }

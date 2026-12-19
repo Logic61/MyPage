@@ -18,3 +18,11 @@ test('all four source excerpts remain playable in the original mapping',()=>{
     }
   }
 });
+
+test('extended Mozart excerpts finish at their documented phrase boundaries',()=>{
+  const k525=classicalStudies.find(p=>p.id==='mozart-k525').parts[0].bars;
+  const k545=classicalStudies.find(p=>p.id==='mozart-k545').parts[0].bars;
+  assert.equal(k525.length,14);assert.equal(k545.length,12);
+  assert.deepEqual(k525.at(-1),[[55,2],[0,2],[57,2],[0,2],[59,2],[0,6]]);
+  assert.deepEqual(k545.at(-1),[[62,4],[67,4],[55,4],[0,4]]);
+});

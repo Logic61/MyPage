@@ -787,3 +787,22 @@ html:has(.court-cabinet[data-standalone=true]),body:has(.court-cabinet[data-stan
   .demo-header button,.demo-progress button{min-height:34px;padding:.16rem .42rem;font-size:.81rem}
   .demo-keys{height:28px}
 }
+
+/* Four compact rows on a phone; wide folios show two measures per row. */
+.star-bars,.star-bars[data-wide]{grid-template-columns:minmax(0,1fr)}
+.star-bars[data-two-columns],.star-bars[data-wide][data-two-columns]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.star-bars>div,.star-bars[data-wide]>div{
+  min-height:29px;font-size:clamp(.76rem,1.15vw,.98rem);
+  grid-template-columns:1.42rem repeat(var(--score-slots,8),minmax(0,1fr));
+  border-right:0;
+}
+.star-bars>div+div{border-top:1px solid var(--cab-line)}
+.star-bars[data-two-columns]>div:nth-child(2){border-top:0}
+.star-bars[data-two-columns]>div:nth-child(odd){border-inline-end:1px solid var(--cab-line)}
+.star-bars [data-unmapped]{font-size:.69rem}
+.star-legend [data-star-auto][aria-pressed=true]{font-weight:650;text-decoration:underline;text-underline-offset:.2rem}
+@media(max-width:510px){
+  .star-bars>div,.star-bars[data-wide]>div{min-height:31px;font-size:.72rem}
+  .star-bars small{font-size:.71rem}
+  .star-legend button{min-height:33px}
+}

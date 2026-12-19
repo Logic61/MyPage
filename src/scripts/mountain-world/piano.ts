@@ -23,7 +23,8 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
   const plainGuide=en?'Z X C V B N M · A S D F G H J · Q W E R T Y U I O P · hold Shift for black keys':
     'Z X C V B N M · A S D F G H J · Q W E R T Y U I O P · 按住 Shift 弹黑键';
   const input=pianoInput();
-  const starBook=createStarBook(stars,base,en,signal,()=>{if(picked){layout(true);configureDemo();}});
+  const starBook=createStarBook(stars,base,en,signal,kind=>{if(picked){if(kind==='auto')pendingScoreLayout=true;else layout(true);if(kind==='section')configureDemo();}});
+  let pendingScoreLayout=false;
   let programme=false,dreamFirst=60,picked:PianoStudy|undefined,studyFirst=60,shownAs='';
   const anchor=()=>picked?studyFirst:programme?dreamFirst:first;
   function shiftDisplay(on:boolean){bed.toggleAttribute('data-shift',on);}
@@ -112,6 +113,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
       if(pedal||space)sustained.add(voice);
       else stop(voice);
     }
+    if(pendingScoreLayout&&held.size===0){pendingScoreLayout=false;queueMicrotask(()=>{if(active&&picked)layout(true);});}
   }
   function strike(which:string,pitch:number,velocity=.84){
     if(!active||pitch<(programme?36:21)||pitch>(programme?84:108)||held.get(which)?.pitch===pitch)return;
@@ -233,6 +235,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
       return audio.state==='running';
     },
     stopRoll(){rolls.pause();},
+    followStudy(tick){starBook.followStudyDemo(tick);},
     sound(note,when,offset){
       if(!audio)return;
       const strength=.39+.59*note.velocity/127;
@@ -262,7 +265,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
       sourceName:t('MIDI 来源 · Mutopia','MIDI source · Mutopia')
     }:undefined);
   }
-  function release(){demo.release();input.clear();shiftDisplay(false);stand();rolls.pause();releaseKeys();}
+  function release(){pendingScoreLayout=false;demo.release();input.clear();shiftDisplay(false);stand();rolls.pause();releaseKeys();}
   function layout(force=false) {
     if(!active)return;
     const width=bed.clientWidth;if(!width)return;
@@ -280,7 +283,7 @@ export function createKeyboard(panel:HTMLElement,base:string,en:boolean,signal:A
     // Keep the active phrase visible on touchscreens, and preserve the exact
     // pitch of imported MIDI when the visitor moves the computer keys.
     const from=clamp(origin-(range>24?12:0),min,Math.ceil((max-range)/12)*12);
-    if(picked)starBook.setPageSize(width<630?2:4);
+    if(picked)starBook.setPageSize(width>=700?8:4);
     const phrase=picked?starBook.limits(shift):undefined;
     let start=from===24?21:from,end=Math.min(max,from+range);
     if(phrase&&!local){

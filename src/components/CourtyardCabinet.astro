@@ -238,6 +238,7 @@ const serial=(n:number)=>String(n+1).padStart(2,'0');
           <div class="star-bars" data-star-bars></div>
           <div class="star-legend">
             <span>{t('跟着红框弹，点谱可选起音。每格为一个十六分音符，横线延音，○ 休止。','Follow the red marker or pick a starting note. One sixteenth per slot · — hold · ○ rest.')}</span>
+            <button type="button" data-star-auto aria-pressed="false" title={t('跟弹过末音或播放同谱示范时翻页','Turn after the last correct note, or follow this exact study demonstration')}>{t('自动翻页：关','Auto-turn: off')}</button>
             <button type="button" data-star-mode aria-pressed="false">{t('固定调数字','Fixed-do numbers')}</button>
             <button type="button" data-star-reset>{t('这句重练','Restart phrase')} ↺</button>
           </div>

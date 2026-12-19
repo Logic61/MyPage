@@ -19,6 +19,7 @@ interface DemoSink {
   keys(pressed:Float32Array):void;
   playing(on:boolean):void;
   stopRoll():void;
+  followStudy?(tick:number):void;
 }
 
 /** A deliberately separate player. The study cursor still tracks the
@@ -64,7 +65,7 @@ export function pianoDemo(container:HTMLElement,base:string,en:boolean,signal:Ab
     const s=Math.floor(sec),m=Math.floor(s/60);
     return m+':'+String(s%60).padStart(2,'0');
   }
-  function paint(){
+  function paint(follow=true){
     const on=transport.state()==='playing',sec=transport.time();
     lit.fill(0);
     if(on)for(const n of transport.pressed(sec))lit[n.pitch]=Math.max(lit[n.pitch],n.velocity/127);
@@ -78,6 +79,10 @@ export function pianoDemo(container:HTMLElement,base:string,en:boolean,signal:Ab
       timeLabel.textContent=stamp(sec)+' / '+stamp(timeline.duration);
     }
     container.dataset.demoState=transport.state();
+    // The full-file arrangement may have a different meter and repeats.
+    // Only follow the clock for the exact study score being synthesized.
+    if(follow&&timeline&&current?.part&&!current.file&&!current.bytes&&transport.state()!=='idle')
+      output.followStudy?.(sec*(current.bpm??88)*4/60);
   }
   function tick(){
     frame=0;
@@ -85,8 +90,8 @@ export function pianoDemo(container:HTMLElement,base:string,en:boolean,signal:Ab
     if(transport.state()==='playing')frame=window.setTimeout(tick,23);
   }
   function stopTimer(){if(frame)window.clearTimeout(frame);frame=0;}
-  function stop(){
-    stopTimer();transport.stop();paint();
+  function stop(follow=false){
+    stopTimer();transport.stop();paint(follow);
   }
   function set(item?:Demonstration){
     generation++;
@@ -142,7 +147,7 @@ export function pianoDemo(container:HTMLElement,base:string,en:boolean,signal:Ab
     }
   }
   play.addEventListener('click',()=>void begin(),{signal});
-  rewind.addEventListener('click',()=>{stop();},{signal});
+  rewind.addEventListener('click',()=>{stop(true);},{signal});
   seek.addEventListener('input',()=>{
     if(!timeline)return;
     transport.seek(+seek.value);
