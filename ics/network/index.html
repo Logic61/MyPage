@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="从教室里发出的一句 Hi 讲到 TCP 回声程序，配有分层封装、子网和连接队列等七个交互实验。"><title>一行 Hi 的旅程 · ICS 22–23 网络与 Socket 编程</title><style>*{box-sizing:border-box}html{--bg:#faf9f5;--fg:#203137;--minor:#56696b;--accent:#006d65;--line:#d9e1dc;--pale:#edf4f0;--paper:#fff;--orange:#a04513;--size:18px;--mono:Consolas,'Liberation Mono',monospace;--song:'Songti SC',STSong,'Noto Serif CJK SC',serif;scroll-padding-top:78px}
+html.night{color-scheme:dark;--bg:#121f24;--fg:#e3ebe7;--minor:#adc1c4;--accent:#7ae0c7;--line:#33484b;--pale:#1c3136;--paper:#18292e;--orange:#ffb27b}
+body{margin:0;background:var(--bg);color:var(--fg);font:var(--size)/1.96 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;overflow-wrap:anywhere}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:.25em}
+button,input{font:inherit;color:inherit}button{cursor:pointer;padding:6px 13px;border:1px solid var(--line);border-radius:7px;background:var(--paper);font-size:14px;line-height:1.65}
+button:hover,a:hover{color:var(--orange)}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #e8a353}
+header{position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line);font-size:14px}
+header>div,.layout{width:min(1120px,92%);margin:auto}header>div,header .tools,.jump,.actions,.tag,.kicker,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header>div{height:60px}header a{text-decoration:none;font:700 17px var(--mono);letter-spacing:1px}header a span{color:var(--minor);border-left:1px solid var(--line);padding-left:17px;margin-left:8px;font:14px sans-serif}
+header button,#photo button{background:transparent;border:0}#progress{position:absolute;bottom:-1px;height:3px;background:var(--accent);width:0}#menu,#sheet{display:none}
+.layout{display:grid;grid-template-columns:226px minmax(0,750px);gap:clamp(45px,7vw,105px);align-items:start}
+nav{position:sticky;top:90px;max-height:calc(100dvh - 106px);overflow:auto;border-right:1px solid var(--line);padding-right:17px}
+nav a{display:block;text-decoration:none;font-size:14px;padding:7px 10px;color:var(--minor);border-radius:6px;margin-bottom:3px}
+nav a.current{font-weight:bold;background:var(--pale);color:var(--accent)}nav em{font:13px var(--mono);color:var(--accent);margin-right:12px}nav .label{margin:10px 10px 16px}#up{border-top:1px solid var(--line);border-radius:0;margin-top:14px;padding-top:15px}
+.label,.kicker,.tag{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.09em}.kicker span{font:13px/1.65 var(--mono);color:var(--minor);letter-spacing:0;text-align:right}
+.hero{padding-top:46px}.hero p{margin:0 0 23px;color:var(--minor);font-size:1.1em}h1,h2,h3{line-height:1.45;color:var(--fg);text-wrap:pretty}h1,h2{font-family:var(--song)}h1{font-size:clamp(39px,5vw,63px);margin:8px 0 4px;letter-spacing:.02em}h1 i{font-family:Georgia,serif;color:var(--accent)}.cover{border-radius:14px;background:#0d333c;overflow:hidden}.cover svg{display:block;width:100%}.jump{flex-wrap:wrap;margin-top:18px;font-size:14px;justify-content:start;gap:12px 26px}.jump a{text-decoration:none}.jump a:first-child{font-weight:700}
+section{border-top:1px solid var(--line);padding-top:32px;margin-top:55px}h2{font-size:1.78em;margin:12px 0 23px;letter-spacing:-.02em}h3{font-size:1.23em;margin:36px 0 14px}p{margin:0 0 1.05em}strong{color:var(--accent);font-weight:700}code{font:.91em/1.65 var(--mono);color:var(--accent);background:var(--pale);padding:2px 4px;border-radius:4px}
+aside{border-left:3px solid var(--accent);background:var(--pale);padding:18px 23px;margin:27px 0}figure{margin:28px auto;max-width:630px}figure button{position:relative;width:100%;display:block;cursor:zoom-in;padding:0;overflow:hidden}img{display:block;width:100%;height:auto}figure span{position:absolute;right:10px;bottom:10px;background:#143338e0;color:white;padding:3px 10px;font-size:12px;border-radius:6px}figcaption,small{display:block;color:var(--minor);font-size:.85em;line-height:1.8;margin-top:10px}figcaption b{color:var(--accent);margin-right:12px;font:700 14px var(--mono)}
+details{margin:16px 0;border-bottom:1px solid var(--line);padding:0 0 12px;font-size:.95em}summary{cursor:pointer;font-weight:650;color:var(--accent);line-height:1.75}details p{margin:14px 0 2px}.qa{background:var(--paper);padding:16px 19px;border:1px solid var(--line);border-radius:9px}.qa summary{color:var(--fg)}summary::marker{color:var(--accent)}.refs{margin-top:36px}.wrap{margin:24px 0;overflow:auto}table{width:100%;border-collapse:collapse;font-size:.88em;text-align:left;line-height:1.75}td,th{padding:12px 14px;vertical-align:top;border-bottom:1px solid var(--line)}th{background:var(--pale);color:var(--accent)}td:first-child{min-width:6em;font-weight:600}td code{background:transparent;padding:0}
+.listing{margin:24px 0;background:#132f38;color:#ebf6f1;border-radius:11px;overflow:hidden}.listing .tag{color:#adccc8;padding:9px 16px;background:#193943;letter-spacing:0}.copy{color:#92e9d4;border:none;padding:2px 6px;background:none}
+pre{font:15px/1.75 var(--mono);margin:0;padding:18px;overflow:auto;tab-size:4;max-height:72vh}pre .k,pre .kt,pre .kd{color:#8ce5cf}pre .c1,pre .cm,pre .cp{color:#a7c5c5}pre .s,pre .se,pre .mi{color:#ffbf8a}pre .nf{color:#a9d5ff}
+.lab{border:1px solid var(--line);padding:22px 24px;border-radius:12px;background:var(--paper);margin:28px 0;font-size:.93em;line-height:1.8}.lab .tag{margin-bottom:18px;letter-spacing:.04em}.lab output{color:var(--orange);font:bold 15px var(--mono)}.explain{margin:16px 0 6px}.actions{margin-top:16px}.actions button:last-child,.choices .on,.tools #download{color:var(--paper);background:var(--accent);border-color:var(--accent)}.actions.tools{justify-content:flex-start;flex-wrap:wrap}.tools #reveal{color:var(--accent);background:var(--paper);border-color:var(--line)}
+.path{display:flex;align-items:center;justify-content:center}.path b{padding:8px 14px;border:1px solid var(--line);font:700 16px var(--mono);border-radius:8px}.path i{width:18%;border-top:2px dotted var(--line)}.path .here{background:var(--pale);border-color:var(--accent);color:var(--accent)}
+.parts,.chunks,.choices,.bits{display:flex;align-items:stretch;gap:5px;margin:18px 0;justify-content:center}.parts span,.chunks span{flex:1;text-align:center;padding:12px 0;background:var(--pale);border-radius:4px;font:bold 15px/1.5 var(--mono)}.parts .m,.chunks span:nth-child(odd){background:#ffe3c5;color:#80380c}.parts .ip{background:#255473;color:white}.parts .tcp{background:#147069;color:#fff}.parts span small{font:12px/1.4 sans-serif;color:inherit;margin-top:6px}
+.lab label{font-weight:600;display:block;font-size:15px}.range{display:grid;grid-template-columns:repeat(3,1fr);gap:19px}.range label output{display:block;margin-top:7px}input[type=range]{display:block;accent-color:var(--accent);width:100%;margin:16px 0;cursor:pointer}.bar{background:#e99450;height:14px;border-radius:4px;overflow:hidden;margin:9px 0}.bar i{background:#198e81;height:100%;display:block}.bits{justify-content:space-between;gap:2px;font:clamp(14px,2vw,21px) var(--mono)}.bits span{display:flex;flex:1}.bits i{font-style:normal;flex:1;text-align:center;padding:7px 0;background:var(--pale);color:var(--accent)}.bits .low{background:#ffe2bf;color:#834509}
+input[type=number]{width:110px;font:17px var(--mono);padding:8px;border:1px solid var(--line);background:var(--pale);border-radius:5px}.state div,#endian .explain div{display:flex;gap:12px;align-items:baseline;padding:8px 4px;border-bottom:1px solid var(--line)}.state b,#endian b{color:var(--accent);min-width:5em;font-size:.9em}.state{font-size:.93em}.choices{flex-wrap:wrap}.chunks span{font-family:var(--mono);font-size:18px}.chunks span:before{content:attr(data-read);display:block;font:12px var(--mono);margin-bottom:6px}
+footer{font-size:14px;color:var(--minor);margin:40px 0 70px}#photo{border:none;max-width:98vw;max-height:96dvh;background:var(--paper);padding:0;border-radius:10px}#photo::backdrop{background:#061820db}#photo>div:first-child{text-align:right;padding:4px}#pan{max-height:calc(96dvh - 50px);overflow:auto;max-width:96vw}#pan img{width:min(1100px,96vw,110vh)}#pan.wide img{width:1480px;max-width:none}body:has(dialog[open]){overflow:hidden}
+@media(max-width:965px){.layout{display:block;max-width:750px}nav{display:none;position:fixed;top:60px;z-index:4;left:0;background:var(--bg);padding:15px 22px 40px;width:min(85%,320px);height:calc(100dvh - 60px);max-height:none}#menu{display:block;padding-left:0}body.open nav,body.open #sheet{display:block}#sheet{position:fixed;inset:0;background:#07162280;z-index:3}body.open{overflow:hidden}}
+@media(max-width:620px){html{--size:17px}.layout{width:90%}header>div{width:92%;height:53px}nav{top:54px;height:calc(100dvh - 54px)}header a span{display:none}header button{padding:5px 6px}header .tools{gap:3px}header a{font-size:15px}.hero{padding-top:30px}.hero p{font-size:.95em}.label{font-size:11px}h2{font-size:1.52em}h3{font-size:1.16em}.jump{gap:8px 14px;font-size:13px}section{margin-top:34px;padding-top:22px}.kicker{display:block}.kicker span{display:block;text-align:left;font-size:12px;margin-top:3px}figure{margin:20px 0}.lab,aside,.qa{padding:14px}.lab .tag{letter-spacing:0;font-size:12px}.range{grid-template-columns:1fr;gap:2px}.range label output{display:inline;float:right;margin:3px}.bits{font-size:clamp(11px,3.35vw,17px)}.choices button{padding:5px 9px;font-size:13px}.parts span{font-size:13px}.parts span small{font-size:11px}.state div{gap:6px}.state b{min-width:4.5em}pre{font-size:13px;padding:14px}td,th{padding:9px 6px}table{font-size:.79em;table-layout:fixed}td:first-child{min-width:0}th:first-child{width:29%}th:nth-child(2):not(:last-child){width:38%}.tag{font-size:12px}.explain{font-size:.95em}footer{font-size:12px}.cover{border-radius:9px}}
+@media print{header,nav,.jump,footer,.actions,.copy,.zoom span,.reset,.choices{display:none!important}.layout{display:block;width:100%}html{--size:11pt}section{break-before:page}figure{max-width:12cm}figure,aside,.lab,tr{break-inside:avoid}pre{white-space:pre-wrap;max-height:none;font-size:9pt}.listing{background:#fff;color:#222}pre span{color:#222!important}details:not([open])>*{display:block}}
+
+.walk{border:1px solid var(--line);border-radius:12px;padding:20px 22px;background:var(--paper);margin:24px 0;font-size:.93em;line-height:1.8}
+.walk p{margin:10px 0 0}.walk b{color:var(--accent)}.twocol,.cells,.ports,.route{display:flex;align-items:stretch;gap:8px}
+.twocol>div,.cells span,.ports span{flex:1;background:var(--pale);border-radius:7px;padding:12px;text-align:center}.twocol span,.ports b{display:block}.cells span,.ports span{color:var(--accent);font-weight:700}.ports{margin:14px 0}.ports b,.cells small{margin:6px auto 0;font:700 16px var(--mono)}.ports .hit{outline:2px solid var(--accent)}.cells .dim{background:transparent;border:1px dashed var(--line);color:var(--minor)}
+.arrowline{margin-top:15px;text-align:center;padding:7px 0;border-bottom:2px solid var(--accent)}.arrowline.back{border-color:var(--orange);margin-top:5px}.arrowline.back b{color:var(--orange)}
+.route{align-items:center;gap:5px;text-align:center}.route span{padding:12px 9px;background:var(--pale);font-weight:700;line-height:1.5;border-radius:7px}.route .hub{background:#154d58;color:white}.route small{font-size:12px;color:white;margin-top:2px}.route i{flex:1;font:13px/1.7 sans-serif;border-bottom:2px solid var(--accent);padding-bottom:3px;margin-top:-22px;color:var(--minor)}.envelope{padding:13px 16px;margin:9px 0 18px;border:1px solid var(--accent);background:var(--pale);border-radius:8px}.envelope>div{padding:10px 13px;margin-top:6px;background:var(--paper);border-radius:6px;border:1px solid var(--line)}.envelope>div b{color:var(--orange)}.envelope p{margin:5px 0 0;font-size:.9em}
+.fdrow,.candidate{padding:12px;display:flex;gap:18px;align-items:baseline;border-bottom:1px solid var(--line)}.fdrow code{min-width:4em}.fdrow.lit{background:var(--pale);border-radius:6px}.fdrow+b{display:block;margin-top:20px}.dialogue+.dialogue{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}.dialogue code{display:block;margin-top:6px;padding:5px 10px}
+.traceRows div{display:flex;align-items:baseline;gap:10px;padding:5px 7px;border-radius:5px;color:var(--minor);font-size:.95em}.traceRows b{min-width:4.1em}.traceRows code{background:transparent;color:inherit}.traceRows .focus{background:var(--pale);color:var(--accent);box-shadow:inset 3px 0 var(--accent)}.ioHold{font-size:.93em;color:var(--orange);margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.pause{border-top:1px dashed var(--line);margin-top:28px;padding-top:16px;font-size:.92em;color:var(--minor);line-height:1.8}.pause b{display:block;font-size:1.07em;color:var(--accent);margin-bottom:6px}
+details.extra{padding:15px 17px;border:1px solid var(--line);border-radius:10px}details.extra[open] summary{margin-bottom:24px}.qa summary::marker,.extra summary::marker{font-size:.82em}
+@media(max-width:620px){.walk{padding:13px 12px}.cells,.ports{gap:4px}.cells span,.ports span{padding:10px 1px;font-size:14px}.cells small{font-size:12px}.route{gap:3px}.route span{padding:10px 4px;font-size:13px}.route small{font-size:10px}.route i{font-size:11px}.envelope,.envelope>div{padding:8px}.twocol>div{padding:8px;font-size:.94em}.fdrow,.candidate{gap:6px;padding:9px 4px}.candidate strong{min-width:4em}.traceRows div{gap:4px;font-size:14px}.traceRows b{min-width:3.2em}.traceRows code{font-size:13px}.twocol b{font-size:14px}.walk .arrowline{font-size:14px}td,th{font-size:1.03em}details.extra{padding:12px}pre:not(#echo){white-space:pre-wrap;overflow-wrap:anywhere}}
+
+</style><noscript><style>.lab,.actions,.zoom span,.copy,header button{display:none!important}.zoom{cursor:default}</style></noscript></head><body id="top">
+<header><div><button id="menu" aria-expanded="false">☰　目录</button><a href="#top">ICS <b>22 / 23</b> <span>计算机系统导论</span></a><div class="tools"><button id="font" aria-label="调整字号">字＋</button><button id="dark">夜读</button></div></div><i id="progress"></i></header>
+<div id="sheet"></div><div class="layout"><nav><div class="label">阅读目录</div><a href="#s1"><em>01</em>一条消息的路径</a><a href="#s2"><em>02</em>分层与封装</a><a href="#s3"><em>03</em>带宽、时延与丢包</a><a href="#s4"><em>04</em>IP 与子网</a><a href="#s5"><em>05</em>DNS、端口与连接</a><a href="#s6"><em>06</em>Socket 与字节序</a><a href="#s7"><em>07</em>连接的建立</a><a href="#s8"><em>08</em>字节流与回声程序</a><a href="#s9"><em>09</em>地址解析与封装函数</a><a href="#s10"><em>10</em>端到端与自测</a><a href="#top" id="up">↑　回到开头</a></nav>
+<main><article><div class="hero"><div class="label">北京大学　／　计算机系统导论　　2026.12</div><h1>一行 <i>Hi</i> 的旅程</h1><p>你敲下回车，另一台电脑怎样读到这三个字节？</p>
+<div class="cover" role="img" aria-label="客户端写入 Hi 及换行，三个字节交给 TCP 和 IP，经路由器到达服务器，再由服务器原样写回。">
+<svg viewBox="0 0 620 192" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#92c6be" opacity=".22"/></pattern><marker id="arr" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0 0L7 3 0 6" fill="#83e4cc"/></marker></defs>
+<rect width="620" height="192" fill="url(#dots)"/>
+<g fill="#173e47" stroke="#8ac3c0" stroke-width="1.5"><rect x="22" y="43" width="146" height="101" rx="8"/><rect x="452" y="43" width="146" height="101" rx="8"/><path d="M22 69H168M452 69H598"/></g>
+<g fill="#83e4cc"><circle cx="36" cy="56" r="3"/><circle cx="47" cy="56" r="3"/><circle cx="58" cy="56" r="3"/><circle cx="466" cy="56" r="3"/><circle cx="477" cy="56" r="3"/><circle cx="488" cy="56" r="3"/></g>
+<g fill="none" stroke="#83e4cc" stroke-width="2" marker-end="url(#arr)"><path d="M168 90H276"/><path d="M343 90H450"/><path d="M452 121C389 121 403 163 309 163S225 121 170 121" stroke-dasharray="5 5"/></g>
+<g fill="#ebf6ec" text-anchor="middle" font-family="monospace" font-size="18"><text x="95" y="98">发送 Hi ↵</text><text x="525" y="98">收到 Hi ↵</text><g fill="#8ee7d1" font-size="15"><text x="95" y="124">电脑 A</text><text x="525" y="124">电脑 B</text></g>
+<g fill="#ffc284" font-size="20"><text x="310" y="38">H　 i　 ↵</text></g><text x="310" y="143" font-size="16">原样返回</text></g>
+<g fill="#ffb373"><rect x="193" y="82" width="15" height="15" rx="2"/><rect x="212" y="82" width="15" height="15" rx="2"/><rect x="231" y="82" width="15" height="15" rx="2"/><circle cx="310" cy="90" r="29"/></g>
+<path d="M292 84H326l-8-8m8 20H292l8 8" stroke="#11383d" stroke-width="3" fill="none" stroke-linejoin="round"/>
+</svg></div>
+<noscript><p>当前阅读器只显示静态内容。用浏览器打开下载好的 HTML 可以操作演示和放大课件。</p></noscript><div class="jump"><a id="resume" hidden></a><a href="#s1">开始上课 ↓</a><a href="#s7">连接演示</a><a href="#s8">C 语言实验</a><a href="#s10">课后自测</a><a href="/MyPage/blog/">返回博客 ↗</a></div></div>
+<section id="s1"><div class="kicker">第 01 节 <span>12 月 7 日 · 10:01–29:45</span></div><h2>先让两台电脑说上一句话</h2>
+<p>老师问，Alex 和 Bob 隔了一排座位，Alex 给 Bob 发一句 Hi，消息为什么还要绕出校门？</p>
+<p>假如两个人都在线，手机之间又能直接通信，确实可以不出校门。现在改一个条件，Bob 关机了。他两小时后在宿舍开机，这句话还得出现在他的屏幕上。那这两小时里，谁替他收着？</p>
+<p>一个办法是找一台总开着、双方都能找到的电脑。Alex 先交给它，等 Bob 上线，它再交给 Bob。我们把这台电脑叫服务器。这样一来，消息走多远，取决于服务器在哪儿。两个人坐得近，和消息走得近，是两件事。</p>
+<h3>把第二段路暂时拿掉</h3>
+<p>第一次学网络，最麻烦的是看不见。你点完发送，屏幕上多了个气泡。它可能只说明手机把字画出来了。怎么知道远处真的有程序收到它了？</p>
+<p>我们约定一件很笨但很好用的事。把服务器上的程序改成，<strong>收到一行，就把这一行原样送回来</strong>。这种程序叫 Echo，意思是回声。以后我们只研究 Alex 和这台服务器之间的往返。Bob 等到最后一节再回来。</p>
+<div class="walk"><div class="twocol"><div><b>电脑 A · Alex</b><span>输入一行 Hi，按回车</span></div><div><b>电脑 B · 服务器</b><span>程序等着收一行字</span></div></div><div class="arrowline">去程　A 送出　<b>H　i　↵</b>　→　B</div><div class="arrowline back">回程　A 收回　<b>H　i　↵</b>　←　B</div><small>下文的 A、B 始终指这两台电脑。B 是运行回声程序的机器。主动找它说话的程序叫客户端。</small></div>
+<p>在这个 Linux 文本例子里，按下回车后，程序读到的是 <code>Hi\n</code>。你可以把它想成 C 字符数组的前三格。</p>
+<div class="walk"><div class="cells"><span>H<small>48</small></span><span>i<small>69</small></span><span>换行<small>0a</small></span><span class="dim">结束符<small>00</small></span></div><small>下排用十六进制写出每个字节的值。前三格发上网，浅色的第四格留在本机。</small></div>
+<p>为什么有四格，偏偏只发三格？<code>char s[] = &quot;Hi\n&quot;;</code> 的最后一格 <code>\0</code> 是 C 用来判断字符串在哪里结束的。<code>strlen(s)</code> 数到它就停，返回 3。换行 <code>\n</code> 则是我们跟 B 约好的信号，告诉它“一行到这儿结束”。这两个字符各有各的读者。</p>
+<details class="qa"><summary>如果 A 只发前两格，B 的程序已经拿到 H 和 i，会不会回？</summary><p>按刚才的约定，先不回。它不知道你是打完了 Hi，还是在写 History。只要连接开着、没有其他结束条件，它就还在等换行。第 8 节会看到这件小事怎样让两个程序一起卡住。</p></details>
+<h3>第一步，只有一根线</h3>
+<p>把教室里其他设备都撤掉。给 A 和 B 各装一块能接网线的设备，叫<strong>网卡</strong>。用一根网线把它们连起来。先假定线确实能传比特，也先不管软件怎样调用网卡。</p>
+<p>从 A 这头发，线另一头只有 B。这个小世界里，“往哪儿发”根本算不上一个问题。</p>
+<h3>第二步，再接一台电脑</h3>
+<p>现在加进一台 C。为了让三台机器都能通信，我们把三根网线接到一个有很多插口的盒子上。A 从自己的线发出了 Hi。盒子该把它转到 B 那根线，还是 C 那根线？</p>
+<p>光看 Hi，谁也猜不出来。最直接的办法，就是在正文前面多写一小段，明说“这份给 B”。为此，先给每块网卡一个可在这张本地网络里识别它的地址。以太网用的这种地址就叫 <strong>MAC 地址</strong>。为了好读，下文把实际的一串数字简写成 A、B、C。</p>
+<div class="walk"><div class="tag">盒子已经学到的对应关系</div><div class="ports"><span>插口 1<b>A</b></span><span class="hit">插口 2<b>B</b></span><span>插口 3<b>C</b></span></div><p>插口 1 收到一份写着「交给 B」的数据。</p><p>查表找到 B 对应插口 2。这一次，只有插口 2 需要转发。</p></div>
+<p>这就是<strong>交换机</strong>所做的一件事。再倒过来想，它怎么学到 B 在插口 2？如果 B 之前发过一份数据，上面写着“来自 B”，盒子又亲眼看到它从插口 2 进来，就能记住这对关系。遇到还没学到的目的地址，普通交换机会先在这张本地网络里把这份数据从其他能转发的插口各送一份。</p>
+<p>现在有了两个新词。把这一小段“交给谁、来自谁”等说明和要运送的内容按约定装在一起，就得到一个<strong>以太网帧</strong>。这些能用本地的帧相互通信的设备，构成我们例子里的<strong>局域网</strong>。</p>
+<h3>第三步，B 搬走了</h3>
+<p>假设 B 搬到了另一个机房。A 所在的局域网和 B 所在的局域网各有自己的交换机。为了让这两边互通，再放一台设备 R，一头接左边，一头接右边。我们让它负责把数据从一个网络转送到另一个网络，叫它<strong>路由器</strong>。</p>
+<div class="walk"><div class="route"><span>电脑 A</span><i>左边的网</i><span class="hub">R₁　R₂<small>一台路由器</small></span><i>右边的网</i><span>电脑 B</span></div><small>R₁ 和 R₂ 是同一台设备上的两个接口。A 能在本地把一帧交给 R₁，B 能在本地收到 R₂ 发出的帧。图中省略了两边的交换机。</small></div>
+<p>假如 A 在帧上只写“交给 B”，左边的交换机就算把它送到每一个插口，也碰不到右边的 B。路由器不会替我们把左边收到的每个普通帧原封不动撒到右边。</p>
+<p>试着改成“交给 R₁”。这一帧终于到了 R₁。路由器拆开，里面只有 Hi。<strong>它怎么知道你原本想给 B？</strong> 这个问题留给下一节。先把“这一次交给谁”和“最后交给谁”分开。</p>
+<details class="extra"><summary>回到课堂大图，教室里的 Wi-Fi 和运营商分别在哪儿？</summary>
+<p>回到现实，把刚才的两段网线拉长。教室里的手机先用无线信号接到一个叫 AP 的设备，AP 把手机接进校园网络。这段把终端接进网络的路叫接入网。校外服务器可能隔着很多台路由器，运营商负责的网络就能承担中间的一段路。</p>
+<figure><button class="zoom" aria-label="放大第22讲第11页"><img loading="lazy" width="1480" height="1110" src="./ics22-p11.webp" alt="从右下方的数据中心往左看。机房里的服务器和家里的笔记本都在网络边缘，中间互连的路由器才构成核心。"><span>放大 ↗</span></button><figcaption><b>ICS 22 · P11</b>从右下方的数据中心往左看。机房里的服务器和家里的笔记本都在网络边缘，中间互连的路由器才构成核心。</figcaption></figure>
+<p>老师把这件事比作从北大去广州。你骑车到校门口，换交通工具到车站，坐高铁到广州，再去最终目的地。同一趟旅程，可以分成许多段，每段的运输方式可以不同。</p>
+<div class="wrap"><table><tr><th>你问的是什么</th><th>对应的术语</th><th>在这条路上</th></tr><tr><td>网络覆盖多大</td><td>LAN / WAN</td><td>局域网覆盖教室、楼宇或校园，广域网跨越更大的地理范围。</td></tr><tr><td>谁在通信，谁在转发</td><td>edge / core</td><td>端系统运行应用，核心路由器在网络之间转发。接入网把端系统连到边缘路由器。</td></tr><tr><td>把多少网络接在一起</td><td>internet / Internet</td><td>多个网络互联就可以叫一个 internet。大写的 Internet 特指我们日常使用的全球互联网。</td></tr></table></div>
+<p>家里那个叫“路由器”的盒子也很容易让人糊涂。手机用 Wi-Fi 接入时，用到了它的 AP 功能。给同一子网内的有线打印机发文件，可能只需要它的桥接、交换功能。访问校外网站时，才需要它做跨网络转发。</p>
+<figure><button class="zoom" aria-label="放大第22讲第31页"><img loading="lazy" width="1480" height="1110" src="./ics22-p31.webp" alt="看虚线圈。家里的一个盒子能兼任无线接入点、交换机、路由器，还可能承担 NAT 和防火墙功能。读图时先把功能分开。图中速率只作教材示例。"><span>放大 ↗</span></button><figcaption><b>ICS 22 · P31</b>看虚线圈。家里的一个盒子能兼任无线接入点、交换机、路由器，还可能承担 NAT 和防火墙功能。读图时先把功能分开。图中速率只作教材示例。</figcaption></figure>
+</details>
+<div class="pause"><b>从教室到机房</b>交换机能让 A 在本地找到 R₁。接下来还得让 R 知道最终该转给谁。下一节把这两件事画在同一张图上。</div>
+</section><section id="s2"><div class="kicker">第 02 节 <span>12 月 7 日 · 29:45–52:17，1:06:10–1:10:45</span></div><h2>路由器收到 Hi，怎么知道下一步？</h2>
+<p>先把上一节的方案写出来。A 交给路由器一份东西，外面写了 R₁，里面只有 Hi。路由器知道这一跳找的是自己，可右边连着几十台电脑。它该交给哪一台？</p>
+<h3>在里面再留一个地址</h3>
+<p>给每个联网的接口分配一个能用来跨网络转发的地址，叫 <strong>IP 地址</strong>。给 R 的那份数据里，再写一行“最终去 B 的 IP”。这样 R 去掉外面那层，里面仍然留着目的地。</p>
+<p>你可能会想，既然里面已经写了 B 的 IP，外面为什么还要再写 R₁？因为现在 A 使用的是以太网。A 想让左边这张以太网把帧交到 R₁ 的网卡手里，就得按它的规则写上 R₁ 的 MAC。把两层分开，我们就能在右边换另一种链路，仍然沿用同一套 IP 地址。</p>
+<div class="walk"><b>停在第一段路上，读两层地址</b><div class="envelope"><b>以太网帧　A 的网卡 → R₁</b><div><b>IP 数据报　A 的 IP → B 的 IP</b><p>要运的内容，里面有 Hi↵</p></div></div><b>再停在第二段路上</b><div class="envelope"><b>以太网帧　R₂ → B 的网卡</b><div><b>IP 数据报　A 的 IP → B 的 IP</b><p>要运的内容，里面有 Hi↵</p></div></div><small>只读两次最外面一行，再读两次里面一行。这里假定普通路由转发，途中不做地址转换。</small></div>
+<p>跟着 R 做一遍。它的左接口收到给自己的帧，取出里面的那一整份 IP 数据，叫 <strong>IP 数据报</strong>。它看见目标是 B，查自己的转发表，知道 B 在右边。于是它从右接口另发一帧，这次外面写 B 的 MAC。</p>
+<p>路由器怎么查表？A 为什么一开始就知道该交给 R₁？我们还欠这两步，<a href="#s4">第 4 节</a>用课件上的真实数字算。现在先假设大家已经会查这张表。</p>
+<details class="qa"><summary>假如右边还连着一台 D，A 改发给 D。承载这条消息的第一帧的两个目的地址各怎么变？</summary><p>从 A 出去仍要经 R₁，所以外面的目的 MAC 还写 R₁。里面目的 IP 从 B 改成 D。到右边重装帧时，外面的目的 MAC 才会是 D 的。这也说明，只知道第一帧写的是 R₁，无法推断最终目的地。</p></details>
+<h3>终于到 B 了，哪个程序来读？</h3>
+<p>B 这台电脑上同时开着网站和 Echo。两份数据的目的 IP 都可以是 B。操作系统收下以后，只看 IP 仍然不知道交给哪一个程序。</p>
+<p>先让两个服务跟操作系统各约一个数字。例如网站等在 80，Echo 等在 8080。A 要找 Echo，就把 8080 也放进要发送的数据里。这个数字叫<strong>端口号</strong>。A 自己也需要一个端口，方便回信。例子里让操作系统替它选 51213。</p>
+<p>还有一件事。假如 H、i 和换行分批到达，中途还丢了 i，B 不应该把 H 和换行拼成完整的一行。我们希望有一层软件替应用发现缺口、补发并且排好顺序。这里选 <strong>TCP</strong> 来做这件事。刚才两个端口号也写在 TCP 的说明里。</p>
+<h3>现在从最里面往外装</h3>
+<p>每一层都要在前面添一段给对方看的说明，这段说明叫<strong>首部</strong>。把上一层交下来的整份东西当作自己的内容，再按本层的规矩包起来，这个动作叫<strong>封装</strong>。所以“加个首部”落实到字节上，就是在原来那些字节前又排进来一些字节。</p>
+<div class="wrap"><table><tr><th>看哪一份</th><th>这一层多写了什么</th><th>这份东西有多长</th></tr><tr><td><code>Hi\n</code></td><td>应用决定用换行结束一行。</td><td>3 字节</td></tr><tr><td>TCP 段</td><td>前面添端口、序号等。</td><td>20 + 3 = 23 字节</td></tr><tr><td>IP 数据报</td><td>再在最前面添源和目的 IP 等。</td><td>20 + 23 = 43 字节</td></tr><tr><td>以太网帧</td><td>外面再添本跳的地址等信息，末尾还有校验。</td><td>超过 43 字节</td></tr></table></div>
+<p>这里假定已建立 TCP 连接，三个字节装在一个段里，TCP 和 IPv4 均无选项。表里每行都包含上一行。问 IP 数据报多长，算到 43 就停。再把前面两行加一次，就把同一份数据重复算了。</p>
+<h3>最后，线里究竟有什么？</h3>
+<p>线里没有一格格写着“这是 IP”的小方块。网卡把比特编码成电信号、光信号或无线电信号，对面的设备再恢复出比特。接收方能从里面读出各段各自的含义，靠的是双方事先约好了格式。这部分负责把比特变成信号、再变回来的工作，属于物理层。</p>
+<p>现在再操作下面这张图。第一遍只看最外面的框从哪里添上、又在哪里拿掉。第二遍再看 IP 那一格里的数字。它叫 TTL，出发时我们设为 64，路由器转发一次减到 63。要是包绕圈，每过一台路由器都减，减尽就会被丢掉。</p>
+<div class="lab" id="packet"><div class="tag">动手 01　逐跳拆包 <output></output></div><div class="path"><b>A</b><i></i><b>R₁ · R₂</b><i></i><b>B</b></div><div class="parts"></div><div class="explain" aria-live="polite"></div><div class="actions"><button>上一步</button><button>下一步 →</button></div></div>
+<noscript><aside>从内到外依次是三个字节、TCP 首部、IP 首部和帧首部。经过路由器，帧的地址从 A 到 R₁ 变成 R₂ 到 B，IP 的 TTL 从 64 变成 63。</aside></noscript>
+<figure><button class="zoom" aria-label="放大第22讲第21页"><img loading="lazy" width="1480" height="1110" src="./ics22-p21.webp" alt="左上是 A，左下是 B，红线才是数据的行程。手指先从左上往下，再顺红线去右边。交换机只需要读到链路层。路由器多往上走一层，才能读 IP。终点 B 才把里面的正文交还给应用。"><span>放大 ↗</span></button><figcaption><b>ICS 22 · P21</b>左上是 A，左下是 B，红线才是数据的行程。手指先从左上往下，再顺红线去右边。交换机只需要读到链路层。路由器多往上走一层，才能读 IP。终点 B 才把里面的正文交还给应用。</figcaption></figure>
+<h3>到这里，五层的名字才凑齐了</h3>
+<div class="wrap"><table><tr><th>层次与例子</th><th>这一层要回答的问题</th><th>这一层处理的单位</th></tr><tr><td>应用层 · Echo、HTTP、DNS</td><td>哪些字节算一条请求，读完做什么？</td><td>消息 message</td></tr><tr><td>传输层 · TCP、UDP</td><td>交给哪个通信端点？是否需要有序可靠的字节流？</td><td>TCP 段 segment 或 UDP 数据报</td></tr><tr><td>网络层 · IP</td><td>目标 IP 在哪，下一跳往哪走？</td><td>IP 数据报 datagram</td></tr><tr><td>链路层 · 以太网、Wi-Fi</td><td>在当前链路上，怎样把数据交给下一站？</td><td>帧 frame</td></tr><tr><td>物理层 · 铜线、光纤、无线</td><td>一个个比特如何用电、光、电磁波表示？</td><td>比特 bit</td></tr></table></div>
+<details class="qa"><summary>反过来想，B 回送 Hi 时，要把原来那一帧原样倒着发吗？</summary><p>Echo 程序只拿到了三个应用字节。它写回这三个字节，B 的 TCP 把端口方向换成 8080 到 51213，IP 的方向变成 B 到 A。第一帧先从 B 的网卡发给右侧的 R₂。每一层都根据自己这一趟要做的事生成相应的首部。</p></details>
+<h3>协议为什么很像 ISA？</h3>
+<p>比如双方约好“收到一整行就回一整行”。这句话既规定格式，也规定收到以后干什么，已经是一个小小的应用层协议。A 可以用 C 写，B 可以用 Python 写。要是 A 只发 Hi 等回复，B 却规定必须见到换行才回，两边都能联网，程序照样谈不下去。</p>
+<p>想起你在 ICS 里读过的 <code>call</code>。编译器能生成它，CPU 能执行它，双方约好执行后栈和指令指针会怎样变。CPU 内部用几级流水线，编译器并不需要知道。类似地，两端 TCP 约好了报文格式、交互次序、收到某种报文后该做什么，双方内核完全可以分别实现。</p>
+<p>这里有两个方向。<strong>横向</strong>看，两台机器的同层实体遵守同一协议。<strong>纵向</strong>看，本机上层调用下层提供的服务。你写的 <code>write</code> 是本机接口，网络上传的是 TCP 段，远端不会收到一条叫 write 的指令。IETF 推动互联网协议标准化，许多规范以 RFC 发表，RFC 也包括实验性和说明性文档。</p>
+<details class="extra"><summary>老师说的交通换乘，和五层协议怎么对起来？</summary>
+<p>换乘说的是旅程途经哪些地方。分层说的是一台设备里，谁在利用谁提供的能力。图中沿红线在设备之间走，是换了一段路。在某一台设备内上下走，才是封装和解封装。网络路径可以有二十跳，应用并不因此多出二十层。</p>
+</details>
+<div class="pause"><b>纸上的一帧，线上要传多久？</b>我们已经知道每层各添了什么。第 3 节给链路装一只秒表。想先解决网关是怎么算的，也可以直达<a href="#s4">第 4 节</a>。</div>
+</section><section id="s3"><div class="kicker">第 03 节 <span>12 月 7 日 · 1:10:45–1:42:26</span></div><h2>带宽翻十倍，为什么还会卡？</h2>
+<p>你买了千兆宽带，下载大文件确实快了很多。可跟远方的同学打游戏，延迟可能只少了一丁点。要解释这件事，先把“发完”和“到达”分开。</p>
+<h3>先把网线缩成能在脑子里播放的慢动作</h3>
+<p>假设有个特别慢的发送器，每秒只能把 1 个比特送进一条线。信号从线头传到线尾还要 2 秒。现在发 <code>1011</code>，一共 4 位。先问你，4 秒的时候，接收方拿到了几个完整的比特？</p>
+<p>要是觉得答案是 4，你算的是发送端。要是觉得答案是 0，你可能在等整个包都发完后才让它出发。把每个比特的末尾单独盯住，就看清了。</p>
+<div class="wrap"><table><tr><th>哪一位</th><th>末尾离开发送端</th><th>末尾到达接收端</th></tr><tr><td>第 1 位</td><td>第 1 秒</td><td>第 3 秒</td></tr><tr><td>第 2 位</td><td>第 2 秒</td><td>第 4 秒</td></tr><tr><td>第 3 位</td><td>第 3 秒</td><td>第 5 秒</td></tr><tr><td>第 4 位</td><td>第 4 秒</td><td>第 6 秒</td></tr></table></div>
+<p>到第 4 秒，A 正好发完，B 只收完前两位，另外两位在路上。到第 6 秒，B 才收齐。把发送速度翻倍，四位只要两秒就能全部出发，可最后一位在路上依旧要花两秒。于是收齐时刻从第六秒提前到第四秒。</p>
+<p>现在把 4 换成 L，比特速率换成 R。每秒能放进去 R 位，一共有 L 位，放完需要 <strong>L/R 秒</strong>。线长 d，信号传播速度 v，最后那一点还得再走 <strong>d/v 秒</strong>。两个量都是时间，前一个可以靠提高带宽来缩短，后一个取决于路有多长、信号跑多快。</p>
+<h3>换回真正的网络</h3>
+<p>为了让差异足够明显，这一题换一个大一点的包。假设题目给定在线路上恰好要发 1500 字节，不另外加头。一个字节 8 位，所以是 12,000 位。100 Mb/s 表示每秒一亿位。用这两个数相除，得到 0.00012 秒。乘 1000 换成毫秒，就是 <strong>0.12 ms</strong>。</p>
+<p>再让这条光纤长 1,000 km，取传播速度每秒 20 万 km。第一个比特走到头要 5 ms，最后一个比特晚出发 0.12 ms，于是在 5.12 ms 时抵达。把带宽提高到 1 Gb/s，最后一个比特在 5.012 ms 抵达。省下来的只是把包推上链路的那段时间。</p>
+<p>把下方距离先拉到 0，调快发送速度。再把距离拉到 5000 km，重复刚才的动作。两次省下的毫秒数相同，占总时间的比例却大不一样。</p>
+<div class="lab" id="delay"><div class="tag">动手 02　单条链路的最后一个比特</div><div class="range"><label>包长 <output></output><input aria-label="包长" type="range" min="100" max="6000" step="100" value="1500"></label><label>链路速率 <output></output><input aria-label="链路速率" type="range" min="0" max="4" value="2"></label><label>距离 <output></output><input aria-label="距离" type="range" min="0" max="5000" step="50" value="1000"></label></div><div class="bar"><i></i></div><div class="explain" aria-live="polite"></div><button class="reset">恢复课堂算例</button></div>
+<noscript><aside>把 100 Mb/s 提到 1000 Mb/s，发送时延从 0.12 ms 降至 0.012 ms，传播仍然要 5 ms。</aside></noscript>
+<h3>多一个路由器，哪一步得做两遍？</h3>
+<p>把第 2 节的 R 放回来。为了好算，假设每条链路发送一个完整的包要 1 ms，传播要 2 ms。R 要收齐一个包才开始转发。A 在第 1 ms 发完，R 在第 3 ms 收齐。这时 R 才动手，第 4 ms 发完，B 在第 6 ms 收齐。</p>
+<p>假如 R 查表花了 0.1 ms，前面还有别的包占着出口，又排队等了 4 ms，那么 B 收齐的时刻就是 6 + 0.1 + 4 = <strong>10.1 ms</strong>。这里依次出现了发送、传播、处理、排队四笔时间。回声还得走回来。只算一个方向就拿去跟往返延迟比较，会少掉一大截。</p>
+<details class="qa"><summary>两段相同的链路，路由器收齐再转发，每段发送耗时 1 ms。忽略传播、处理和排队，连续发 3 个包要多久？</summary><p>第 1 毫秒，第一段送出包 1。第 2 毫秒，第二段送包 1，同时第一段送包 2。第 3 毫秒，第二段送包 2，同时第一段送包 3。第 4 毫秒，第二段送完包 3。一共 4 ms。一般地，k 段等速链路发 n 个等长包要 (k+n−1)L/R。</p></details>
+<details class="extra"><summary>展开课堂例子，电视线、电话线、光纤和 Wi-Fi 怎么共存？</summary>
+<h3>接入网那些名词，到底在比较什么？</h3>
+<figure><button class="zoom" aria-label="放大第22讲第28页"><img loading="lazy" width="1480" height="1110" src="./ics22-p28.webp" alt="看下面的一组频道。电视和数据共用一根线，可以各占不同频带，这叫频分复用 FDM。把横轴理解成频率就很好懂。"><span>放大 ↗</span></button><figcaption><b>ICS 22 · P28</b>看下面的一组频道。电视和数据共用一根线，可以各占不同频带，这叫频分复用 FDM。把横轴理解成频率就很好懂。</figcaption></figure>
+<p>先想收音机。同一片空气里可以同时有多个电台，调到不同频率就听到不同节目。电缆里也能给电视和上网数据分配不同频段。两种信号共用一根线，只要接收端能按频段分开即可。</p>
+<p>有线电视接入 HFC 把光纤和同轴电缆接起来。邻居可能共享一段接入容量，很多人同时下载，分到的速率可能下降。DSL 则利用电话铜线，把语音和数据安排在不同频带，从用户家到局端有各自的线对。光纤入户 FTTH 直接把光纤铺进家里。</p>
+<p>家里办了光纤宽带，手机却显示 Wi-Fi，两个说法对应两段路。走到客厅死角，第一段无线就可能很慢。此时把运营商那一段换成更贵的套餐，并没有改善手机到接入点的信号。</p>
+<p>铜制双绞线让两根线轮换所处的位置，配合差分接收，外部干扰较容易被抵消。同轴电缆有同心的屏蔽层。光纤传光，适合长距离大容量链路。无线省了线，却要面对遮挡、干扰、反射和多人共享。宽带常写 Mb/s，下载软件常写 MB/s，100 Mb/s 折合上限 12.5 MB/s，还没扣协议开销。看直播主要吃下行，自己开播则要看上行。</p>
+</details>
+<h3>从教室走到走廊，语音断了一下</h3>
+<figure><button class="zoom" aria-label="放大第22讲第45页"><img loading="lazy" width="1480" height="1110" src="./ics22-p45.webp" alt="先看两个蓝圈。手机从左边的接入点切到右边，后方仍然可以接同一片有线网络。这个切换过程叫 handoff。"><span>放大 ↗</span></button><figcaption><b>ICS 22 · P45</b>先看两个蓝圈。手机从左边的接入点切到右边，后方仍然可以接同一片有线网络。这个切换过程叫 handoff。</figcaption></figure>
+<p>假设你带着手机走出教室。手机起初连的是教室里的无线接入点 AP，走到楼梯口，走廊里的 AP 信号更好，于是换过去。这叫切换。假定这次地址没变、连接还在，只是中间短暂丢了数据。</p>
+<p>先设想 A 连续发了三段，B 收到第一段和第三段。B 当然可以先存下第三段。可应用如果已经读完第一段，接着要第二段开头那个字节，TCP 就没法拿第三段来顶替。于是读操作只能等。这是第一份延迟。</p>
+<p>A 又如何理解这次丢失？一种常见原因是路由器来不及转发，队列装满了。传统 TCP 拥塞控制算法会据此减少同时允许在途、尚未确认的数据量。这个上限叫拥塞窗口。可这次真正的原因是手机换了接入点。信号恢复后，窗口还要逐步长回来。这就解释了为什么已经走到信号很好的地方，速度却还没立刻恢复。</p>
+<aside>这就是老师讲的<strong>抽象泄漏</strong>。应用的读写接口一点没变，下面的无线链路却通过等待时间影响了它。想想 cache miss，还是那条加载指令，耗时可以大不相同。下一次见到“TCP 速度减半”，先问减的是哪种算法下的哪个窗口，别把它理解成每次把包切小一半。</aside>
+<details class="extra"><summary>无线和移动有什么区别？</summary>
+<p>坐在座位上也能用无线，移动中的设备则可能要更换接入点。基础设施模式让 AP 或基站把设备接进网络。自组织模式 ad hoc 中，设备可以彼此直连，必要时由别的节点中继。若跨网导致 IP 改变，普通 TCP 连接原来的身份也会受影响，可能需要额外的移动性支持或应用重连。</p>
+</details>
+<div class="pause"><b>回到刚才欠下的两个问题</b>A 怎么选中 R₁？选中以后，怎样知道 R₁ 的网卡地址？下面只用三个数和一次按位与开始。</div>
+</section><section id="s4"><div class="kicker">第 04 节 <span>12 月 10 日 · 04:26–24:47</span></div><h2>A 到底怎样算出第一跳？</h2>
+<p>把时间倒回去。第 2 节里我让 A 把第一帧交给 R₁。你完全可以追问，图上画着一台路由器，我一眼就看到了。<strong>可 A 的内存里又没有这张图。它用什么算？</strong></p>
+<p>我们先把 A 真正知道的条件抄出来。A 有自己的地址，知道哪一片地址在自己这条链路上，也知道其余地址默认交给哪个路由器。它还从程序那里拿到了最终目标。就这些。</p>
+<figure><button class="zoom" aria-label="放大第23讲第8页"><img loading="lazy" width="1480" height="1110" src="./ics23-p8.webp" alt="指着左上角的 223.1.1.1 看。它旁边的路由器接口是 223.1.1.4。路由器朝右的接口却是 223.1.2.9。我们要去的 B 是右下那台 223.1.2.2。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P8</b>指着左上角的 223.1.1.1 看。它旁边的路由器接口是 223.1.1.4。路由器朝右的接口却是 223.1.2.9。我们要去的 B 是右下那台 223.1.2.2。</figcaption></figure>
+<div class="wrap"><table><tr><th>图中角色</th><th>地址</th><th>站在 A 这边看</th></tr><tr><td>A</td><td>223.1.1.1</td><td>自己</td></tr><tr><td>C</td><td>223.1.1.3</td><td>和自己在左边同一个网</td></tr><tr><td>R₁</td><td>223.1.1.4</td><td>路由器朝左的接口，也是 A 的默认网关</td></tr><tr><td>R₂</td><td>223.1.2.9</td><td>同一台路由器朝右的接口</td></tr><tr><td>B</td><td>223.1.2.2</td><td>右边的 Echo 服务器</td></tr></table></div>
+<h3>先让你来写这个判断</h3>
+<p>这张图里，左边三个地址的前三组都是 223、1、1，右边开头都是 223、1、2。你最容易想到的判断，就是比较前三组。如果目的地址和我的前三组相等，就直接找它，其他的先交给网关。</p>
+<p>这个办法在本题恰好成立。关键是，换一张图，应该比较几位？答案不能由地址里的点号决定。管理员配置给 A 的 <code>223.1.1.1/24</code>，斜线后那个 <strong>24</strong> 就是告诉它要比较的高位数。</p>
+<p>IPv4 地址是 32 位，分成四组，每组 8 位，用十进制写成 <code>0–255</code>。例如 <code>0x80 02 C2 F2</code> 的四组数是 <code>128.2.194.242</code>。整个空间有 2³² 个地址，约 42.95 亿，其中一些有特殊用途。IPv6 把长度扩展到了 128 位。</p>
+<p>一个小练习，为什么第一组能写 223？因为它展开是 <code>11011111</code>，从左到右各位的权值是 128、64、32、16、8、4、2、1。除了 32 那位是 0，其他全加起来是 223。四组各 8 位，所以前三组刚好是 24 位。</p>
+<h3>把“比较前 24 位”翻译成一条位运算</h3>
+<p>回到 Data Lab。想保留一个整数里的某些位，会拿一个掩码跟原数做 <code>&amp;</code>。因为任意一位 x，<code>x &amp; 1</code> 留下 x，<code>x &amp; 0</code> 变成 0。现在想留高 24 位，把其余位清零，掩码就得是 24 个 1 后跟 8 个 0。</p>
+<div class="listing"><div class="tag">每八位换成一个十进制数<button class="copy">复制</button></div><pre>11111111  11111111  11111111  00000000
+   255       255       255        0</pre></div>
+<p>把这个掩码拿去算三遍。最后一个字节都被清成 0，前三个字节照抄。</p>
+<div class="wrap"><table><tr><th>输入</th><th>与 255.255.255.0 按位与</th><th>和 A 相同吗</th></tr><tr><td>A　223.1.1.1</td><td>223.1.1.0</td><td>用作比较基准</td></tr><tr><td>C　223.1.1.3</td><td>223.1.1.0</td><td>相同，直接找 C</td></tr><tr><td>B　223.1.2.2</td><td>223.1.2.0</td><td>不同，交给网关</td></tr></table></div>
+<p>在这里只配置了一个直连网段和一条默认路由的前提下，你甚至可以自己写出这行 C。下面几个变量都是用同样字节序表示的 32 位 IPv4 值。</p>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="kt">int</span><span class="w"> </span><span class="n">direct</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">dst</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">mask</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="p">(</span><span class="n">my_ip</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">mask</span><span class="p">);</span>
+<span class="kt">uint32_t</span><span class="w"> </span><span class="n">next_ip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">direct</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">dst</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">gateway</span><span class="p">;</span>
+</pre></div>
+<p>如果 <code>dst</code> 是 B，那么 <code>next_ip</code> 是 <code>223.1.1.4</code>。请特别留意，我们刚刚新算了一个变量，<strong>原来的 dst 还是 223.1.2.2</strong>。这正是第 2 节里外两层地址可以不同的原因。</p>
+<h3>A 已经算出了网关的 IP，可帧要的是 MAC</h3>
+<p>像左边这样，一组接口使用共同的网络前缀，又可以直接靠本地链路互相交付数据，不必让路由器转发，我们把它们划在一个 <strong>IP 子网</strong>里。</p>
+<p>现在我们知道网关和 A 在同一子网了。可 IP 地址不会直接告诉我们 MAC。A 有张小表，记住最近见过的本地 IP 和 MAC 的对应关系。先拿 <code>next_ip</code> 去查。查到就直接用。没查到呢？</p>
+<p>在这张以太网上，A 可以发一个大家都收得到的询问，“谁的 IPv4 地址是 223.1.1.4？请把你的 MAC 告诉我。”R₁ 认出这是自己，回给 A。这个把本地下一跳的 IPv4 地址换成链路层地址的过程叫 <strong>ARP</strong>。</p>
+<p>现在终于能把两个空填完了。里面的 IP 目的地址抄 <code>dst</code>。外面帧的目的 MAC 来自对 <code>next_ip</code> 的 ARP 查询。路由器收到后也做类似的事，它发现 B 所在的网就在自己的右边，于是从 R₂ 所在的网络查 B 的 MAC。</p>
+<details class="qa"><summary>若目标改成左边的 C，A 还会问网关吗？</summary><p>不会。此时 next_ip 等于 C 的 IP。缓存未命中时，A 问的是“谁是 223.1.1.3”。C 回应后，帧直接交给 C。两种情况下代码都只查 next_ip，变的只有这个变量的值。</p></details>
+<h3>为什么还需要路由表？</h3>
+<p>只有两个去向时，一个 if 就够了。现在给 A 添加一条规则，去另一个特定网络时走另一台路由器。再加几个这样的网络，if 就越来越长了。把“匹配哪一段地址、交给谁”逐行写成表，就得到了路由表。</p>
+<div class="listing"><div class="tag">A 的直连网络与默认路由<button class="copy">复制</button></div><pre>223.1.1.0/24   直接从本地接口发出
+0.0.0.0/0      交给网关 223.1.1.4</pre></div>
+<p>若目标换成 <code>223.1.1.3</code>，两条规则都能匹配，因为 <code>/0</code> 对前缀没有任何要求。此时选匹配位数更多的那条，叫<strong>最长前缀匹配</strong>。所以 A 直接找 <code>.3</code> 的 MAC。把“按位与再比较”放回路由表里看，就知道它适用在哪了。</p>
+<p>回看第 8 页，路由器除了左右两边，还连着下面那片网络，一共三个接口、三个地址。一台主机也可以同时接网线和 Wi-Fi。<strong>IP 地址配置在接口上</strong>，一个接口还可以配置多个地址。子网图里计数时，沿着二层能直接到达的范围走，遇到路由器就停。</p>
+<details class="qa"><summary>课件下一页画了三台路由器组成的三角形。三个角各带一群主机，总共几个子网？</summary><p>按该图的编址，有六个。三个接主机的网段，加上三条分别编址的路由器互联链路。每条互联链路的两端也各有路由器接口。</p></details>
+<details><summary>展开第 9 页，对着图再数一次</summary>
+<figure><button class="zoom" aria-label="放大第23讲第9页"><img loading="lazy" width="1480" height="1110" src="./ics23-p9.webp" alt="先数外围的 1、2、3 三片，再数中间三条边 7、8、9。点对点链路的地址分配和普通广播子网可以不同。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P9</b>先数外围的 1、2、3 三片，再数中间三条边 7、8、9。点对点链路的地址分配和普通广播子网可以不同。</figcaption></figure>
+</details>
+<h3>为什么前缀不总是 8 的倍数？</h3>
+<p>假设你要给 1000 台机器划一个连续子网。按过去 A、B、C 类网络的固定边界来分，单个 C 类块只有 256 个地址，往上一档 B 类一下就到了 65,536。还记得 malloc 的内部碎片吗？申请 1000，却拿到一大块只能自己用的空白。</p>
+<p>想要最小的普通 IPv4 子网，先算低位 h。留 9 位，一共 2⁹ = 512 种组合，连 1000 都不到。留 10 位，一共 2¹⁰ = 1024 种。把全 0 留给网络地址，全 1 留给广播，还能给 1022 个接口用。因而前缀长度是 32 − 10 = <strong>22</strong>。现在可以按位表示前缀长度，这种无类别编址方式叫 CIDR。</p>
+<p>前两个字节已经用去 16 位，第三个字节还要用 6 位，因此掩码第三组是 <code>11111100</code>，即 252。第四组全是 0。拼起来就是 <code>255.255.252.0</code>。</p>
+<h3>试一次边界落在字节中间的题</h3>
+<p>下面的滑块默认是 <code>192.168.5.130/22</code>。最难的是第三组，单拿出来算。下面用空格把网络位和主机位隔开。</p>
+<div class="listing"><div class="tag">第三组的 8 个比特<button class="copy">复制</button></div><pre>地址 5      000001 01
+掩码 252    111111 00
+按位与      000001 00   → 4
+主机位全 1  000001 11   → 7</pre></div>
+<p>第四组整个都属于主机位。所以网络地址取第三组 4、第四组 0，得到 <code>192.168.4.0</code>。广播地址取第三组 7、第四组 255，得到 <code>192.168.7.255</code>。原地址明明写着 5，算出来的边界却落在 4 和 7，这就是只看点号会漏掉的东西。</p>
+<div class="lab" id="cidr"><div class="tag">动手 03　移动前缀边界</div><label>固定接口 192.168.5.130 <output></output><input type="range" min="16" max="30" value="22" aria-label="子网前缀长度"></label><div class="bits"></div><small>蓝绿色为网络前缀，橙色为主机部分。试着切到 /26。</small><div class="explain" aria-live="polite"></div></div>
+<noscript><aside>192.168.5.130/22 的网络地址是 192.168.4.0，广播地址是 192.168.7.255。改成 /26 后，两者变成 192.168.5.128 和 192.168.5.191。</aside></noscript>
+<details class="qa"><summary>手算 /26 时，为什么 192.168.5.130 和 192.168.5.200 隔着一个子网边界？</summary><p>最后一个字节还剩 6 个主机位，每组 64 个地址。130 落在 128–191，200 落在 192–255。只比较点号前面三段，在这里就会出错。</p></details>
+<details class="extra"><summary>补充看三类地址，私有地址、地址块和回环</summary>
+<p>课件用 <code>162.105.0.0/16</code> 举例说明地址块的写法。一个对外汇总的前缀，内部还能继续切成许多小子网。不能看到相同的 162.105 就推断两台机器能直接互发以太网帧。</p>
+<p><code>10.0.0.0/8</code>、<code>172.16.0.0/12</code>、<code>192.168.0.0/16</code> 是三段私有 IPv4 地址。不同家庭可以重复使用，常见家用网关通过网络地址转换（NAT）改写地址，通常还会改写端口再访问公网。前面忽略 NAT，正是为了看清普通路由本身改了什么。</p>
+<p><code>127.0.0.0/8</code> 是回环范围，常用 <code>127.0.0.1</code>。你写个服务让本机程序连它，数据可以在本机协议栈里完成往返。室友在自己电脑上输入 127.0.0.1，访问到的也是他自己。</p>
+</details>
+<aside>这一节可以用一句话自己复述。先拿终点 IP 查路由，得到下一跳 IP。再拿下一跳 IP 查本地 MAC，把帧发出去。现在还有一个更早的问题没解决，程序最初从哪里得到终点 IP？</aside>
+</section><section id="s5"><div class="kicker">第 05 节 <span>12 月 10 日 · 24:47–42:12，1:41:48–1:44:37</span></div><h2>找到了机器，还差哪一步？</h2>
+<p>假定我给你两个输入，一个是服务器的名字，一个是数字 8080。你要写一个客户端。上一节的 <code>dst &amp; mask</code> 要求 dst 是 32 位数，你却拿着一个字符串。哪一步把它变成可以计算的数？</p>
+<h3>先做一本只有两条记录的通讯录</h3>
+<p>假设实验室里只有两台服务器。你可以直接在程序里写一个映射表，查到 <code>echo.lab.example</code> 就返回 <code>223.1.2.2</code>，查到 <code>files.lab.example</code> 就返回 <code>223.1.2.1</code>。这些名字只是纸上例子。</p>
+<p>服务器换地址了怎么办？如果你把表编进程序，所有人都得重新拿一份程序。好，那就只把表放到实验室的一台机器上。每次只要问它一句，管理人员改一次，其他人就能得到新地址。</p>
+<p>现在把学校里几百个实验室都加进来。每个实验室愿意维护自己的几条记录，可谁也不想替全校改表。于是让学校只记“这个实验室的表该去哪里问”。把这个办法再用几次，就长出了一棵树。这就是理解域名系统 <strong>DNS</strong> 的一个起点。</p>
+<figure><button class="zoom" aria-label="放大第23讲第17页"><img loading="lazy" width="1480" height="1110" src="./ics23-p17.webp" alt="找最左下方的 whaleshark，向上读是 whaleshark.ics.cs.cmu.edu。查找时从根向下走，先知道谁负责 edu，再缩小范围。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P17</b>找最左下方的 whaleshark，向上读是 whaleshark.ics.cs.cmu.edu。查找时从根向下走，先知道谁负责 edu，再缩小范围。</figcaption></figure>
+<h3>亲自问一次，谁会给你最终答案？</h3>
+<p>换成课堂里大家熟悉的 <code>www.pku.edu.cn</code>。先认识两个角色。你的机器找一位愿意代查到底的帮手，叫<strong>递归解析器</strong>。真正负责发布某一片名字的记录的服务器，叫<strong>权威服务器</strong>。</p>
+<p>假设缓存全空，也没有别名。下面按逐级委派的情形演示。真实系统的管理边界未必切在每个点号上。</p>
+<div class="wrap"><table><tr><th>谁在问谁</th><th>这一轮得到了什么</th></tr><tr><td>电脑问递归解析器</td><td>请替我查 www.pku.edu.cn 的 IPv4 地址。</td></tr><tr><td>递归解析器问根服务器</td><td>得到指引，去问负责 cn 的服务器。还没有北大网站的 IP。</td></tr><tr><td>递归解析器接着问</td><td>顺着 cn、edu.cn 的委派找到负责 pku.edu.cn 的服务器。</td></tr><tr><td>递归解析器问到权威服务器</td><td>这次拿到对应记录里的 IPv4 地址，返回给电脑。</td></tr></table></div>
+<p>为什么从右往左读？因为右边的 cn 先把范围缩小到一棵子树，edu 再缩小一次，pku 再缩小一次。单拿最左边的 www，成千上万所学校都能有这个名字，你根本不知道该问谁。</p>
+<details class="qa"><summary>可我还没查到任何名字，怎么知道第一个问题发给谁？</summary><p>这条链有起点。电脑通常已经通过网络配置知道递归解析器的地址，递归解析器也有联系根服务器的起始信息。无需先拿同一个尚未解析的名字去寻找解析器。</p></details>
+<h3>第二次问，还要走完整棵树吗？</h3>
+<p>举一个具体时间。假设 12 点整解析器查到一个地址，记录的有效缓存时间是 300 秒。12 点 01 分管理员把地址换了。你在 12 点 02 分找同一个解析器再问，它的旧记录还剩 180 秒，可以直接交出旧值。另一位同学的解析器没有缓存，可能已经拿到新值。等到 12 点 05 分，这份原先的缓存按正常规则就到期了。</p>
+<p>这个缓存时限也叫 TTL，单位是秒。前面 IP 首部里叫 TTL 的那个量，会随转发逐跳递减。看到缩写时看它附在哪个对象上。</p>
+<figure><button class="zoom" aria-label="放大第23讲第14页"><img loading="lazy" width="1480" height="1110" src="./ics23-p14.webp" alt="看课件当时的查询结果。中间两行名字不同，地址相同。最下面查一个名字，得到五个地址。它们展示的是映射关系，地址会变。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P14</b>看课件当时的查询结果。中间两行名字不同，地址相同。最下面查一个名字，得到五个地址。它们展示的是映射关系，地址会变。</figcaption></figure>
+<p>A 记录给出 IPv4，AAAA 记录给出 IPv6。一个名字可以有多个候选地址，方便分散请求或提供备用入口。多个网站也可以同用一个 IP，由应用协议里的主机名等信息继续区分。反向查询用 PTR 记录，它要单独配置，所以“查回去”未必得到原来的名字。</p>
+<h3>刚才给你的第二个输入 8080，用在哪里？</h3>
+<p>回到实验室的纸上例子。现在我们拿到了 <code>223.1.2.2</code>。请对照第 4 节，它只够我们算出怎样走到 B。问 B 上哪个服务接待这次连接，仍然需要 8080。这个数可以由程序约定，也可以让使用者显式输入。通常查询名字的 IPv4 地址并不会顺便告诉你 Echo 用哪个端口。</p>
+<p>我们说“服务在 8080 等”，具体意思是服务器进程请内核在本机 TCP 端口 8080 上接收连接请求。操作系统用来表示一个通信端点的对象叫 <strong>socket</strong>，中文叫套接字。后面写 C 时会真的创建它。</p>
+<p>约定俗成的服务端口让客户端知道从哪里敲门，例如 SSH 用 22，HTTP 用 80，HTTPS 常用 443。课件列出了 Echo 的传统端口 7，我们的练习另约 8080。客户端通常让内核临时挑一个本地端口。</p>
+<h3>把一个客户端变成两个</h3>
+<p>在 A 上开两个终端。第一个发 Hi，第二个发 OK，都连 B 的 8080。你站在 B 的角度看，此时连“对方的 IP”“我的 IP”“我的端口”这三项都一模一样。如果只凭这三项，连第一句回声往哪条连接上发都分不清。</p>
+<p>还缺客户端自己的端口。让 A 的内核给两个终端的连接各挑一个临时端口。</p>
+<div class="wrap"><table><tr><th>连接</th><th>客户端 IP 与端口</th><th>服务器 IP 与端口</th></tr><tr><td>甲</td><td>223.1.1.1:51213</td><td>223.1.2.2:8080</td></tr><tr><td>乙</td><td>223.1.1.1:51214</td><td>223.1.2.2:8080</td></tr></table></div>
+<p>现在 B 收到一段数据，源端口 51214。它属于乙。B 通过乙的连接发回 OK，于是包里的源变成 B 的 8080，目的变成 A 的 51214。A 的内核也能据此把它送回乙。来回走一圈，两个终端都不需要知道对方开了几个窗口。</p>
+<figure><button class="zoom" aria-label="放大第23讲第21页"><img loading="lazy" width="1480" height="1110" src="./ics23-p21.webp" alt="先遮住左半边。只看右边的地址，你只能说出访问哪个服务。把左边放回来，才知道这是哪一条连接。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P21</b>先遮住左半边。只看右边的地址，你只能说出访问哪个服务。把左边放回来，才知道这是哪一条连接。</figcaption></figure>
+<div class="wrap"><table><tr><th>这次要找的东西</th><th>手里拿什么去找</th></tr><tr><td>B 用哪个 IP</td><td>用名字查地址记录。</td></tr><tr><td>第一帧交给谁</td><td>用目标 IP 查路由，再找下一跳的 MAC。</td></tr><tr><td>B 上的哪个服务</td><td>新建连接时需要约好的 TCP 端口。</td></tr><tr><td>服务里的哪次会话</td><td>已建立的 TCP 连接用两端的 IP 和端口组成的四元组区分。</td></tr></table></div>
+<p>端口占 16 位，取值 0 至 65535。TCP 和 UDP 各有自己的端口空间。进程号则由本机操作系统分配，一个进程可以同时拥有多个通信端点。第 7 节会画出一个进程同时拿着两个端点的样子。</p>
+<details class="qa"><summary>乙能不能也用 51213？</summary><p>若把乙移到另一台地址不同的主机，可以。若仍从相同的本地 IP 连到同一个远端 IP 和端口，两条同时存在的普通 TCP 连接就无法靠四元组区分。若改连同一服务器的 8081，四元组又不同了。</p></details>
+<div class="pause"><b>写代码时，这四个数去哪了？</b>连接要靠 IP、端口来区分。可程序发数据时只传给 write 一个小整数。这两种说法如何接得起来？</div>
+</section><section id="s6"><div class="kicker">第 06 节 <span>12 月 10 日 · 42:12–48:39，1:06:38–1:11:03</span></div><h2>为什么 write 的参数里没有目的 IP？</h2>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="n">write</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s">"Hi</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+<span class="n">write</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="s">"Hi</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+</pre></div>
+<p>假定第一行把 Hi 显示在你自己的屏幕上，第二行却把同样的三个字节送给了另一台电脑。差别只有第一个参数。第二行既没写 IP，也没写端口。<strong>3 这个数字里怎么可能装得下所有信息？</strong></p>
+<h3>先回想 shell 的重定向</h3>
+<p>你在 shell 里做过 <code>dup2</code>。要让程序把字打印进文件，可以先改变它的 1 号描述符指向的对象。程序仍然写 1，最后字就去了文件。这个实验已经告诉我们，1 的含义取决于当前进程表里的第 1 号位置放了什么。</p>
+<p>把文件描述符 fd 想成数组下标。下面是 A 的客户端进程在连接成功以后的简图。为了看清楚指向关系，省略了内核中间的文件对象。</p>
+<div class="walk"><b>A 上的客户端进程</b><div class="fdrow"><code>fd 0</code><span>标准输入，从这里读键盘输入</span></div><div class="fdrow"><code>fd 1</code><span>标准输出，写到这里会显示在终端</span></div><div class="fdrow"><code>fd 2</code><span>标准错误，这里也接着终端</span></div><div class="fdrow lit"><code>fd 3</code><span>已连接的 socket<br>本地 A 的 51213，远端 B 的 8080<br>内核暂存待发送的字节，也暂存收到但还没读走的字节</span></div></div>
+<p>看第二行 <code>write(3, &quot;Hi\n&quot;, 3)</code>。左边这个 3 用来查表，找到一个内核里的通信对象。中间是你想发送的内容在本进程内存里的地址。最后那个 3 是字节数。写成 <code>write(3, &quot;OK&quot;, 2)</code>，还是发往同一条连接，只少发一个字节。</p>
+<p>现在能回答开头的问题了。地址和连接状态保存在内核维护的对象里。程序以后每次只报一个本地下标。通常，每个进程都有自己的描述符表，所以 A 的 3 和 B 的 3 可以毫无关系。</p>
+<figure><button class="zoom" aria-label="放大第23讲第23页"><img loading="lazy" width="1480" height="1110" src="./ics23-p23.webp" alt="把手指从左上角 Client 往下移。跨过 system calls 才进内核，经过 TCP/IP 和网卡抵达网络。右侧反向走回来。两边的用户代码没有共享内存。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P23</b>把手指从左上角 Client 往下移。跨过 system calls 才进内核，经过 TCP/IP 和网卡抵达网络。右侧反向走回来。两边的用户代码没有共享内存。</figcaption></figure>
+<details class="qa"><summary>若 A 把自己的 fd 数字 3 当正文发给 B，B 能凭它操作 A 的连接吗？</summary><p>不能。B 读到的只是数据。在 B 那边调用 read(3, …)，查的是 B 当前进程的表。要看对端是谁，得看本机这个连接对象所记录的对端地址。</p></details>
+<h3>把时间倒回去，看看这一格怎样填出来</h3>
+<p>先只学客户端。假定 B 已经准备好接连接，下一节再看它怎样准备。下面按成功路径拆成三步，出错处理见第 8 节。</p>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">socket</span><span class="p">(</span><span class="n">AF_INET</span><span class="p">,</span><span class="w"> </span><span class="n">SOCK_STREAM</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</pre></div>
+<p><code>AF_INET</code> 选择 IPv4 地址族。<code>SOCK_STREAM</code> 表示要一条有序的字节流，也就是说应用以后可以像读一串连续的字节那样读。第三个参数 0 表示选这个组合默认的协议，这里就是 TCP。</p>
+<p>假定内核找到的第一个空槽是 3。执行完后，变量 fd 里放着 3，表的第 3 格也指向了一个 socket。此时还没有远端。我们可以先准备一份要交给内核看的地址。</p>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr_in</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">};</span>
+<span class="n">a</span><span class="p">.</span><span class="n">sin_family</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AF_INET</span><span class="p">;</span>
+<span class="n">a</span><span class="p">.</span><span class="n">sin_port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">htons</span><span class="p">(</span><span class="mi">8080</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">inet_pton</span><span class="p">(</span><span class="n">AF_INET</span><span class="p">,</span><span class="w"> </span><span class="s">"223.1.2.2"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">a</span><span class="p">.</span><span class="n">sin_addr</span><span class="p">);</span>
+</pre></div>
+<p>逐行看。第一行只在进程自己的内存里准备一块清零的结构体。第二行写明这个地址要按 IPv4 的格式解释。第三行把端口写进对应的两个字节。第四行把十进制的文本地址转换成四个字节，放到 <code>a.sin_addr</code>。成功时 ok 等于 1。</p>
+<p>到这里，请你猜一下 B 收到连接请求了吗？还没有。你刚才只填写了一个局部变量。甚至可以把这个局部变量再改成另一个地址，内核里的 socket 还不知道你要找谁。</p>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="kt">int</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">connect</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">a</span><span class="p">);</span>
+</pre></div>
+<p>这一步才把两件东西合到一起。fd 指定“请用刚才创建的那个 socket”，<code>&amp;a</code> 指定“去找这个地址”，<code>sizeof a</code> 说明从那里读多少字节。阻塞模式下这次调用成功返回 0 时，我们就有了前面那张表里描述的已连接 socket。此后即使修改局部变量 a，已经建立的连接也不会改去别处。</p>
+<figure><button class="zoom" aria-label="放大第23讲第26页"><img loading="lazy" width="1480" height="1110" src="./ics23-p26.webp" alt="对着下方的格子读结构体。地址族、端口、地址分别占图中的 2、2、4 字节，后面还有填充。这个布局是本机 API 的参数布局。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P26</b>对着下方的格子读结构体。地址族、端口、地址分别占图中的 2、2、4 字节，后面还有填充。这个布局是本机 API 的参数布局。</figcaption></figure>
+<p>为什么要强转指针？IPv4 和 IPv6 用的地址结构大小不同，C 里却想共用一个 <code>connect</code>。于是接口收一个通用的 <code>struct sockaddr *</code>，再收一个实际长度。地址族告诉内核怎样解释内容。强转没有把地址重新编码，也没有复制数据。长度要写 <code>sizeof a</code>，写成 <code>sizeof &amp;a</code> 得到的是指针大小。</p>
+<h3>为什么要专门写一句 htons？</h3>
+<p>电脑内存一次存一个字节。端口要两个字节，先放哪一个就有两种可能。先把 8080 做一次带余除法，8080 = 31 × 256 + 144。31 写成十六进制是 1F，144 是 90。高位字节是 1F，低位字节是 90。</p>
+<p>小端 x86 把低位字节放在低地址。你直接赋 8080，内存从左往右就是 <code>90 1F</code>。但是 socket 接口约定，端口这一栏按高字节在前的网络序来读。所以内核会把这两格读成 <strong>144 × 256 + 31 = 36895</strong>。<code>htons</code> 负责在写入这一栏前把顺序处理好。</p>
+<div class="lab" id="endian"><div class="tag">动手 04　小端主机的内存</div><label>输入十进制端口　<input type="number" aria-label="十进制端口" min="0" max="65535" value="8080"></label><div class="explain" aria-live="polite"></div></div>
+<noscript><aside>在小端主机上，端口 80 直接赋值的内存顺序为 50 00，按大端读会变成 20480。经 htons 后才是 00 50。</aside></noscript>
+<p><code>htons</code> 的 h 是 host，n 是 network，s 是 16 位的 short。32 位用 <code>htonl</code>，反向用 <code>ntohs</code> 和 <code>ntohl</code>。<code>inet_pton</code> 把可读 IP 字符串直接转换成网络序地址，成功返回 1，地址文本无效返回 0，无需再换一次序。<code>sin_family</code> 给本机内核看，直接赋 <code>AF_INET</code>。</p>
+<aside>把三个数字分开。<strong>8080</strong> 是远端服务的端口，<strong>51213</strong> 是本地临时端口，<strong>3</strong> 是这个进程操作 socket 用的 fd。前两个会出现在 TCP 首部里，最后一个留在本机。</aside>
+<div class="pause"><b>换到服务器那一侧</b>客户端已经能主动找人了。下一节让服务器等在 8080，看一个连接怎样出现在进程的描述符表里。</div>
+</section><section id="s7"><div class="kicker">第 07 节 <span>12 月 10 日 · 48:39–52:19，1:11:03–1:20:07</span></div><h2>在 B 的进程里，3 和 4 各是谁？</h2>
+<p>刚才讲客户端时偷用了一句“假定服务器准备好了”。现在把 A 的程序先停在 <code>connect</code> 的上一行。我们去 B 上启动服务器，看看“准备好了”究竟意味着什么。</p>
+<h3>先在 B 上运行三行</h3>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="kt">int</span><span class="w"> </span><span class="n">listenfd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">socket</span><span class="p">(</span><span class="n">AF_INET</span><span class="p">,</span><span class="w"> </span><span class="n">SOCK_STREAM</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bind</span><span class="p">(</span><span class="n">listenfd</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">local</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">local</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">l</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">listen</span><span class="p">(</span><span class="n">listenfd</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">);</span>
+</pre></div>
+<p>这里 local 是刚才学过的地址结构，已经填入 B 自己的地址和 8080。你在 A 上把 B 的地址传给 connect，意思是“我要找它”。你在 B 上把同一个地址传给 bind，意思是“我在这里提供服务”。两个函数的参数长得几乎一样，视角正好相反。</p>
+<div class="wrap"><table><tr><th>假定每行都成功</th><th>程序拿到的值</th><th>B 内核中的变化</th></tr><tr><td>第 1 行 socket</td><td>listenfd = 3</td><td>表里多一个 TCP socket。还没指定本地端口。</td></tr><tr><td>第 2 行 bind</td><td>b = 0</td><td>刚才的 socket 绑定本地 8080。还没开始接待连接。</td></tr><tr><td>第 3 行 listen</td><td>l = 0</td><td>同一个 socket 进入监听状态。准备记录到来的连接。</td></tr></table></div>
+<p>为什么第二行、第三行返回 0 也没关系？因为它们都在改变同一个对象的状态。描述符 3 早就交给你了。现在只需要报告刚才这件事做成没有。</p>
+<aside><strong>课件第 46、49 页有一处笔误。</strong> 若写成 <code>listenfd = listen(listenfd, 128);</code>，原来值为 3 的变量在成功时会变成 0。内核仍在 fd 3 上监听，接下来的 <code>accept(0, …)</code> 却很可能拿标准输入去接连接。第 66 页检查返回值的写法是对的。</aside>
+<p>服务端还可以绑定 <code>INADDR_ANY</code>，允许接收发往本机不同 IPv4 地址的连接。指定的端口仍然是 8080。我们在第 8 节做本机练习时只绑定回环地址，这样两边在一台电脑上就能跑。</p>
+<h3>第 4 行为什么一直没有返回？</h3>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="kt">int</span><span class="w"> </span><span class="n">connfd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">accept</span><span class="p">(</span><span class="n">listenfd</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">);</span>
+</pre></div>
+<p>先让 B 执行到这儿。后面两个 NULL 表示这次不另外索取客户的地址。第一个参数 3 告诉内核去哪个监听入口取一条连接。</p>
+<p>此时 A 还没执行 connect，队列为空。在阻塞模式下，内核让这条执行流睡下，等条件满足再唤醒。<strong>这时 connfd 的初始化还没完成。</strong> 你下一行写的 echo 也没有开始运行。</p>
+<h3>现在放行 A，慢慢走完握手</h3>
+<p>A 执行 <code>connect</code>。这时 A 的内核挑了本地端口 51213，我们就把这一条连接叫甲，沿用第 5 节那张表。为了按序读数据，每一端都得知道对方发来的字节从哪个序号开始算。下面特意让两人从不同的数开始。SYN 表示想同步起始序号，ACK 表示确认，确认号填下一次期望的序号。</p>
+<div class="walk"><div class="dialogue"><b>①　A 的内核 → B 的内核</b><code>SYN　seq = 99</code><p>A 报出自己的起始序号 99。B 收到了，但 A 还不知道 B 有没有听到。</p></div><div class="dialogue"><b>②　B 的内核 → A 的内核</b><code>SYN + ACK　seq = 699，ack = 100</code><p>B 确认了 A 的 99，顺便报出自己的 699。现在 A 知道自己的请求到了，可 B 还不知道这份答复是否到达 A。</p></div><div class="dialogue"><b>③　A 的内核 → B 的内核</b><code>ACK　seq = 100，ack = 700</code><p>A 确认了 B 的 699。B 收到这次确认，就也知道双方的起始序号交换成功了。</p></div></div>
+<p>为什么会加一？TCP 规定 SYN 本身占一个序号，所以 A 的第一个数据字节 H 用 100，B 回送的第一个数据字节 H 用 700。两个方向各有一套编号。后面我们只追 A 发出的那一串。</p>
+<h3>握手结束了，B 又多了什么？</h3>
+<p>为了看清先后关系，假设 B 的应用进程此时还没重新得到 CPU。B 的内核已经有了与甲通信的连接对象，放在已完成连接的等待队列里。B 进程的描述符表里还只有原先那个监听 fd 3。这里的 128 就是 Linux 上用来请求设置这类队列容量的 backlog，实际还受系统限制。</p>
+<p>等 B 的进程继续执行，<code>accept</code> 取走甲这条连接，内核给它分配一个新的描述符，假设是 4。第 4 行终于返回，变量 connfd 里是 4。此刻，再来对照一次描述符表。</p>
+<div class="walk"><b>客户端 A 的进程</b><div class="fdrow lit"><code>3</code><span>连着 B，写入的内容送往 B 的 8080</span></div><b>服务器 B 的进程</b><div class="fdrow"><code>3</code><span>监听 8080，继续接收新连接</span></div><div class="fdrow lit"><code>4</code><span>与 A 的 51213 通信，收发 Hi 的地方</span></div><small>两行绿色指向同一条连接的两端。两个 3 只是在各自表里碰巧排到相同的位置。</small></div>
+<p>假如你是内核的设计者，也许会想，干脆让 3 变成与甲通信的端点，省掉这个 4 行不行？如果这么做，甲聊着聊着，乙也来敲 8080，原来那个负责等人的对象就没有了。把两份工作分开，哪怕应用还在跟甲说话，内核也可以继续接收乙的连接请求。</p>
+<figure><button class="zoom" aria-label="放大第23讲第47页"><img loading="lazy" width="1480" height="1110" src="./ics23-p47.webp" alt="先忽略最上面的 getaddrinfo。沿右列从 socket 读到 accept，再看左边的 connect。最重要的是右侧闭环，服务器 close 以后回到 accept，没回到 socket。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P47</b>先忽略最上面的 getaddrinfo。沿右列从 socket 读到 accept，再看左边的 connect。最重要的是右侧闭环，服务器 close 以后回到 accept，没回到 socket。</figcaption></figure>
+<h3>把第二个客户乙加进来</h3>
+<p>下面这份代码和刚才做的是同一件事，只是把接待下一位客人的过程写成循环。盯住括号位置，<code>echo(connfd)</code> 整个返回以后，才有下一轮 <code>accept</code>。</p>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="kt">int</span><span class="w"> </span><span class="n">listenfd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">socket</span><span class="p">(</span><span class="n">AF_INET</span><span class="p">,</span><span class="w"> </span><span class="n">SOCK_STREAM</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="c1">// 此处假定本地地址 local 已填好，出错处理见完整程序</span>
+<span class="n">bind</span><span class="p">(</span><span class="n">listenfd</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">local</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">local</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">listen</span><span class="p">(</span><span class="n">listenfd</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="s">"listen"</span><span class="p">);</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(;;)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">connfd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">accept</span><span class="p">(</span><span class="n">listenfd</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">connfd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="s">"accept"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">echo</span><span class="p">(</span><span class="n">connfd</span><span class="p">);</span>
+<span class="w">    </span><span class="n">close</span><span class="p">(</span><span class="n">connfd</span><span class="p">);</span>
+<span class="p">}</span>
+</pre></div>
+<div class="lab" id="session"><div class="tag">动手 05　两个客户端，一个迭代服务器 <output></output></div><div class="state"></div><div class="explain" aria-live="polite"></div><div class="actions"><button>上一步</button><button>下一步 →</button></div></div>
+<noscript><aside>甲由 fd 4 服务，乙连上后在内核队列等候。甲关闭后，服务器读到 EOF，关掉 fd 4，下一次 accept 可以把 fd 4 分配给乙。</aside></noscript>
+<p>这里的服务器一次只处理一位客户，叫迭代服务器。演示里让乙先发出三个字节，然后坐等。甲的程序一行新东西都没发，却也没关连接，服务进程就一直停在读甲的地方。乙的字节可以已经到了服务器内核，可执行 <code>echo</code> 的那条控制流还过不来。要让两个人都及时收到回复，可以用多个进程、线程，或让一个事件循环轮流处理就绪的连接。这就是并发服务器的动机。</p>
+<details class="qa"><summary>关闭 connfd 后，为什么下一次 accept 又可能返回同一个数字？</summary><p>close 释放了描述符表里的一个槽位。下一次分配可以重复利用它。前后两次 fd 4 对应的连接完全可以不同。若把循环里的 close 写成 close(listenfd)，当前连接仍能读写，下一轮就失去了监听入口。</p></details>
+<details class="extra"><summary>合在一起看，五个调用各自改变什么？</summary>
+<div class="wrap"><table><tr><th>调用</th><th>内核多知道了什么</th><th>成功返回</th></tr><tr><td><code>socket</code></td><td>要一个什么类型的通信端点。</td><td>新 fd</td></tr><tr><td><code>bind</code></td><td>把这个 socket 绑定到哪个本地地址和端口。</td><td>0</td></tr><tr><td><code>listen</code></td><td>把它设为被动监听状态，准备接收连接。</td><td>0</td></tr><tr><td><code>connect</code></td><td>客户端给出远端地址，发起连接。</td><td>阻塞模式下成功返回 0</td></tr><tr><td><code>accept</code></td><td>从监听队列里取出一条已完成的连接，交给服务程序。</td><td>新的已连接 fd</td></tr></table></div>
+</details>
+<div class="pause"><b>把程序停在这里</b>现在 A 手里有一个能读写的 3，B 手里有一个能读写的 4。下一节再让键盘输入第一个字母。</div>
+</section><section id="s8"><div class="kicker">第 08 节 <span>12 月 10 日 · 52:19–55:49，1:04:40–1:06:38</span></div><h2>按下回车后，哪次 read 才能返回？</h2>
+<p>现在终于可以按回车了。上一节结束时，A 在 fd 3 上和 B 通信，B 在 fd 4 上和 A 通信。B 还有一个 3 留着监听，接下来这句 Hi 不从那里读。</p>
+<h3>两边的代码放在一起跑一次</h3>
+<p>先选一次恰好每次都把三个字节读全、写全的运行。动作分成六步。左边的 3 是 A 的描述符，右边的 4 是 B 的描述符。按“下一步”时，留意上一刻还在等的那个读操作。</p>
+<div class="lab" id="io"><div class="tag">动手 06　从键盘到屏幕 <output></output></div><div class="traceRows"></div><div class="ioHold"></div><div class="explain" aria-live="polite"></div><div class="actions"><button>上一步</button><button>下一步 →</button></div></div>
+<noscript><aside>客户端从 0 读，写到 3。服务器从 4 读，再写回 4。客户端从 3 读，最后写到 1。</aside></noscript>
+<p>图中 a 和 b 都是长度为 1024 的字符数组。它们位于两个进程各自的虚拟地址空间。<code>write</code> 把 A 提供的字节交给本机内核。网络上走的是这些数据。B 执行 <code>read</code> 时，自己的内核把收到的内容放进 B 传入的内存。即使 C 变量都叫 buf，它们也没共享同一块内存。</p>
+<figure><button class="zoom" aria-label="放大第23讲第31页"><img loading="lazy" width="1480" height="1110" src="./ics23-p31.webp" alt="从粉色区域左上开始，沿着箭头画一圈。客户端左侧的两次操作面向终端，右侧的两次操作面向 socket。服务端没有读键盘这一步。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P31</b>从粉色区域左上开始，沿着箭头画一圈。客户端左侧的两次操作面向终端，右侧的两次操作面向 socket。服务端没有读键盘这一步。</figcaption></figure>
+<div class="wrap"><table><tr><th>动作</th><th>课件里的库函数</th><th>底层操作的方向</th></tr><tr><td>键盘到客户端</td><td><code>Fgets</code></td><td>从 fd 0 读</td></tr><tr><td>客户端发出</td><td><code>Rio_writen</code></td><td>写 clientfd</td></tr><tr><td>服务器读、回送</td><td><code>Rio_readlineb</code>、<code>Rio_writen</code></td><td>读 connfd，再写 connfd</td></tr><tr><td>客户端收回、显示</td><td><code>Rio_readlineb</code>、<code>Fputs</code></td><td>读 clientfd，写 fd 1</td></tr></table></div>
+<p>方向对应不等于调用次数一一对应。库函数可能先把很多字节读进缓冲区，也可能要发起好几次系统调用才能凑齐一行。服务端在终端打印 “received 3 bytes” 写的是自己的标准输出，客户端能收到的只有写进 connfd 的内容。</p>
+<h3>停在第 2 步和第 3 步之间，再走一遍前半门课</h3>
+<p>A 的进程刚刚调用 <code>write(3, a, 3)</code>。图上下一行就是 B 的 <code>read(4, b, 1024)</code>。这两行中间，恰好藏着前面六节课。我们让三个字节装进同一段，假设地址已经查好，连接已经建立，途中不做 NAT。</p>
+<div class="walk"><div class="dialogue"><b>①　A 的内核查 fd 3</b><p>查到的是甲这条连接。于是有了本地端口 51213、远端端口 8080 和两端 IP。TCP 给 Hi↵ 排好序号 100、101、102。</p></div><div class="dialogue"><b>②　A 查路由，发出第一帧</b><p>223.1.2.2 不在 223.1.1.0/24 内。A 按默认路由选中 223.1.1.4，找到它的 MAC。第一帧交给 R₁，里面写的目标仍是 223.1.2.2。</p></div><div class="dialogue"><b>③　R 换一帧</b><p>R 拿掉旧帧的外壳。查到右边直连 223.1.2.0/24，于是从 R₂ 发新帧给 B。两个 TCP 端口保持不变。</p></div><div class="dialogue"><b>④　B 的内核找到甲</b><p>目标 IP 是自己，里面承载的是 TCP。根据两端地址和端口，B 找到甲的已连接 socket。检查通过、字节连续后，三个字节进入可读状态。</p></div><div class="dialogue"><b>⑤　B 的进程读 fd 4</b><p>这个 4 恰好指向刚才那条连接。若进程原来阻塞在这里，就可以被唤醒。在这一次运行里，三个字节被拷入 b，read 返回 3。</p></div></div>
+<details class="qa"><summary>A 在发包时需要猜中 B 的 fd 是 4 吗？</summary><p>不用。A 只知道对端 IP 和端口。B 用四元组找到连接对象，B 的进程则拿自己的 4 引用同一个对象。两条查找路径在 B 的内核中会合。</p></details>
+<h3>把刚才那个“恰好”拿掉</h3>
+<p>我们先只看 A 发出的方向。握手时 SYN 用了 99。于是接下来的三个字节有了下面的编号。</p>
+<div class="walk"><div class="cells"><span>H<small>序号 100</small></span><span>i<small>序号 101</small></span><span>换行<small>序号 102</small></span></div><small>为了演示缺口，假设这三个字节分开发送，i 所在的段第一次没到。开始时 B 期待的下一个序号是 100。</small></div>
+<div class="wrap"><table><tr><th>这次到达</th><th>B 能按顺序交给应用的新增内容</th><th>下一期待序号</th></tr><tr><td>100，H</td><td>H</td><td>101</td></tr><tr><td>102，换行</td><td>暂时没有。101 还缺，102 先存下。</td><td>仍是 101</td></tr><tr><td>101，i 补到了</td><td>i 和刚才等着的换行</td><td>103</td></tr></table></div>
+<p>最后一行为什么一下跳了两个数？B 从 101 开始找连续的字节。找到了 101，再看 102，刚才就有了。再看 103，空着，才停。确认号讲的是<strong>前面连续收齐到哪里了</strong>。这里列的是各时刻的累计确认位置，实际实现可以合并或延迟发出确认。</p>
+<h3>保住顺序以后，为什么还会读半行？</h3>
+<p>只要 H 先到，B 调用 <code>read(4, buf, 1024)</code> 就可能拿到 1。参数 1024 告诉内核“这块地方最多容得下多少”，并没有要求它等满 1024，也没有要求等满一行。返回 1 时，buf 里这一次只有第一格是新读到的字节。</p>
+<p>假设两次 <code>write</code> 都写完了。第一次发 <code>Hi\n</code>，第二次发 <code>OK\n</code>。TCP 给接收方一条有序的字节流，顺序固定为 <code>48 69 0a 4f 4b 0a</code>。它没有给这六个字节附上一张“对面调了两次 write”的清单。</p>
+<div class="lab" id="stream"><div class="tag">动手 07　同一条流的三种读法</div><div class="choices"><button>一次全到</button><button>拆成三次</button><button>跨行读到</button></div><div class="chunks"></div><div class="explain" aria-live="polite"></div></div>
+<noscript><aside>Hi↵OK↵ 可以一次读完，也可以先读 H、再读 i↵、最后读 OK↵。按行缓冲最终都得到两行。</aside></noscript>
+<p>如果你的程序拿一次 <code>read</code> 当作一条完整消息，读到 <code>H</code> 就会错把它当成一句，读到两行又会合并成一句。边界该由应用自己定义。可以规定每条都是 8 字节，可以先发长度再发正文，也可以用换行这样的分隔符。课件里的回声程序选择了第三种。</p>
+<h3>亲手扮演一次按行读取函数</h3>
+<p>设底层第一次给了 <code>Hi\nO</code>，第二次给了 <code>K\n</code>。上层只要一行。你手里有一块可以暂存字节的内存，怎样既把第一行及时交出去，又不丢掉第二行开头的 O？</p>
+<div class="wrap"><table><tr><th>动作</th><th>暂存区剩下什么</th><th>这次交出去什么</th></tr><tr><td>第一次从内核读</td><td>Hi↵O</td><td>先等我们检查</td></tr><tr><td>扫描到第一个换行</td><td>O</td><td>Hi↵</td></tr><tr><td>上层再要一行</td><td>O</td><td>没找到换行，继续读</td></tr><tr><td>把 K↵ 接在 O 后面</td><td>OK↵</td><td>现在找到换行了</td></tr><tr><td>取走第二行</td><td>空</td><td>OK↵</td></tr></table></div>
+<p>课本把能处理短读和短写的一组 I/O 函数叫作 RIO（Robust I/O）。这个需要保留到下次调用的暂存区，就是课件中 <code>rio_t rio</code> 存在的一个原因。假如你每读一行就重新初始化它，第一行后面预先读到的 O 可能就被忘掉了。</p>
+<figure><button class="zoom" aria-label="放大第23讲第34页"><img loading="lazy" width="1480" height="1110" src="./ics23-p34.webp" alt="看 while 条件和最后一行。先用带缓冲的 RIO 读一行，再把实际读到的 n 个字节写回。printf 让服务器的操作者看日志。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P34</b>看 while 条件和最后一行。先用带缓冲的 RIO 读一行，再把实际读到的 n 个字节写回。printf 让服务器的操作者看日志。</figcaption></figure>
+<p><code>Rio_readinitb</code> 把一块用户态缓冲区和 fd 关联起来。<code>Rio_readlineb</code> 从中找换行，不够再读，有多的就留到下一次。遇到 EOF 或达到容量限制也可能提前返回。<code>Rio_writen</code> 则在遇到短写时继续补写剩下的字节。用原始系统调用时，这些事就归你管了。</p>
+<h3>回到第一节，只发 Hi，为什么会卡住？</h3>
+<p>假如客户端发完 <code>Hi</code> 就等回复。服务器用 <code>Rio_readlineb</code> 等一行，缓冲区很大，客户端也没关闭写方向。现在服务器明明收到了两个字节，为什么还不回？</p>
+<p>因为它在等第三个字节 <code>\n</code>。客户端却在等回声，双方一直等。让客户端补上换行，或双方约好只等指定长度，这个问题就解开了。课件第 40 页的一次写、一次读能帮助看懂流程，真的要按行通信时需要把边界补上。</p>
+<h3>一个小陷阱，读到了几个字节，就该写几个</h3>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">1024</span><span class="p">];</span>
+<span class="kt">ssize_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">(</span><span class="n">connfd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">    </span><span class="n">write_all</span><span class="p">(</span><span class="n">connfd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">n</span><span class="p">);</span>
+</pre></div>
+<p>假设上一轮收了 100 字节，这轮只收到 3 字节。新数据覆盖前 3 格，后面的格子仍可能是上次的内容。若照着 <code>sizeof buf</code> 回写，就把剩下那一大片也发出去了。若用 <code>strlen(buf)</code>，这一次 read 又没有替你补上字符串结束符。能准确告诉你这次拿到多少的，就是 n。</p>
+<p>那 <code>write_all</code> 为什么还得自己写？假设本次想写 6 个字节，第一次 write 返回 4。前 4 个已交给内核，只剩 2 个。下一轮指针应当从 <code>buf</code> 挪到 <code>buf + 4</code>，长度改成 2。再返回 2，长度降到 0，才算写完。完整代码里的 <code>p += n</code> 和 <code>left -= n</code> 就是在同步更新起点和剩余长度。</p>
+<div class="wrap"><table><tr><th>阻塞 TCP 上，读入长度大于 0</th><th>这一次能断定什么</th></tr><tr><td><code>read</code> 返回 n > 0</td><td>这次拿到了 n 个字节。可能比申请的少，缓冲区末尾也不会自动多一个字符串结束符。</td></tr><tr><td><code>read</code> 返回 0</td><td>对端有序结束发送，先前的数据已经读完。这就是 EOF。</td></tr><tr><td><code>read</code> 返回 −1</td><td>有错误，查 errno。被信号中断时一般可重试。</td></tr><tr><td>暂时没数据，对端仍开着</td><td>常规阻塞读会等。把“暂时没数据”解释成 EOF 会把活连接关掉。</td></tr></table></div>
+<p>EOF 也不是一个在网络里旅行的特殊字符。比如对端调用 <code>shutdown(fd, SHUT_WR)</code>，它声明今后不再发送，仍然可以接收。通常关闭最后一个引用也会结束发送。联系 shell 里的管道，若 fork 出的子进程还留着写端，另一头为什么迟迟等不到 EOF？两者都得考虑还有谁持有它。</p>
+<h3>把上面的结论变成可以复现的实验</h3>
+<p>课件按行回声，我们再写一版<strong>按字节回声</strong>。只改一条规矩，B 这回每拿到几个字节就回几个，不必等换行。这么改是为了让你亲眼看到，等换行这个行为取决于应用怎样读数据。两版用的都是 TCP。</p>
+<p>这次让两端都在你自己的电脑上运行。把服务器地址换成回环地址 127.0.0.1，端口还是 8080。客户端和服务端依旧是两个独立进程，照常查自己的 fd 表，只是这一次不用经过网卡和路由器。在 Linux 或 WSL 上保存下面这份代码就能编译，无须课本的 csapp.h。</p>
+<div class="actions tools"><button id="download">保存 echo.c ↓</button><button id="reveal">阅读完整代码</button></div>
+<details id="source"><summary>echo.c　客户端、服务器和处理短写的循环</summary>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre id="echo"><span class="cp">#define _POSIX_C_SOURCE 200809L</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;arpa/inet.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;errno.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;netdb.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;signal.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;sys/socket.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">fail</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">why</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">perror</span><span class="p">(</span><span class="n">why</span><span class="p">);</span>
+<span class="w">    </span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">ssize_t</span><span class="w"> </span><span class="nf">receive</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">ssize_t</span><span class="w"> </span><span class="n">k</span><span class="p">;</span>
+<span class="w">    </span><span class="k">do</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">errno</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">EINTR</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">k</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">write_all</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">left</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">left</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kt">ssize_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">write</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">left</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">errno</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">EINTR</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">errno</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EIO</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="n">p</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">n</span><span class="p">;</span>
+<span class="w">        </span><span class="n">left</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">n</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="c1">// 每次读到多少就回多少，不解释文本，也不等换行。</span>
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">echo</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">1024</span><span class="p">];</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(;;)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kt">ssize_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">receive</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">perror</span><span class="p">(</span><span class="s">"read"</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">write_all</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">perror</span><span class="p">(</span><span class="s">"write"</span><span class="p">);</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">serve</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">lfd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">socket</span><span class="p">(</span><span class="n">AF_INET</span><span class="p">,</span><span class="w"> </span><span class="n">SOCK_STREAM</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lfd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="s">"socket"</span><span class="p">);</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">yes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">setsockopt</span><span class="p">(</span><span class="n">lfd</span><span class="p">,</span><span class="w"> </span><span class="n">SOL_SOCKET</span><span class="p">,</span><span class="w"> </span><span class="n">SO_REUSEADDR</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">yes</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">yes</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">        </span><span class="n">fail</span><span class="p">(</span><span class="s">"setsockopt"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr_in</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">};</span>
+<span class="w">    </span><span class="n">a</span><span class="p">.</span><span class="n">sin_family</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AF_INET</span><span class="p">;</span>
+<span class="w">    </span><span class="n">a</span><span class="p">.</span><span class="n">sin_port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">htons</span><span class="p">(</span><span class="mi">8080</span><span class="p">);</span>
+<span class="w">    </span><span class="n">a</span><span class="p">.</span><span class="n">sin_addr</span><span class="p">.</span><span class="n">s_addr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">htonl</span><span class="p">(</span><span class="n">INADDR_LOOPBACK</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">bind</span><span class="p">(</span><span class="n">lfd</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">a</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="s">"bind"</span><span class="p">);</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">listen</span><span class="p">(</span><span class="n">lfd</span><span class="p">,</span><span class="w"> </span><span class="mi">128</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="s">"listen"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"listenfd=%d, listen()=%d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">lfd</span><span class="p">,</span><span class="w"> </span><span class="n">rc</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(;;)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">cfd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">accept</span><span class="p">(</span><span class="n">lfd</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">cfd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">errno</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">EINTR</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">cfd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="s">"accept"</span><span class="p">);</span>
+<span class="w">        </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"accept()=%d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">cfd</span><span class="p">);</span>
+<span class="w">        </span><span class="n">echo</span><span class="p">(</span><span class="n">cfd</span><span class="p">);</span>
+<span class="w">        </span><span class="n">close</span><span class="p">(</span><span class="n">cfd</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">dial</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">port</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">addrinfo</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">},</span><span class="w"> </span><span class="o">*</span><span class="n">list</span><span class="p">;</span>
+<span class="w">    </span><span class="n">h</span><span class="p">.</span><span class="n">ai_family</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AF_UNSPEC</span><span class="p">;</span>
+<span class="w">    </span><span class="n">h</span><span class="p">.</span><span class="n">ai_socktype</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SOCK_STREAM</span><span class="p">;</span>
+<span class="w">    </span><span class="n">h</span><span class="p">.</span><span class="n">ai_flags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AI_NUMERICSERV</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getaddrinfo</span><span class="p">(</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="n">port</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">h</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">list</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">e</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">gai_strerror</span><span class="p">(</span><span class="n">e</span><span class="p">));</span>
+<span class="w">        </span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">addrinfo</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">list</span><span class="p">;</span><span class="w"> </span><span class="n">p</span><span class="p">;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_next</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">socket</span><span class="p">(</span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_family</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_socktype</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_protocol</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">connect</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_addr</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_addrlen</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">);</span>
+<span class="w">        </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">freeaddrinfo</span><span class="p">(</span><span class="n">list</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">fputs</span><span class="p">(</span><span class="s">"No connection. Start ./echo serve first.</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">stderr</span><span class="p">);</span>
+<span class="w">        </span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">fd</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">client</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dial</span><span class="p">(</span><span class="s">"localhost"</span><span class="p">,</span><span class="w"> </span><span class="s">"8080"</span><span class="p">);</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">4096</span><span class="p">];</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(;;)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kt">ssize_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">receive</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">buf</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="s">"stdin"</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">write_all</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="s">"send"</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// 本协议中，回声的字节数等于刚刚发送的字节数。</span>
+<span class="w">        </span><span class="kt">size_t</span><span class="w"> </span><span class="n">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">n</span><span class="p">;</span>
+<span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">left</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kt">ssize_t</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">receive</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">left</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="s">"read"</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">k</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">fputs</span><span class="p">(</span><span class="s">"early EOF</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">stderr</span><span class="p">);</span><span class="w"> </span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">write_all</span><span class="p">(</span><span class="n">STDOUT_FILENO</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">k</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="s">"stdout"</span><span class="p">);</span>
+<span class="w">            </span><span class="n">left</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">k</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">argv</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">signal</span><span class="p">(</span><span class="n">SIGPIPE</span><span class="p">,</span><span class="w"> </span><span class="n">SIG_IGN</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">strcmp</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="s">"serve"</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">serve</span><span class="p">();</span>
+<span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">strcmp</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="s">"client"</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">client</span><span class="p">();</span>
+<span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">fputs</span><span class="p">(</span><span class="s">"usage: ./echo serve | ./echo client</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">stderr</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</pre></div>
+</details>
+<div class="listing"><div class="tag">服务端窗口 · 编译并启动<button class="copy">复制</button></div><pre>gcc -std=c11 -Wall -Wextra echo.c -o echo
+./echo serve</pre></div>
+<div class="listing"><div class="tag">客户端甲的窗口 · 在同一目录下输入<button class="copy">复制</button></div><pre>printf &#x27;Hi\n&#x27; | ./echo client
+printf &#x27;no newline&#x27; | ./echo client</pre></div>
+<p>第一条命令发送三个字节，回来一行 Hi。第二条没有换行，也能收到 no newline，下一条提示符可能紧挨着它出现。客户端怎么知道这回该等多少？Echo 给了它一个很特殊的便利条件，刚才发了多少，最终就该收到多少。于是它维护一个剩余计数 left，每读回一批就减去这一批的长度。</p>
+<p>来做一次会卡住的实验。先在甲的窗口单独运行 <code>./echo client</code>，输入一行，等回声显示，先别退出。再开第三个窗口作为乙，执行上面第一条 printf 命令。乙暂时没收到回声，因为服务端的执行流还在甲的 echo 循环里。</p>
+<p>回到甲，在空行按 Ctrl+D。看看乙的回声是不是跟着出来了？等实验结束后，在服务端窗口按 Ctrl+C 停止。</p>
+<div class="listing"><div class="tag">一次实测 · 服务端的标准错误输出<button class="copy">复制</button></div><pre>listenfd=3, listen()=0
+accept()=4
+accept()=4</pre></div>
+<p>观察三件事。监听的 3 保留下来了，listen 返回的是 0，两次连接复用了 4。具体数字由进程当时空闲的描述符决定。在这个程序里，甲不再输入、也不退出时，服务器等在 <code>receive</code>，乙的连接可以先排进内核队列。你现在已经能从三行输出推回一幅内核里的图了。</p>
+<details class="qa"><summary>把 Ctrl+D 之后的事连起来，从哪一次 read 返回 0 开始？</summary><p>先是第一个客户端读标准输入得到 0，于是它退出循环，关掉自己的连接。服务器读完这条连接上已有的数据，再读到 0，退出 echo，关闭 4。下一次 accept 取到等待中的连接，服务器才能把乙发来的字节读出来并回送。</p></details>
+<div class="pause"><b>最后再去读课本的辅助函数</b>如果服务器地址事先知道，客户端的工作已经讲完。第 9 节只改一个条件，传入的地址变成一个名字。</div>
+</section><section id="s9"><div class="kicker">第 09 节 <span>12 月 10 日 · 1:20:07–1:34:23</span></div><h2>明明只连一次，为什么要遍历链表？</h2>
+<p>如果你翻了上一节的完整代码，可能已经觉得奇怪。学客户端时只要 socket、填地址、connect 三步。怎么到了 <code>dial(&quot;localhost&quot;, &quot;8080&quot;)</code>，忽然多了一条链表？</p>
+<p>回想第 5 节，一个名字能对应多个地址。现在先假定这台机器的解析器按下面的顺序给了两个结果。实际结果依本机配置而定。</p>
+<div class="walk"><b>list 指向第一个结点</b><div class="candidate"><strong>结点 1</strong><div>地址族 AF_INET6<br>地址 ::1，端口 8080<br>ai_next 指向结点 2</div></div><div class="candidate"><strong>结点 2</strong><div>地址族 AF_INET<br>地址 127.0.0.1，端口 8080<br>ai_next 是 NULL</div></div></div>
+<p><code>::1</code> 和 <code>127.0.0.1</code> 都表示本机，可第一个属于 IPv6，第二个属于 IPv4。我们的练习服务器只绑定了 IPv4 的回环地址。假定这台机器没有别的程序监听 IPv6 的 8080。若只取第一项，明明服务开着，照样连不上。</p>
+<h3>先拿两个结点，把循环走一遍</h3>
+<p>第一轮，p 指向结点 1。按照它的地址族建一个 IPv6 socket，假设 fd 是 3。拿同一结点给出的地址去 connect，失败。关掉 3，移到下一个结点。</p>
+<p>第二轮，p 指向结点 2。这次建 IPv4 socket，刚释放的 3 可能又被分配过来。拿 127.0.0.1 和 8080 去连，成功，停止遍历。返回的 fd 3 对应第二次创建的那个对象。</p>
+<p>你已经把课本里的循环执行完了。接下来看变量名就好。</p>
+<figure><button class="zoom" aria-label="放大第23讲第55页"><img loading="lazy" width="1480" height="1110" src="./ics23-p55.webp" alt="盯住两种方向的指针。沿 ai_next 往下，换一个候选方案。沿 ai_addr 往右，拿到当前方案的具体地址。末尾的 NULL 表示已经试到头了。"><span>放大 ↗</span></button><figcaption><b>ICS 23 · P55</b>盯住两种方向的指针。沿 ai_next 往下，换一个候选方案。沿 ai_addr 往右，拿到当前方案的具体地址。末尾的 NULL 表示已经试到头了。</figcaption></figure>
+<h3>输入一份筛选条件，取回一个链表头</h3>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="k">struct</span><span class="w"> </span><span class="nc">addrinfo</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">},</span><span class="w"> </span><span class="o">*</span><span class="n">list</span><span class="p">;</span>
+<span class="n">h</span><span class="p">.</span><span class="n">ai_family</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AF_UNSPEC</span><span class="p">;</span><span class="w">       </span><span class="c1">// v4、v6 都可以</span>
+<span class="n">h</span><span class="p">.</span><span class="n">ai_socktype</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SOCK_STREAM</span><span class="p">;</span><span class="w">   </span><span class="c1">// 要流式 socket</span>
+<span class="n">h</span><span class="p">.</span><span class="n">ai_flags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AI_NUMERICSERV</span><span class="p">;</span><span class="w">   </span><span class="c1">// 传入的是数字端口字符串</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getaddrinfo</span><span class="p">(</span><span class="s">"localhost"</span><span class="p">,</span><span class="w"> </span><span class="s">"8080"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">h</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">list</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">e</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">gai_strerror</span><span class="p">(</span><span class="n">e</span><span class="p">));</span>
+<span class="w">    </span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="p">}</span>
+</pre></div>
+<p>把 <code>h</code> 当成你填的条件表。<code>AF_UNSPEC</code> 表示不把结果限制成某一种地址族。<code>SOCK_STREAM</code> 要求流式 socket。<code>AI_NUMERICSERV</code> 表示 8080 是写成字符串的数字端口，不用把它当成服务名去查。把 h 清零是为了让没有填写的条件保持默认值。</p>
+<p><code>&amp;list</code> 看起来又多了一层指针。想象函数要把链表头填进调用者的变量 <code>list</code>，那就得把这个变量本身的地址传进去。返回的整数留给错误码。地址解析可以用本地配置或缓存，未必会发出 DNS 查询。</p>
+<h3>把刚才手算的两轮逐句对回来</h3>
+<div class="listing"><div class="tag">C  /  Linux<button class="copy">复制</button></div><pre><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">addrinfo</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">list</span><span class="p">;</span><span class="w"> </span><span class="n">p</span><span class="p">;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_next</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">socket</span><span class="p">(</span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_family</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_socktype</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_protocol</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fd</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">connect</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_addr</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">ai_addrlen</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">    </span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">);</span>
+<span class="w">    </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="n">freeaddrinfo</span><span class="p">(</span><span class="n">list</span><span class="p">);</span>
+<span class="c1">// fd &gt;= 0 表示成功，-1 表示所有候选都失败</span>
+</pre></div>
+<div class="wrap"><table><tr><th>代码位置</th><th>第一轮</th><th>第二轮</th></tr><tr><td><code>p</code></td><td>指向 IPv6 结点</td><td>指向 IPv4 结点</td></tr><tr><td><code>socket(…)</code></td><td>创建 IPv6 socket</td><td>创建 IPv4 socket</td></tr><tr><td><code>connect(…)</code></td><td>返回 −1，往下走</td><td>返回 0，执行 break</td></tr><tr><td>循环下半部</td><td>关闭失败的 fd，令 fd = −1</td><td>被 break 跳过，保留可通信的 fd</td></tr></table></div>
+<p>为什么是 <code>p-&gt;ai_addr</code> 配 <code>p-&gt;ai_addrlen</code>？还记得 <code>(struct sockaddr *)&amp;a, sizeof a</code> 吗？两者干的是同一件事。以前是你自己填结构体、自己提供结构体大小，现在库已经把这两样都准备好了。</p>
+<p>退出循环后可以释放链表。成功建立的连接由内核维护，跟当初填写的地址变量是两回事。如果所有候选都失败，我们每次失败后都留下了 −1，所以不会误把一个已经关掉的 fd 交还给调用者。</p>
+<h3>服务端的版本改了什么？</h3>
+<p>客户端在寻找一个能连接的对端。服务器则在寻找自己能绑定的本地地址。于是给服务器换一份筛选条件，用空的主机名和 <code>AI_PASSIVE</code> 请求适合 bind 的候选地址。拿到一个候选项，先建 socket，再试 bind。绑定成功后还剩一步 listen，之后才能把它交给 accept 使用。</p>
+<div class="wrap"><table><tr><th>步骤</th><th>open_clientfd</th><th>open_listenfd</th></tr><tr><td>找候选</td><td>主机名、端口、流式类型</td><td>主机名传 NULL，配 AI_PASSIVE，得到适合绑定的通配地址</td></tr><tr><td>试候选</td><td>socket → connect</td><td>socket → 可选 SO_REUSEADDR → bind</td></tr><tr><td>失败时</td><td>关掉本次 fd，继续</td><td>关掉本次 fd，继续</td></tr><tr><td>成功后</td><td>释放链表，返回已连接 fd</td><td>课件取首个成功项，释放链表，listen 成功后返回监听 fd</td></tr></table></div>
+<details class="extra"><summary>课件末尾的选项和 getnameinfo 在做什么？</summary>
+<p><code>AI_ADDRCONFIG</code> 可按本机配置的地址族筛选候选，不能替你验证远端服务活着。<code>SO_REUSEADDR</code> 常用来方便服务重启，具体绑定仍可能冲突。如果要同时覆盖多种地址族，只取第一个成功项未必足够。</p>
+<p>最后还有个 <code>getnameinfo</code>。服务器想知道刚接入的客户来自哪里，就可以让 <code>accept</code> 填入对端地址，再把这块二进制结构格式化成人能读的主机和服务字符串。指定 <code>NI_NUMERICHOST | NI_NUMERICSERV</code> 就只要数字地址、数字端口。它和 <code>getaddrinfo</code> 方向相反，多对多映射决定了它们并不严格互逆。</p>
+</details>
+<details class="qa"><summary>如果把 socket 移到 for 循环外面，能不能省去重复创建的开销？</summary><p>问题有两个。候选项的地址族可能改变，而且 connect 失败后继续复用这个 socket 并不可靠。新建、尝试、失败就关闭，这三步属于同一次尝试。真正可省掉的是成功后多余的那些尝试。</p></details>
+<div class="pause"><b>走完程序，回到最初的消息</b>我们能发、能收到、能回复。现在再问一次，什么情况下才有理由给消息标上“已读”？</div>
+</section><section id="s10"><div class="kicker">第 10 节 <span>12 月 7 日 · 1:42:26–1:55:15 ／ 12 月 10 日 · 1:34:23–1:44:37</span></div><h2>TCP 都确认收到了，怎么还不能说已读？</h2>
+<p>回到第 1 节。把 Echo 换回聊天服务，把关机的 Bob 请回来。Alex 的程序发出 Hi，write 返回 3。过了一会儿，服务器的 TCP 又确认收到了这三个字节。现在能在气泡旁边写“已读”了吗？</p>
+<h3>先拿第 7 节的乙做一次反例</h3>
+<p>你就是乙。你连上了，发出的 Hi 也到达了 B 的内核。此时 B 的进程还在等甲敲键盘，连属于你的 connfd 都没拿到。试想这时拔掉服务器的电源，假定这些字节只有内存里这一份。重新开机，程序还能从原来那条连接里把它们读出来吗？</p>
+<p>不能。你手里可以有一份 TCP 确认，服务器的硬盘上却没有一条相应的消息。这个反例就把“对方内核收到了”和“对方程序存好了”分开了。</p>
+<p>那就再加一个动作。服务器把消息 37 存好以后，专门发回“37 已保存”。为什么带编号？因为 Alex 可能连发两条，没有编号就难以指出这张回执对应哪一条。接下来，哪怕 Bob 两个小时以后才开机，服务器也有东西可以交给他。</p>
+<div class="wrap"><table><tr><th>观察到的事件</th><th>能把结论推进到哪里</th></tr><tr><td>本地 write 返回 3</td><td>本机内核接受了这三个字节。</td></tr><tr><td>对端 TCP 的累计 ACK 覆盖了这三个字节</td><td>这条连接的对端 TCP 已经确认收到它们。应用可能还没 read。</td></tr><tr><td>服务器发回约定的“已保存”回执</td><td>若服务按协议实现，你有了服务器已保存这条消息的依据。</td></tr><tr><td>Bob 的客户端发回已读回执</td><td>满足了产品定义的已读条件。至于 Bob 究竟看懂没有，还得问他。</td></tr></table></div>
+<h3>回执本身丢了怎么办？</h3>
+<p>假设消息 37 已经保存，可回执没能到达，连接就断了。Alex 只看到了超时，他能区分“服务器根本没收到”和“存好了，回执没回来”吗？这两种经历在他这边看起来一模一样。</p>
+<p>如果他重新连接，再发一遍，服务器可能保存两条相同的 Hi。一种做法是重试时仍携带原来的消息编号。服务端把发送者和编号一起作为唯一标识，发现已经存过就返回原来的结果。TCP 在单条连接里解决了字节的重传和排序，至于两次提交是否算同一条聊天消息，只有应用掌握这条规则。</p>
+<p>这就是<strong>端到端原则</strong>值得记住的地方。先问你想保证的究竟是什么，再问谁有足够的信息判断它成立。中间的某一层即使完全尽职，也不能独自证明上层的目标已经完成。</p>
+<h3>语音聊天为什么常愿意丢一点数据？</h3>
+<p>你正在讲“明天早上八点”。代表“早”的一小段声音在网络里耽搁了一秒。对文件传输，这段数据迟到仍然有价值。对实时通话，播放位置已经过去，让后面的声音全停下来等它，听着可能更难受。</p>
+<p>TCP 提供可靠、有序的字节流，利用序号、确认和重传补缺，连接无法维持时仍可能报错。UDP 保留数据报边界，本身不保证送达、顺序和去重。用 UDP 的应用可以按播放期限做取舍，补偿、选择性重传，或跳过过期的声音。老师说人还可以追问一句“刚才几点？”，这恰好说明最终要保证的是听懂那个时间。</p>
+<p>想象一下，如果在 UDP 上自己给语音包添了序号和播放时间，接收者就能做这样的决定。第 12 片还没来，离播放还早，等一会儿。等到该播放了，仍没来，就用短暂的补偿音代替，继续播第 13 片。如果第 12 片这时候才来，直接丢掉。应用知道什么叫“太迟了”，通用传输层并不知道你的播放时刻。</p>
+<p>既然端点负责，Wi-Fi 为什么还要局部重传？设第一跳无线偶尔出错，后面还有很长的跨洲链路。能在几米范围内补发一次就解决的事，等远方的端点发现再处理，成本可能高很多。<strong>端点负责最终判断，底层仍然可以提前补救。</strong> 同样，协议分层规定了职责，内核实现却可以共享缓冲、减少复制。读 Linux 源码时不必期待每层都隔着一道物理边界。</p>
+<h3>安全再问四件事</h3>
+<figure><button class="zoom" aria-label="放大第22讲第56页"><img loading="lazy" width="1480" height="1110" src="./ics22-p56.webp" alt="把这页的四项套回刚才那句“明天早上八点”。每项都对应一个不同的失败场景。"><span>放大 ↗</span></button><figcaption><b>ICS 22 · P56</b>把这页的四项套回刚才那句“明天早上八点”。每项都对应一个不同的失败场景。</figcaption></figure>
+<p>把语音里那句“明天早上八点”再用一次。只改动一件事，看看网络到底在哪一项上失败了。</p>
+<div class="wrap"><table><tr><th>发生的事</th><th>受到影响的性质</th></tr><tr><td>陌生人也听到了原话</td><td>机密性，谁能知道内容</td></tr><tr><td>八点被改成九点，双方没有察觉</td><td>完整性，内容有没有被悄悄改动</td></tr><tr><td>消息原封不动，但有人冒充 Alex</td><td>身份认证，和我说话的是谁</td></tr><tr><td>内容和身份都没问题，可服务一直忙到无法接入</td><td>可用性，想用时能不能用</td></tr></table></div>
+<p>经典 CIA 的三个字母依次对应机密性、完整性、可用性。老师还把身份认证单列出来。比如你能确认包里写着某个源 IP，这和确认对面那个账号真是 Alex 之间，显然还缺了一步。</p>
+<p>再想想，能否只在消息旁边附上一个普通哈希值，用来证明没人动过？假如有人能同时改掉正文和哈希，他可以先把八点改成九点，再按同样算法计算一份新值。接收者检查后仍然对得上。这里还需要只有合法一方才能提供的证明。TLS 是一套用于保护通信的协议，常见的 HTTPS 就会使用它。正确验证服务器身份并使用 TLS，可以为这条连接提供认证、保密和完整性保护。</p>
+<p>最后别忘了我们的图上有两条连接。若第一条加密到聊天服务器，服务器解密后再通过第二条加密给 Bob，那么服务器仍然有机会看到原文。若目标是连中间服务器都读不到，就还得让 Alex 和 Bob 的设备承担端到端加密和解密。</p>
+<h3>合上讲义前，做一道贯穿题</h3>
+<p>A 是 <code>223.1.1.1/24</code>，默认网关 <code>223.1.1.4</code>。它用本地端口 51213 连接 <code>223.1.2.2:8080</code>。服务器的监听 fd 为 3，随后 <code>accept</code> 返回 4。客户端只发了 <code>48 69</code>，服务器按行读。下面每问先自己说一句，再点开核对。</p>
+<details class="qa"><summary>① 携带 Hi 的第一帧交给谁？经过那台路由器以后，什么变了？</summary><p>第一帧的目的 MAC 是网关左接口的 MAC，目的 IP 仍是 223.1.2.2。路由器从右接口构造新帧给 B。忽略 NAT，源、目的 IP 和 TCP 端口不变，IPv4 TTL 减一，首部校验和更新。</p></details>
+<details class="qa"><summary>② 服务器用哪个 fd 回信？客户端也要知道这个数吗？</summary><p>用 4。客户端只用自己的 clientfd，网络上依靠 TCP 两端地址和端口区分连接。本机 fd 3 留给下一次 accept。</p></details>
+<details class="qa"><summary>③ TCP 已经确认了两个字节，为什么看不见回声？</summary><p>48 69 是 H 和 i，尚无 0a。服务器的按行读取仍在等分隔符。客户端补一个换行，或者双方换用约定长度。第 8 节的字节回声程序不用等这个换行。</p></details>
+<details class="qa"><summary>④ 再开一个客户端，它 connect 成功就一定能立刻收到回声吗？</summary><p>未必。握手可以由内核完成，连接排队等待。若迭代服务器仍在读第一位客户，第二位就还没轮到。backlog 决定的是等候队列的容量，并不制造并发处理能力。</p></details>
+<details class="qa"><summary>⑤ 假如只能留下一张图，怎样凭记忆把两讲都画回来？</summary><p>先画左右两个进程，中间一台路由器。进程下方各画描述符表和 TCP 缓冲区。横着标两端 IP 和端口，往下添本跳 MAC，到路由器换一层帧。服务器再画一根 listenfd 指向等候队列，一根 connfd 指向当前会话。最后在应用层补上换行。你已经能解释从键盘输入到屏幕回显的每一步。</p></details>
+<aside>以后调网络程序卡住时，先说清楚这句话，“<strong>哪个进程，拿着哪个 fd，正在等谁提供什么？</strong>” 有时缺的是一条连接，有时只差一个换行。把等待的对象找出来，下一步通常就清楚了。</aside>
+<details class="refs"><summary>课堂材料与查阅入口</summary><p>依据北京大学《计算机系统导论》2026 年 12 月 7 日第 22 讲 Computer Networking、12 月 10 日第 23 讲 Network Programming 两份课件及相应第 5–6 节回放文字稿整理。图注页码按课件顺序，时间从各自回放起点计。课堂例子经过重述，三字节路径、交互计算、运行实验和习题为补充教学内容。</p><p>系统调用可查 Linux 手册的 <a href="https://man7.org/linux/man-pages/man2/listen.2.html">listen</a>、<a href="https://man7.org/linux/man-pages/man2/accept.2.html">accept</a>、<a href="https://man7.org/linux/man-pages/man7/ip.7.html">ip</a> 与 <a href="https://man7.org/linux/man-pages/man3/getaddrinfo.3.html">getaddrinfo</a>。</p><p>协议细节可查 <a href="https://www.rfc-editor.org/rfc/rfc9293.html#section-2.2">TCP 的字节流语义</a>、<a href="https://www.rfc-editor.org/rfc/rfc5681.html">TCP 拥塞控制</a>、<a href="https://www.rfc-editor.org/rfc/rfc1034.html">DNS 与缓存</a>、<a href="https://www.rfc-editor.org/rfc/rfc8446.html#section-1">TLS 1.3 的安全目标</a>。课件图片随阅读进度加载。</p></details></section></article><footer><a href="/MyPage/blog/">← 留云阁 · 博客</a> <a href="#top">返回顶部 ↑</a></footer></main></div>
+<dialog id="photo"><div><button id="scale">查看原图</button><button id="shut">关闭 ✕</button></div><div id="pan"><img alt="课件原图"></div></dialog>
+<script>const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)], root=document.documentElement;
+function menu(on){document.body.classList.toggle('open',on);$('#menu').setAttribute('aria-expanded',String(on))}
+$('#menu').onclick=()=>menu(!document.body.classList.contains('open'));
+$('#sheet').onclick=()=>menu(false);$('nav').onclick=()=>menu(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+const chapters=all('section'),nav=all('nav a');
+function progress(){
+ $('#progress').style.width=Math.max(0,Math.min(100,100*scrollY/(root.scrollHeight-innerHeight)))+'%';
+ let k=chapters.filter(s=>s.getBoundingClientRect().top<innerHeight*.32).length-1;
+ nav.forEach((a,i)=>a.classList.toggle('current',i===k))
+}
+addEventListener('scroll',progress,{passive:true});addEventListener('resize',progress);progress();
+$('#dark').onclick=()=>{$('#dark').textContent=root.classList.toggle('night')?'日读':'夜读'};
+$('#font').onclick=()=>{const big=$('#font').textContent==='字＋';root.style.setProperty('--size',big?'20px':'');$('#font').textContent=big?'字−':'字＋';progress()};
+const photo=$('#photo');
+all('.zoom').forEach(b=>b.onclick=()=>{let im=$('#pan img');im.src=b.firstChild.src;im.alt=b.firstChild.alt;$('#pan').classList.remove('wide');$('#scale').textContent='查看原图';photo.showModal();$('#pan').scrollTo(0,0)});
+$('#shut').onclick=()=>photo.close();photo.onclick=e=>{if(e.target===photo)photo.close()};
+$('#scale').onclick=()=>{$('#scale').textContent=$('#pan').classList.toggle('wide')?'适应屏幕':'查看原图'};
+all('.copy').forEach(b=>b.onclick=async()=>{const pre=b.parentElement.nextElementSibling;try{await navigator.clipboard.writeText(pre.textContent);b.textContent='已复制'}catch{let r=document.createRange();r.selectNodeContents(pre);let s=getSelection();s.removeAllRanges();s.addRange(r);let ok=false;try{ok=document.execCommand('copy')}catch{}b.textContent=ok?'已复制':'已选中，请复制'}setTimeout(()=>b.textContent='复制',2000)});
+$('#download').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('#echo').textContent],{type:'text/plain;charset=utf-8'}));a.download='echo.c';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+$('#reveal').onclick=()=>{let el=$('#source');el.open=!el.open;$('#reveal').textContent=el.open?'收起代码':'阅读完整代码'};
+$('#source').ontoggle=()=>{$('#reveal').textContent=$('#source').open?'收起代码':'阅读完整代码'};
+function steps(id,rows,draw){
+ let k=0,[back,next]=all(id+' button');
+ function show(){back.disabled=k===0;next.textContent=k===rows.length-1?'从头再看 ↺':'下一步 →';$(id+' output').textContent=(k+1)+' / '+rows.length;draw(rows[k],k);$(id+' .explain').innerHTML=rows[k].at(-1)}
+ back.onclick=()=>{k=Math.max(k-1,0);show()};next.onclick=()=>{k=(k+1)%rows.length;show()};show()
+}
+steps('#packet',[
+ [0,1,'','<strong>应用层</strong>　A 把 Hi 和换行交给 TCP。此刻只有三个应用字节，接收方约好读到换行才算一行。'],
+ [0,2,'','<strong>传输层</strong>　加上 TCP 首部，标出 51213 → 8080 以及序号等信息。对面内核凭地址和端口把字节归入正确的连接。'],
+ [0,3,'','<strong>网络层</strong>　写上源 IP 和目的 IP。目的地址指向 B。假设发送时 TTL 为 64。'],
+ [0,4,'A → R₁','<strong>第一跳</strong>　外层帧写 A 的 MAC 和 R₁ 的 MAC。网卡把这一帧编码成信号送上链路。注意，里面的 IP 目标还是 B。'],
+ [1,3,'','<strong>到达路由器</strong>　R₁ 收下帧，去掉链路层封装，路由器检查目的 IP、查转发表，TTL 从 64 变成 63。没有把 Hi 递给本机应用。'],
+ [1,4,'R₂ → B','<strong>第二跳</strong>　从 R₂ 发出全新的帧。外层地址已换，里面仍是 A 发往 B 的数据报。'],
+ [2,3,'','<strong>B 收帧</strong>　链路层交出 IPv4 数据报。B 看到目的地址属于自己，再从 IP 首部的协议字段知道要交给 TCP。'],
+ [2,2,'','<strong>交给 TCP</strong>　找到连接，校验、按序重组。假设先前没有缺口，这三个字节现在可供应用读取。'],
+ [2,1,'','<strong>交给应用</strong>　B 读到 48 69 0a，识别出一行。Echo 再反向写回三个字节，这次 B 是发送者。']
+],([active,n,link],k)=>{
+ all('.path b').forEach((x,i)=>x.classList.toggle('here',i===active));
+ const fields=[['eth','帧头',link],['ip','IP','A → B · '+(k<4?64:63)],['tcp','TCP','51213 → 8080'],['m','Hi↵','48 69 0a']];
+ $('.parts').innerHTML=fields.slice(4-n).map(([c,t,s])=>'<span class="'+c+'">'+t+'<small>'+s+'</small></span>').join('')
+});
+let inputs=all('#delay input');
+function delay(){let [l,k,d]=inputs.map(x=>+x.value),r=[1,10,100,1000,10000][k],t=l*8/r/1000,p=d/200;
+ all('#delay output').forEach((o,i)=>o.textContent=[l+' B',r+' Mb/s',d+' km'][i]);
+ $('.bar i').style.width=t/(t+p)*100+'%';
+ $('#delay .explain').innerHTML='<strong>发送 '+ +t.toFixed(5)+' ms</strong>（绿）＋ 传播 '+ +p.toFixed(5)+' ms（橙）<br>最后一个比特到达用时 <strong>'+ +(t+p).toFixed(5)+' ms</strong>。传播速度固定为 200,000 km/s。'}
+inputs.forEach(i=>i.oninput=delay);$('.reset').onclick=()=>{inputs.forEach(x=>x.value=x.defaultValue);delay()};delay();
+function subnet(){let n=+$('#cidr input').value,b=2**(32-n),addr=192*2**24+168*65536+5*256+130,start=Math.floor(addr/b)*b;
+ function dotted(x){return [24,16,8,0].map(i=>(x>>>i)&255).join('.')}
+ $('#cidr output').textContent='/'+n;
+ $('.bits').innerHTML=addr.toString(2).match(/.{8}/g).map((oct,j)=>'<span>'+[...oct].map((s,i)=>'<i class="'+(8*j+i<n?'':'low')+'">'+s+'</i>').join('')+'</span>').join('');
+ $('#cidr .explain').innerHTML='掩码 <code>'+dotted(2**32-b)+'</code><br>网络地址 <code>'+dotted(start)+'</code><br>广播地址 <code>'+dotted(start+b-1)+'</code><br>可用范围 '+dotted(start+1)+' 至 '+dotted(start+b-2)+'<br>共 '+b+' 个地址，通常可用 <strong>'+(b-2)+'</strong> 个。'}
+$('#cidr input').oninput=subnet;subnet();
+function swap(){const n=$('#endian input').valueAsNumber,o=$('#endian .explain');if(!Number.isInteger(n)||n<0||n>65535){o.textContent='请输入 0 到 65535 的整数。';return}
+ let [a,b]=n.toString(16).toUpperCase().padStart(4,'0').match(/../g),v=parseInt(b+a,16);
+ o.innerHTML='<div><b>直接赋值</b><span><code>'+b+' '+a+'</code>　按网络序读为 '+v+'</span></div><div><b>用 htons</b><span><code>'+a+' '+b+'</code>　按网络序读为 '+n+'</span></div>'+(v===n?'两个字节相同，恰好看不出差异。':'从低地址向高地址读。高位字节应该在前。')}
+$('#endian input').oninput=swap;swap();
+steps('#session',[
+ ['未启动','空','未启动','listenfd = 3，正在 accept(3)','<strong>先开服务器。</strong>队列为空，阻塞的 accept 等待一条就绪连接。'],
+ ['连接成功','甲','未启动','监听 fd 3，等待调度','<strong>甲发起连接。</strong>两端内核完成握手，甲排进队列。此处暂停在应用取出它之前。'],
+ ['未输入','空','未启动','fd 3 监听，read(4) 等甲','<strong>accept 返回 4。</strong>甲有了专属的 connfd。监听 fd 3 仍有效，服务进程进入 echo(4)。'],
+ ['未输入','乙','已连接，已发 Hi↵','fd 3 监听，仍在 read(4)','<strong>乙也连接成功。</strong>乙的字节可以在内核里等待。此时应用还在读甲，乙暂时没有回声。'],
+ ['发完并收到回声','乙','等回声','写回 fd 4，再读 fd 4','<strong>甲只发一行还不够。</strong>这段服务器代码会反复读同一条连接，直到看到 EOF。'],
+ ['已关闭','乙','等回声','read(4) 返回 0，close(4)','<strong>甲结束发送。</strong>服务器读完剩余数据并看到 EOF，退出 echo。fd 4 的编号可以重新分配。'],
+ ['已关闭','空','收到回声','accept(3) 再次返回 4，读写乙','<strong>终于轮到乙。</strong>新的 fd 4 指向乙的连接，内核把已到达的数据交给 read，服务器写回。']
+],r=>{$('.state').innerHTML=['客户端甲','等待队列','客户端乙','服务进程'].map((x,i)=>'<div><b>'+x+'</b><span>'+r[i]+'</span></div>').join('')});
+let reads=[['Hi↵OK↵'],['H','i↵','OK↵'],['Hi↵O','K↵']];
+function stream(k){all('.choices button').forEach((b,i)=>{b.classList.toggle('on',i===k);b.setAttribute('aria-pressed',i===k)});
+ $('.chunks').innerHTML=reads[k].map((r,i)=>'<span data-read="read '+(i+1)+' · '+r.length+' B">'+r+'</span>').join('');
+ $('#stream .explain').innerHTML=['一次读回两行。取走 Hi↵ 后，OK↵ 已经在缓冲区里，读下一行时可以不用再进内核。','第一次只读到 H，找不到换行。再读 i↵ 才能交出第一行。第三次拿到完整第二行。','第一次读出了第一行和第二行的 O。先交出 Hi↵，留下 O，再把它和下次的 K↵ 拼到一起。'][k]+'<br><strong>按行解析始终得到 Hi↵ 和 OK↵。</strong> ↵ 表示一个换行字节。'}
+all('.choices button').forEach((b,i)=>b.onclick=()=>stream(i));stream(0);
+
+const flow=[
+ ['A 读取','read(0, a, 1024)','A 的数组 a　H i ↵','你敲下回车，客户端读到三个字节。B 此时在等自己的连接有数据，屏幕上的本地输入还不能证明 B 收到了。'],
+ ['A 发送','write(3, a, 3)','A 的发送方向　H i ↵','A 的 fd 3 指向已连接的 socket。假定 write 返回 3，说明本机内核接受了三个字节。等它们经过网络，在 B 的接收缓冲中按序就绪，下一步的读才有数据可取。'],
+ ['B 读取','read(4, b, 1024)','B 的数组 b　H i ↵','B 从甲的连接 fd 4 读到三个字节，返回 3。1024 是这次允许写入数组的最大长度。数据现在已经在 B 的进程里。'],
+ ['B 回送','write(4, b, 3)','B 的发送方向　H i ↵','刚才读的是 4，现在写的还是 4。一个 TCP 连接可以双向通信。写进去的这三个字节将反向送回 A。'],
+ ['A 读取','read(3, a, 1024)','A 再次收到　H i ↵','A 用同一个 fd 3 接收回声。之前写入 3 的字节不会直接被自己读出来，这里读到的是 B 写回来的那一份。'],
+ ['A 显示','write(1, a, 3)','终端显示　Hi 并换行','1 在 A 的进程中指向标准输出。假设它接着屏幕，现在你终于看到了 Echo 的回信。']
+];
+steps('#io',flow,(row,k)=>{
+ $('.traceRows').innerHTML=flow.map(([actor,line],i)=>'<div class="'+(k===i?'focus':'')+'"><b>'+actor+'</b><code>'+line+'</code></div>').join('');
+ $('.ioHold').textContent=row[2];
+});
+
+// Save a chapter locally without interrupting direct links or back navigation.
+try {
+ const key='ics22-23:last-section', saved=localStorage.getItem(key);
+ const resume=$('#resume');
+ if (chapters.some(s=>s.id===saved) && saved!=='s1') {
+   resume.href='#'+saved;
+   resume.textContent='继续读第 '+saved.slice(1)+' 节 →';
+   resume.hidden=false;
+ }
+ const save=()=>{
+   const current=chapters.filter(s=>s.getBoundingClientRect().top<innerHeight*.32).at(-1);
+   if(current)try{ localStorage.setItem(key,current.id); }catch{}
+ };
+ window.addEventListener('pagehide',save);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+} catch {}
+</script></body></html>
