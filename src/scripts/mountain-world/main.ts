@@ -236,6 +236,13 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     // The book labels use a local serif fallback if the font is still slow after engine and surface preparation.
     if (entryArt?.fonts) await waitForOptionalAsset(entryArt.fonts, 250);
     if (!alive || resourcesDisposed) return;
+    const progressBar = root.querySelector<HTMLElement>('[data-world-progress-bar]');
+    const updateProgressBar = (percent: number) => {
+      if (!progressBar) return;
+      const value = Math.max(0, Math.min(100, Math.round(percent)));
+      progressBar.style.setProperty('--mw-progress', value + '%');
+      progressBar.setAttribute('aria-valuenow', String(value));
+    };
     const handset = coarse && Math.min(window.innerWidth, window.innerHeight) < 600;
     // A transfer making progress can finish on a slower connection. Individual
     // stalled transfers fall back independently; this also bounds decoder waits.
@@ -248,9 +255,14 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     resources.unshift(() => surfaces.dispose());
     // Leave breathing room for input, the bridge verse and the static link
     // between the expensive, synchronous parts of model construction.
+    const TOTAL_BUILD_STEPS = 8;
+    let buildStep = 0;
     async function layingOut(zh:string,english:string) {
+      buildStep++;
       const line=root.querySelector<HTMLElement>('[data-world-model-progress]');
-      if (line) { line.dataset.phase=''; line.textContent=en?english:zh; }
+      const label=(en?english:zh).replace(/…$/, '');
+      if (line) { line.dataset.phase=''; line.textContent=`${label} · ${buildStep} / ${TOTAL_BUILD_STEPS}`; }
+      updateProgressBar(52 + (buildStep / TOTAL_BUILD_STEPS) * 46);
       const tasks=(globalThis as typeof globalThis & {scheduler?:{yield?:()=>Promise<void>}}).scheduler;
       if (tasks?.yield) await tasks.yield();
     }
@@ -1398,6 +1410,7 @@ export async function initializeWorld(root: HTMLElement, ambience: ReturnType<ty
     if (!alive || resourcesDisposed) return;
     pipeline.render(0);
     if (shaderFailed) throw new Error('A scene material shader could not compile.');
+    updateProgressBar(100);
     ui.setReady(); ui.setSound(ambience.enabled);
     root.querySelector<HTMLElement>('[data-world-arrival]')!.hidden = true;
     stage.inert = false;

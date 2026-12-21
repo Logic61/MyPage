@@ -8,7 +8,9 @@ import { windowPrint } from '../data/window-leaves';
 import { readingPaths, pathHref } from '../data/reading-paths';
 import { companionFor } from '../scripts/mountain-world/folio-marks';
 import '../styles/ink-notes.css';
+import { load } from 'cheerio';
 import { getBlogPosts, postDate, postDescription, postSlug, type BlogPostEntry } from '../utils/posts';
+import { readableMath } from '../utils/readable-math';
 import { Icon } from 'astro-icon/components';
 interface Props {
   post: BlogPostEntry;
@@ -18,7 +20,25 @@ interface Props {
 }
 const { post, headings, languagePath, isEn = false } = Astro.props;
 const poetry = post.data.category === (isEn ? 'Poetry' : '诗词');
-const directory = headings.filter(heading => heading.depth <= 3);
+const articleHtml = await Astro.slots.render('default');
+const headingLabels = new Map<string, string>();
+if (articleHtml.includes('<mjx-container')) {
+  const $ = load(articleHtml, {}, false);
+  $('h1[id], h2[id], h3[id]').each((_, heading) => {
+    const id = $(heading).attr('id');
+    if (!id || !$(heading).find('mjx-container').length) return;
+    const copy = $(heading).clone();
+    copy.find('mjx-container').each((__, node) => {
+      const tex = $(node).find('svg').attr('aria-label') || '';
+      $(node).replaceWith(readableMath(tex));
+    });
+    const text = copy.text().replace(/\s+/g, ' ').trim();
+    if (text) headingLabels.set(id, text);
+  });
+}
+const directory = headings
+  .filter(heading => heading.depth <= 3)
+  .map(heading => ({ ...heading, text: headingLabels.get(heading.slug) ?? heading.text }));
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const archiveHref = base + (isEn ? '/en' : '') + '/blog';
 const parallels = readingPaths(post.id, isEn);
@@ -69,7 +89,7 @@ const newerPost = postIndex > 0 ? posts[postIndex - 1] : undefined;
               <TableOfContents headings={directory} isEn={isEn} />
             </details>
           )}
-          <div class="prose article-body"><slot /></div>
+          <div class="prose article-body" set:html={articleHtml} />
           {thread && companion && <a class="article-thread" href={archiveHref + '/' + postSlug(companion) + '/'}>
             <span>{thread.caption}</span>
             <strong>{companion.data.title} ↗</strong>

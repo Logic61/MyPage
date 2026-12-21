@@ -4,6 +4,7 @@ import { createAlbum } from './folio-album';
 import { createFinder } from './folio-finder';
 import { readingPaths, pathHref } from '../../data/reading-paths';
 import { depth } from '../../data/map-scale';
+import { readableMath } from '../../utils/readable-math';
 import { typesetPage } from '../reading-tools';
 
 type Section = 'blog' | 'projects' | 'cv' | 'map';
@@ -179,7 +180,7 @@ export function createFolio(dialog: HTMLDialogElement, options: FolioOptions) {
     const top = Math.min(...headings.map(node => Number(node.tagName.slice(1))));
     const entries = headings.map(heading => {
       const label = heading.cloneNode(true) as HTMLElement;
-      for (const svg of label.querySelectorAll('svg')) svg.replaceWith(svg.getAttribute('aria-label') || '');
+      for (const svg of label.querySelectorAll('svg')) svg.replaceWith(readableMath(svg.getAttribute('aria-label') || ''));
       const item = document.createElement('button');
       item.type = 'button';
       item.style.paddingInlineStart = (Number(heading.tagName.slice(1)) - top + 1) + 'em';

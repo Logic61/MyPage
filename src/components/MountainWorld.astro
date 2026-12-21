@@ -67,8 +67,12 @@ const marks = [
         <blockquote></blockquote><cite></cite>
       </div>
       <div class="entry-steps">
-        <i aria-hidden="true"></i>
+        <i role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5" aria-label={isEn ? 'Courtyard loading progress' : '庭院加载进度'} data-world-progress-bar></i>
         <span role="status" data-world-model-progress>{isEn ? 'Preparing the courtyard…' : '正在铺开庭院…'}</span>
+        <p class="entry-slow" data-world-slow hidden>
+          <span>{isEn ? 'Taking longer than usual.' : '加载比平时稍慢，可继续等待或重试。'}</span>
+          <button type="button" data-world-retry>{isEn ? 'Retry' : '重新加载'}</button>
+        </p>
         <a href={prefix+'/static/'} data-loading-journal aria-keyshortcuts="R">
           <kbd aria-hidden="true">R</kbd>{isEn ? 'Read the journal' : '直接阅读'} →
         </a>
@@ -260,16 +264,47 @@ const marks = [
       }, {signal:surfaces.signal});
       const surfacePixels = prepareSurfacePixels(surfaces.signal);
       const progress = courtyard.querySelector<HTMLElement>('[data-world-model-progress]');
+      const progressBar = courtyard.querySelector<HTMLElement>('[data-world-progress-bar]');
+      const slowNotice = courtyard.querySelector<HTMLElement>('[data-world-slow]');
+      const retryButton = courtyard.querySelector<HTMLButtonElement>('[data-world-retry]');
       const english = document.documentElement.lang.startsWith('en');
+      const setBar = (percent: number) => {
+        if (!progressBar) return;
+        const value = Math.max(0, Math.min(100, Math.round(percent)));
+        progressBar.style.setProperty('--mw-progress', value + '%');
+        progressBar.setAttribute('aria-valuenow', String(value));
+      };
+      setBar(5);
+      let stallTimer = 0;
+      const slowTimer = window.setTimeout(() => {
+        if (courtyard.dataset.state === 'loading' && slowNotice) slowNotice.hidden = false;
+      }, 12000);
+      retryButton?.addEventListener('click', () => {
+        pending.abort(); modelFiles.controller.abort(); surfaces.abort();
+        releaseLock();
+        location.reload();
+      }, { signal: surfaces.signal });
       const {packs}=JSON.parse(courtyard.querySelector('#mountain-world-config')?.textContent||'{}');
       const modelFiles = requestModelFiles(base, (finished, total) => {
-        if (progress && !progress.hasAttribute('data-phase')) progress.textContent = finished === total
-          ? (english ? 'Opening the courtyard…' : '正在展开庭院…')
-          : (english ? 'Preparing the courtyard' : '正在铺开庭院') + ' · ' + finished + ' / ' + total;
+        window.clearTimeout(stallTimer);
+        if (progress && !progress.hasAttribute('data-phase')) {
+          setBar(5 + (finished / Math.max(1, total)) * 47);
+          progress.textContent = finished === total
+            ? (english ? 'Assets ready' : '素材已就绪') + ' · ' + finished + ' / ' + total
+            : (english ? 'Preparing the courtyard' : '正在铺开庭院') + ' · ' + finished + ' / ' + total;
+        }
+        if (finished < total) {
+          stallTimer = window.setTimeout(() => {
+            if (!progress || progress.hasAttribute('data-phase') || courtyard.dataset.state !== 'loading') return;
+            progress.textContent = finished >= total - 1
+              ? (english ? 'Waiting for final asset' : '正在等待最后一份素材') + ' · ' + finished + ' / ' + total
+              : (english ? 'Waiting for courtyard assets' : '正在等待素材返回') + ' · ' + finished + ' / ' + total;
+          }, 3500);
+        }
       },packs);
       document.addEventListener('visibilitychange', () => ambience.setHidden(document.hidden), { signal: pending.signal });
       window.addEventListener('pagehide', event => {
-        if (!event.persisted) { pending.abort(); modelFiles.controller.abort(); mouseLock.dispose(); ambience.dispose(); releaseLock(); }
+        if (!event.persisted) { window.clearTimeout(slowTimer); window.clearTimeout(stallTimer); pending.abort(); modelFiles.controller.abort(); mouseLock.dispose(); ambience.dispose(); releaseLock(); }
       }, { signal: pending.signal });
       try {
         const world = import('../scripts/mountain-world/main');
@@ -284,6 +319,9 @@ const marks = [
         courtyard.dataset.state = 'failed';
         courtyard.querySelector<HTMLElement>('[data-world-fallback]')!.hidden = false;
       } finally {
+        window.clearTimeout(slowTimer);
+        window.clearTimeout(stallTimer);
+        if (slowNotice) slowNotice.hidden = true;
         modelFiles.controller.abort();
         surfaces.abort();
       }
